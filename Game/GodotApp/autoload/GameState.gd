@@ -310,7 +310,11 @@ func heal(amount: float) -> void:
 	emit_signal("stats_updated")
 
 func damage_player(amount: float) -> void:
-	hp = maxf(0.0, hp - amount * _perk_armor_mult())
+	# Броня: перк + древо развития + кодекс «Убийцы» (+5% сопротивления).
+	var armor := _perk_armor_mult()
+	if CodexManager.has_bonus("armor_bonus"):
+		armor *= 0.95
+	hp = maxf(0.0, hp - amount * armor)
 	emit_signal("stats_updated")
 	emit_signal("player_hit")
 	if hp <= 0.0:
@@ -356,6 +360,21 @@ func use_radaway() -> bool:
 		hp = effective_max_hp()
 	log_msg("Радавейн: -40 RAD.")
 	emit_signal("stats_updated")
+	return true
+
+## Зелье маны с верстака: восстанавливает 30 MP, если оно есть в инвентаре.
+func use_mana_potion() -> bool:
+	if int(inventory.get("mana_potion", 0)) <= 0:
+		log_msg("Зелья маны нет. Сварите на верстаке.")
+		return false
+	if mp >= max_mp:
+		log_msg("MP уже полны.")
+		return false
+	inventory["mana_potion"] = int(inventory["mana_potion"]) - 1
+	mp = minf(max_mp, mp + 30.0)
+	log_msg("Зелье маны: +30 MP.")
+	emit_signal("stats_updated")
+	AudioDirector.play("ui")
 	return true
 
 func eat_food() -> bool:

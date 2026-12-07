@@ -747,6 +747,15 @@ func _screen_inventory() -> void:
 		close_modal()
 		open_screen("inventory"))
 	actions.add_child(rad)
+	# Зелье маны теперь лежит в инвентаре и пьётся по кнопке (раньше эффект
+	# выдавался прямо при крафте — предмет был бесполезен).
+	var mana := UiKit.make_button("Зелье маны (+30 MP)", Vector2(260, 54))
+	mana.disabled = int(GameState.inventory.get("mana_potion", 0)) <= 0
+	mana.pressed.connect(func() -> void:
+		GameState.use_mana_potion()
+		close_modal()
+		open_screen("inventory"))
+	actions.add_child(mana)
 	body.add_child(UiKit.make_hint("Крышки: %d  •  Оружие ур.%d  •  Броня ур.%d" % [
 		GameState.gold, int(GameState.equipment.get("weapon_lvl", 1)),
 		int(GameState.equipment.get("armor_lvl", 1))]))

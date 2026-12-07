@@ -20,7 +20,7 @@ const RECIPES := {
 	"nyanta_tea": {"name": "Чай Нянты", "cost": {"water": 2, "food": 1},
 		"give": {"water": 1}, "bonus": "меньше радиации в воде"},
 	"mana_potion": {"name": "Зелье маны", "cost": {"circuits": 1, "scrap": 2},
-		"give": {"circuits": 0}, "bonus": "+30 MP при использовании"},
+		"give": {"mana_potion": 1}, "bonus": "+30 MP при использовании"},
 }
 
 const WB := preload("res://core/WorldBuilder.gd")
@@ -78,9 +78,6 @@ func craft(recipe_id: String) -> bool:
 	for id in recipe["give"].keys():
 		GameState.add_item(id, int(recipe["give"][id]))
 	GameState.add_xp(5)
-	if recipe_id == "mana_potion":
-		GameState.mp = minf(GameState.max_mp, GameState.mp + 30.0)
-		GameState.log_msg("Зелье маны: +30 MP.")
 	if recipe_id == "guild_stew":
 		GameState.hunger = minf(100.0, GameState.hunger + 20.0)
 	if recipe_id == "nyanta_tea":

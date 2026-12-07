@@ -630,6 +630,14 @@ func _check_logic() -> void:
 		(md_script.SCALE_MAJOR as Array).size() == (md_script.SCALE_MINOR as Array).size()
 		and md_script.SCALE_MAJOR != md_script.SCALE_MINOR)
 
+	# Зелье маны как предмет
+	GameState.inventory["mana_potion"] = 1
+	GameState.mp = 0.0
+	_check("Зелье маны: пьётся из инвентаря", GameState.use_mana_potion()
+		and GameState.mp >= 30.0, "mp=%.0f" % GameState.mp)
+	_check("Зелье маны: расходуется", int(GameState.inventory.get("mana_potion", 0)) == 0)
+	_check("Зелье маны: без предмета не работает", not GameState.use_mana_potion())
+
 	# Сложность
 	var dm_script = load("res://autoload/DifficultyManager.gd")
 	_check("Сложность: 4 уровня", dm_script.LEVELS.size() == 4)
