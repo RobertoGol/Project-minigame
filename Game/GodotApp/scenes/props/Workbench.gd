@@ -73,6 +73,7 @@ func craft(recipe_id: String) -> bool:
 	GameState.add_xp(5)
 	QuestManager.register_craft(recipe_id)
 	StatsManager.register_craft()
+	FactionManager.register_daily("crafts")
 	GameState.log_msg("Создано: %s." % recipe["name"])
 	AudioDirector.play("ui")
 	return true
@@ -87,6 +88,26 @@ static func discounted(cost: Dictionary) -> Dictionary:
 
 func _discounted(cost: Dictionary) -> Dictionary:
 	return discounted(cost)
+
+## Переплавка: превращает «мусор» (неиспользуемые артефакты/лишние модули)
+## в хлам и электронику — второй путь к ресурсам, если лут надоел.
+func recycle_junk() -> int:
+	var junk := {"artifact": 1, "fusion_core": 1}
+	var produced := 0
+	for id in junk.keys():
+		var count := int(GameState.inventory.get(id, 0))
+		if count <= 0:
+			continue
+		GameState.take_item(String(id), count)
+		var scrap := count * (8 if id == "artifact" else 14)
+		GameState.add_item("scrap", scrap)
+		GameState.add_item("circuits", count * 2)
+		produced += scrap
+		GameState.log_msg("Переплавлено %d × %s → %d хлама." % [count, id, scrap])
+	if produced == 0:
+		GameState.log_msg("Переплавлять нечего: нет артефактов и ядерных блоков.")
+	AudioDirector.play("ui")
+	return produced
 
 func upgrade_gear(kind: String) -> bool:
 	var key := "weapon_lvl" if kind == "weapon" else "armor_lvl"

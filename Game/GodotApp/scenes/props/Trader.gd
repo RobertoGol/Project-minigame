@@ -85,7 +85,7 @@ func buy_price(item_id: String) -> int:
 	var data: Dictionary = STOCK.get(item_id, {})
 	if data.is_empty():
 		return 0
-	var mult := 1.0 - PerkManager.bonus("trade")
+	var mult := 1.0 - PerkManager.bonus("trade") - FactionManager.bonus("trade_discount")
 	return maxi(1, int(round(float(data["price"]) * mult)))
 
 func sell_price(item_id: String) -> int:
@@ -113,6 +113,7 @@ func buy(item_id: String) -> bool:
 		GameState.add_item(item_id, package_amount(item_id))
 	GameState.log_msg("Куплено: %s за %d крышек." % [String(STOCK[item_id]["name"]), price])
 	AudioDirector.play("ui")
+	FactionManager.register_daily("trades")
 	trade_done.emit("buy", item_id)
 	return true
 

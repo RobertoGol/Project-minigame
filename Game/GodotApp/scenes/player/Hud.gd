@@ -601,6 +601,8 @@ func open_screen(screen_id: String) -> void:
 		"perks": _screen_perks()
 		"trader": _screen_trader()
 		"stats": _screen_stats()
+		"dailies": _screen_dailies()
+		"rep_help": _screen_reputation_help()
 		"build": open_build()
 		"companion": _screen_companion()
 
@@ -1049,6 +1051,14 @@ func _screen_codex() -> void:
 
 func _screen_factions() -> void:
 	var body := _open_modal("РЕПУТАЦИЯ ФРАКЦИЙ")
+	var daily_row := UiKit.make_hbox(10)
+	body.add_child(daily_row)
+	var daily_btn := UiKit.make_button("ЕЖЕДНЕВНЫЕ ПОРУЧЕНИЯ", Vector2(320, 50))
+	daily_btn.pressed.connect(func() -> void: open_screen("dailies"))
+	daily_row.add_child(daily_btn)
+	var help_btn := UiKit.make_button("КАК ПОВЫСИТЬ РАНГ", Vector2(280, 50))
+	help_btn.pressed.connect(func() -> void: open_screen("rep_help"))
+	daily_row.add_child(help_btn)
 	for fid in FactionManager.FACTIONS.keys():
 		var data: Dictionary = FactionManager.FACTIONS[fid]
 		var rep_value := int(FactionManager.rep[fid])
@@ -1062,6 +1072,8 @@ func _screen_factions() -> void:
 			UiKit.TEXT_DIM))
 		var row := UiKit.make_hbox(10)
 		box.add_child(row)
+		box.add_child(UiKit.make_label("Бонус: " + String(data["rank1_bonus"]), 13,
+			UiKit.TEXT_GREEN))
 		for rank in [2, 3]:
 			var key := "%s_rank%d" % [fid, rank]
 			var claimed: bool = FactionManager.claimed_rewards.has(key)
@@ -1074,6 +1086,66 @@ func _screen_factions() -> void:
 				close_modal()
 				open_screen("factions"))
 			row.add_child(btn)
+
+## Ежедневные поручения фракций — отдельная вкладка, чтобы не перегружать
+## экран репутации.
+func _screen_dailies() -> void:
+	var body := _open_modal("ЕЖЕДНЕВНЫЕ ПОРУЧЕНИЯ")
+	FactionManager.ensure_daily()
+	body.add_child(UiKit.make_wrapped(
+		"Три поручения на сегодня, выбираются по дате. Прогресс копится сам, "
+		+ "награда забирается здесь. Каждое даёт 25 репутации своей фракции.",
+		14, UiKit.TEXT_DIM))
+	body.add_child(UiKit.make_label("Сегодня: %s" % FactionManager.daily_day,
+		15, UiKit.BORDER_GOLD))
+	for task in FactionManager.active_dailies():
+		var id := String(task["id"])
+		var progress := int(FactionManager.daily_progress.get(id, 0))
+		var need := int(task["need"])
+		var claimed := FactionManager.daily_done(id)
+		var ready := FactionManager.daily_ready(id)
+		var card := UiKit.make_panel(Color(0.05, 0.07, 0.06, 0.94))
+		body.add_child(card)
+		var row := UiKit.make_hbox(12)
+		card.add_child(row)
+		var col := UiKit.make_vbox(4)
+		col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		row.add_child(col)
+		var faction_name := String(FactionManager.FACTIONS[String(task["faction"])]["name"])
+		col.add_child(UiKit.make_label(String(task["title"]), 16, UiKit.BORDER_GOLD))
+		col.add_child(UiKit.make_label("%s · %d / %d%s" % [faction_name, progress, need,
+			"  · ВЫПОЛНЕНО" if claimed else ("  · ГОТОВО" if ready else "")], 13,
+			UiKit.TEXT_GREEN if ready and not claimed else UiKit.TEXT_DIM))
+		var reward: Dictionary = task["reward"]
+		var parts: Array[String] = []
+		for key in reward.keys():
+			parts.append("%s +%d" % [_item_name(String(key)).to_upper(), int(reward[key])])
+		col.add_child(UiKit.make_label("Награда: " + ", ".join(PackedStringArray(parts)),
+			12, UiKit.TEXT_BLUE))
+		var btn := UiKit.make_button("ПОЛУЧЕНО" if claimed else "ЗАБРАТЬ", Vector2(200, 50))
+		btn.disabled = claimed or not ready
+		btn.pressed.connect(func() -> void:
+			FactionManager.claim_daily(id)
+			open_screen("dailies"))
+		row.add_child(btn)
+
+func _screen_reputation_help() -> void:
+	var body := _open_modal("КАК РАСТЁТ РЕПУТАЦИЯ")
+	body.add_child(UiKit.make_label("Ранги: " + ", ".join(PackedStringArray(
+		FactionManager.RANK_TITLES.map(func(t): return String(t)))), 15, UiKit.BORDER_GOLD))
+	body.add_child(UiKit.make_wrapped(
+		"Пороги: 0 — чужак, 50 — знакомый, 150 — друг, 300 — союзник.", 14, UiKit.TEXT_DIM))
+	for fid in FactionManager.FACTIONS.keys():
+		var data: Dictionary = FactionManager.FACTIONS[fid]
+		var card := UiKit.make_panel(Color(0.05, 0.06, 0.05, 0.9))
+		body.add_child(card)
+		var box := UiKit.make_vbox(3)
+		card.add_child(box)
+		box.add_child(UiKit.make_label(String(data["name"]), 15, UiKit.TEXT_MAIN))
+		box.add_child(UiKit.make_wrapped("Как получить: " + String(data["how_to_earn"]), 12,
+			UiKit.TEXT_DIM))
+		box.add_child(UiKit.make_wrapped("Ранг 1: " + String(data["rank1_bonus"]), 12,
+			UiKit.TEXT_GREEN))
 
 func _screen_professions() -> void:
 	var body := _open_modal("ПРОФЕССИИ И СПЕЦИАЛИЗАЦИИ")
@@ -1139,6 +1211,16 @@ func open_craft(workbench: Node) -> void:
 	ab.pressed.connect(func() -> void:
 		_upgrade_gear(workbench, "armor"))
 	upgrades.add_child(ab)
+	var recycle := UiKit.make_button("ПЕРЕПЛАВИТЬ МУСОР", Vector2(300, 56))
+	recycle.pressed.connect(func() -> void:
+		var bench = workbench
+		if bench == null:
+			bench = get_tree().get_first_node_in_group("interactable")
+		if bench and bench.has_method("recycle_junk"):
+			bench.recycle_junk()
+		close_modal()
+		open_craft(workbench))
+	upgrades.add_child(recycle)
 
 func _upgrade_gear(workbench: Node, kind: String) -> void:
 	var bench = workbench
@@ -1299,6 +1381,7 @@ func _toggle_pause() -> void:
 		["ПЕРКИ", func() -> void: _from_pause("perks")],
 		["ТОРГОВЕЦ", func() -> void: _from_pause("trader")],
 		["СТАТИСТИКА", func() -> void: _from_pause("stats")],
+		["ПОРУЧЕНИЯ", func() -> void: _from_pause("dailies")],
 		["КРАФТ", func() -> void: _from_pause("craft")],
 		["СОХРАНЕНИЯ", func() -> void: _from_pause("save")],
 		["НАСТРОЙКИ", func() -> void: _from_pause("settings")],

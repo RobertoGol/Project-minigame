@@ -129,6 +129,8 @@ func _pick_target() -> Node3D:
 
 func _cast_spell(target: Node3D) -> void:
 	var dmg := 10.0 + float(GameState.level) * 2.0
+	if FactionManager.bonus("companion_help") > 0.0:
+		dmg *= 1.35
 	if ProfessionManager.has_spec_bonus("weapon_dmg"):
 		dmg *= 1.1
 	if target.has_method("take_damage"):

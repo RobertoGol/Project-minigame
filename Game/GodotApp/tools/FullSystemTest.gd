@@ -250,6 +250,51 @@ func _check_logic() -> void:
 	_check("PerkManager: лимит ячеек в ветке",
 		PerkManager.branch_slots("S") <= PerkManager.MAX_SLOTS)
 
+	# Фракционные бонусы (раньше были только текстом)
+	FactionManager.reset()
+	_check("Фракции: без ранга бонуса нет", FactionManager.bonus("xp_mult") == 0.0)
+	FactionManager.add_rep("vault76", 60)
+	_check("Фракции: +10% опыта при ранге «Знакомый»",
+		is_equal_approx(FactionManager.bonus("xp_mult"), 0.10))
+	FactionManager.add_rep("round_table", 60)
+	_check("Фракции: скидка торговли 10%",
+		is_equal_approx(FactionManager.bonus("trade_discount"), 0.10))
+	FactionManager.add_rep("free_stalkers", 320)
+	_check("Фракции: +25% хлама у союзника",
+		is_equal_approx(FactionManager.bonus("scrap_mult"), 0.25))
+	_check("Фракции: Гейгер дальше на 6 м",
+		is_equal_approx(FactionManager.bonus("geiger_range"), 6.0))
+
+	# Ежедневные поручения
+	FactionManager.daily_day = ""
+	FactionManager.ensure_daily()
+	_check("Поручения: три набора на день", FactionManager.active_dailies().size() == 3)
+	var first_daily: Dictionary = FactionManager.active_dailies()[0]
+	var kind := String(first_daily["kind"])
+	FactionManager.register_daily(kind, int(first_daily["need"]))
+	_check("Поручения: прогресс достигнут", FactionManager.daily_ready(String(first_daily["id"])))
+	var gold_before_daily := GameState.gold
+	_check("Поручения: награда выдаётся один раз",
+		FactionManager.claim_daily(String(first_daily["id"]))
+		and not FactionManager.claim_daily(String(first_daily["id"])))
+	_check("Поручения: счётчик поручений сохранён",
+		FactionManager.to_dict().has("daily_progress"))
+	FactionManager.reset()
+
+	# Джетпак и переплавка
+	var player_script = load("res://scenes/player/Player.gd")
+	_check("Игрок: двойной прыжок-джетпак объявлен",
+		player_script.get_script_property_list().any(
+			func(p): return String(p.get("name", "")) == "jet_used"))
+	var bench_recycle = load("res://scenes/props/Workbench.gd").new()
+	GameState.inventory["artifact"] = 2
+	GameState.inventory["scrap"] = 0
+	var recycled: int = bench_recycle.recycle_junk()
+	_check("Верстак: переплавка артефактов в хлам", recycled > 0
+		and int(GameState.inventory["scrap"]) >= recycled
+		and int(GameState.inventory["artifact"]) == 0)
+	bench_recycle.free()
+
 	# Торговля
 	var trader_script = load("res://scenes/props/Trader.gd")
 	var trader = trader_script.new()

@@ -24,6 +24,7 @@ const WB := preload("res://core/WorldBuilder.gd")
 
 var is_first_person: bool = false
 var in_vehicle: bool = false
+var jet_used: bool = false
 var touch_move_vec: Vector2 = Vector2.ZERO
 var touch_sprint: bool = false
 var wants_fire: bool = false
@@ -289,6 +290,8 @@ func _physics_process(delta: float) -> void:
 		velocity.z = move_toward(velocity.z, 0.0, current_speed * 2.0 * delta * 10.0)
 
 	move_and_slide()
+	if is_on_floor():
+		jet_used = false
 	_update_interact_target()
 	_animate_visuals(delta)
 
@@ -300,6 +303,15 @@ func _try_jump() -> void:
 			_set_crouch(false)
 		velocity.y = jump_velocity
 		AudioDirector.play("step")
+	else:
+		# Двойной прыжок-джетпак (упрощённая версия пауэр-армора F76):
+		# тратит AP, поэтому не даёт бесконечно парить.
+		if not jet_used and GameState.ap >= 30.0:
+			jet_used = true
+			GameState.ap -= 30.0
+			velocity.y = maxf(velocity.y, jump_velocity * 0.82)
+			AudioDirector.play("ui")
+			GameState.log_msg("Джетпак: рывок вверх (-30 AP).")
 
 func _set_crouch(state: bool) -> void:
 	GameState.set_crouch(state)

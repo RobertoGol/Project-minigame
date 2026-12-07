@@ -36,6 +36,11 @@ func interact(_player: Node3D) -> void:
 		GameState.add_item("scrap", scrap_amount + scrap_extra)
 	if ammo_amount > 0 or ammo_extra > 0:
 		GameState.add_item("ammo", ammo_amount + ammo_extra)
+	var scrap_mult := 1.0 + FactionManager.bonus("scrap_mult")
+	if scrap_mult > 1.0:
+		var bonus_scrap := int(round(float(scrap_amount) * (scrap_mult - 1.0)))
+		GameState.add_item("scrap", bonus_scrap)
+		scrap_amount += bonus_scrap
 	scrap_amount += scrap_extra
 	ammo_amount += ammo_extra
 	if bonus_item != "" and bonus_amount > 0:

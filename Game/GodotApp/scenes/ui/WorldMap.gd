@@ -45,6 +45,35 @@ func _draw() -> void:
 	draw_rect(Rect2(Vector2(30, 30), Vector2(s.x - 60.0, s.y - 60.0)),
 		Color(0.92, 0.62, 0.18, 0.6), false, 2.0)
 
+	# Постройки C.A.M.P.
+	for entry in GameState.camp_objects:
+		if typeof(entry) != TYPE_DICTIONARY:
+			continue
+		var bp := _to_screen(Vector2(float(entry.get("x", 0)) * 4.0,
+			float(entry.get("z", 0)) * 4.0))
+		draw_rect(Rect2(bp - Vector2(3, 3), Vector2(6, 6)), Color(0.5, 0.85, 1.0, 0.85))
+
+	# Радиационные аномалии
+	for a in get_tree().get_nodes_in_group("anomaly"):
+		if not is_instance_valid(a):
+			continue
+		var ap := _to_screen(Vector2(a.global_position.x, a.global_position.z))
+		var r := float(a.get("radius")) if a.get("radius") != null else 5.0
+		draw_circle(ap, 5.0, Color(0.55, 1.0, 0.35, 0.85))
+		draw_arc(ap, maxf(8.0, r * 1.4), 0.0, TAU, 18, Color(0.5, 1.0, 0.35, 0.4), 1.5)
+
+	# События мира
+	for ev in get_tree().get_nodes_in_group("world_event"):
+		if not is_instance_valid(ev):
+			continue
+		var ep := _to_screen(Vector2(ev.global_position.x, ev.global_position.z))
+		var done: bool = bool(ev.get("finished"))
+		var col := Color(0.45, 0.9, 0.5, 0.8) if done else Color(1.0, 0.75, 0.25, 1.0)
+		draw_rect(Rect2(ep - Vector2(5, 5), Vector2(10, 10)), col)
+		if not done:
+			draw_arc(ep, 10.0 + sin(pulse * 3.0) * 2.0, 0.0, TAU, 16,
+				Color(1.0, 0.8, 0.3, 0.6), 2.0)
+
 	# Лагерь
 	var camp := _to_screen(Vector2(0, 0))
 	draw_circle(camp, 12.0, Color(0.25, 0.55, 0.95, 0.7))
@@ -86,6 +115,6 @@ func _draw() -> void:
 		draw_line(pos, pos - dir, Color(0.35, 1.0, 0.55, 0.8), 3.0)
 
 	# Легенда
-	var legend := "◆ вы · ● мутанты · ▪ транспорт · C.A.M.P. = лагерь"
+	var legend := "◆ вы · ● мутанты · ▪ транспорт · ▲ событие · ◆ аномалия · ▪ C.A.M.P."
 	draw_string(ThemeDB.fallback_font, Vector2(36, s.y - 10.0), legend,
 		HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color(0.7, 0.8, 0.7, 0.9))

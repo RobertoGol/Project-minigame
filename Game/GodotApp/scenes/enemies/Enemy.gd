@@ -121,6 +121,7 @@ func _die() -> void:
 	CodexManager.register_kill(enemy_id)
 	QuestManager.register_kill(is_boss)
 	StatsManager.register_kill(is_boss)
+	FactionManager.register_daily("kills")
 	FactionManager.add_rep("vault76", 6 if not is_boss else 45)
 	var scrap := randi_range(4, 8)
 	if CodexManager.has_bonus("boss_loot") and is_boss:

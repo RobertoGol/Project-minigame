@@ -151,6 +151,7 @@ func try_place() -> bool:
 	placed.emit(current_kind, _ghost_cell.x, _ghost_cell.y)
 	QuestManager.register_build(current_kind)
 	StatsManager.register_build()
+	FactionManager.register_daily("builds")
 	GameState.log_msg("Построено: %s." % String(data["name"]))
 	AudioDirector.play("ui")
 	return true

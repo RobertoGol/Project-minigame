@@ -383,8 +383,8 @@ func add_gold(amount: int) -> void:
 	emit_signal("stats_updated")
 
 func add_xp(amount: int) -> void:
-	# Перк «Наука» даёт +10% опыта.
-	xp += int(round(float(amount) * (1.0 + _perk_bonus("xp"))))
+	# Перк «Наука» даёт +10% опыта, ранг Убежища 76 — ещё +10%.
+	xp += int(round(float(amount) * (1.0 + _perk_bonus("xp") + _faction_bonus("xp_mult"))))
 	var leveled := false
 	while xp >= xp_to_next:
 		xp -= xp_to_next
@@ -560,6 +560,15 @@ func _perk_bonus(effect: String) -> float:
 	var perk := tree.root.get_node_or_null("PerkManager")
 	if perk and perk.has_method("bonus"):
 		return perk.bonus(effect)
+	return 0.0
+
+func _faction_bonus(kind: String) -> float:
+	var tree := Engine.get_main_loop() as SceneTree
+	if tree == null or tree.root == null:
+		return 0.0
+	var faction := tree.root.get_node_or_null("FactionManager")
+	if faction and faction.has_method("bonus"):
+		return faction.bonus(kind)
 	return 0.0
 
 func _perk_armor_mult() -> float:

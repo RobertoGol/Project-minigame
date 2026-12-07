@@ -119,7 +119,9 @@ func _tick() -> void:
 		return
 	if _inside and _player and is_instance_valid(_player):
 		var dist := _player.global_position.distance_to(global_position)
-		var strength := clampf(1.0 - dist / (radius * 1.2), 0.2, 1.0)
+		# Ранг «Свободных сталкеров» расширяет зону предупреждения Гейгера.
+		var warn := radius * 1.2 + FactionManager.bonus("geiger_range")
+		var strength := clampf(1.0 - dist / warn, 0.2, 1.0)
 		GameState.add_rads(rad_per_sec * strength)
 		_geiger_accum += 1.0
 		var interval := 0.35 if strength > 0.6 else 0.9
@@ -139,6 +141,7 @@ func interact(player: Node3D) -> void:
 	GameState.add_xp(30)
 	QuestManager.register_artifact()
 	StatsManager.register_artifact()
+	FactionManager.register_daily("artifacts")
 	if PerkManager.has("circuits"):
 		GameState.add_item("circuits", 1)
 	FactionManager.add_rep("free_stalkers", 15)
