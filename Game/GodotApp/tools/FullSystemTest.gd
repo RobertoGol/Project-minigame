@@ -153,6 +153,9 @@ func _check_settings() -> void:
 			_check("Карта нормалей есть: " + file, false)
 	_check("Все %d тайлов поверхностей найдены" % surf.size(), missing == 0,
 		"нет: %d" % missing)
+	if FileAccess.file_exists("res://assets/textures/grass_card.png"):
+		total += FileAccess.get_file_as_bytes("res://assets/textures/grass_card.png").size()
+	_check("Текстура травинок есть", FileAccess.file_exists("res://assets/textures/grass_card.png"))
 	_check("Пакет текстур лёгкий (<1 МБ)", total > 0 and total < 1048576,
 		"%.0f КБ" % (float(total) / 1024.0))
 	_check("Эмуляция касаний мышью (для отладки на ПК)",

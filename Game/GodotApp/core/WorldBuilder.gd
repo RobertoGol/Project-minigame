@@ -11,6 +11,9 @@ extends RefCounted
 const UiKit := preload("res://core/UiKit.gd")
 const Textures := preload("res://core/Textures.gd")
 
+## Сколько травяных карточек в слое (одна draw call).
+const GRASS_TUFTS := 480
+
 static var _mat_cache: Dictionary = {}
 static var _mesh_cache: Dictionary = {}
 
@@ -210,27 +213,32 @@ static func build_nature(parent: Node3D, rng: RandomNumberGenerator, count: int 
 		else:
 			_add_dead_tree(parent, pos, rng.randf_range(0.7, 1.2))
 
-	# Трава: MultiMesh, один draw call.
+	# Трава: MultiMesh из двух скрещённых карточек с альфа-текстурой пучка.
+	# Раньше были вертикальные боксы — читались как «столбики». Крест
+	# 0.52×0.52 м с текстурой травинок (128 px, 13 КБ) при 480 инстансах —
+	# всё та же одна draw call, но силуэт живой и нет billboard-шейдера.
 	var grass := MultiMesh.new()
 	grass.transform_format = MultiMesh.TRANSFORM_3D
-	var tuft := BoxMesh.new()
-	tuft.size = Vector3(0.10, 0.34, 0.10)
-	grass.mesh = tuft
-	grass.instance_count = 420
+	grass.mesh = grass_cross_mesh()
+	grass.use_colors = true
+	grass.instance_count = GRASS_TUFTS
 	for i in grass.instance_count:
 		var ang := rng.randf() * TAU
+		# Ближе к центру лагеря трава реже (там тропа и кострище).
 		var dist := rng.randf_range(3.0, radius * 0.9)
 		var t := Transform3D()
-		t.origin = Vector3(cos(ang) * dist, 0.16, sin(ang) * dist)
-		t.basis = Basis(Vector3.UP, rng.randf() * TAU).scaled(
-			Vector3(1.0, rng.randf_range(0.6, 1.6), 1.0))
+		t.origin = Vector3(cos(ang) * dist, 0.24, sin(ang) * dist)
+		var s := rng.randf_range(0.75, 1.45)
+		t.basis = Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3(s, s, s))
 		grass.set_instance_transform(i, t)
+		# Разброс цвета: сухие/сочные пятна без второго материала.
+		var dry := rng.randf()
+		grass.set_instance_color(i, Color(1.0, 1.0, 1.0).lerp(
+			Color(1.18, 1.05, 0.72), dry * 0.55))
 	var mm := MultiMeshInstance3D.new()
 	mm.name = "Grass"
 	mm.multimesh = grass
-	# Трава-кустики: UV не важны (боксы), но цвет берём из тайла травы,
-	# чтобы заросли не выбивались из грунта.
-	mm.material_override = tex_mat("grass", 1.0, Color(0.68, 0.78, 0.52), 0.95)
+	mm.material_override = grass_material()
 	mm.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	parent.add_child(mm)
 
@@ -252,6 +260,67 @@ static func build_nature(parent: Node3D, rng: RandomNumberGenerator, count: int 
 	rm.multimesh = rocks
 	rm.material_override = mat(Color(0.42, 0.42, 0.40), 0.0, 0.9)
 	parent.add_child(rm)
+
+## Материал травяной карточки: без света по нормали, но с двусторонней
+## отрисовкой и альфа-отсечкой (дешевле прозрачности и без сортировки).
+## Две карточки крестом: с любого ракурса видна хотя бы одна, и не нужен
+## billboard-шейдер (на мобильном он дороже и «плывёт» при повороте камеры).
+static func grass_cross_mesh() -> ArrayMesh:
+	if _mesh_cache.has("grasscross"):
+		return _mesh_cache["grasscross"]
+	var half := 0.26
+	var out := ArrayMesh.new()
+	var verts := PackedVector3Array([
+		Vector3(-half, 0.0, 0), Vector3(half, 0.0, 0),
+		Vector3(half, 0.52, 0), Vector3(-half, 0.52, 0),
+		Vector3(0, 0.0, -half), Vector3(0, 0.0, half),
+		Vector3(0, 0.52, half), Vector3(0, 0.52, -half),
+	])
+	var uvs := PackedVector2Array([
+		Vector2(0, 1), Vector2(1, 1), Vector2(1, 0), Vector2(0, 0),
+		Vector2(0, 1), Vector2(1, 1), Vector2(1, 0), Vector2(0, 0),
+	])
+	var idx := PackedInt32Array([0, 1, 2, 0, 2, 3, 4, 5, 6, 4, 6, 7])
+	var normals := PackedVector3Array()
+	var colors := PackedColorArray()
+	for i in verts.size():
+		normals.append(Vector3.UP)
+		colors.append(Color.WHITE)
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = verts
+	arrays[Mesh.ARRAY_TEX_UV] = uvs
+	arrays[Mesh.ARRAY_NORMAL] = normals
+	# Цвета нужны, чтобы работал MultiMesh.set_instance_color (сухие пятна).
+	arrays[Mesh.ARRAY_COLOR] = colors
+	arrays[Mesh.ARRAY_INDEX] = idx
+	out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	_mesh_cache["grasscross"] = out
+	return out
+
+static func grass_material(use_vertex_color: bool = true) -> StandardMaterial3D:
+	var key := "grasscard|%s" % str(use_vertex_color)
+	if _mat_cache.has(key):
+		return _mat_cache[key]
+	var m := StandardMaterial3D.new()
+	var tex: Texture2D = null
+	var path := "res://assets/textures/grass_card.png"
+	if ResourceLoader.exists(path):
+		tex = load(path) as Texture2D
+	if tex != null:
+		m.albedo_texture = tex
+	else:
+		m.albedo_color = Color(0.35, 0.45, 0.24)
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
+	m.alpha_scissor_threshold = 0.45
+	m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	m.vertex_color_use_as_albedo = use_vertex_color
+	m.roughness = 0.95
+	m.specular_mode = BaseMaterial3D.SPECULAR_DISABLED
+	# Трава не должна «светиться» при закате сбоку — приглушаем вклад нормали.
+	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	_mat_cache[key] = m
+	return m
 
 static func _add_pine(parent: Node3D, pos: Vector3, scale: float) -> void:
 	var tree := Node3D.new()
