@@ -34,10 +34,10 @@ func _build() -> void:
 	var box := UiKit.make_vbox(10)
 	margin.add_child(box)
 
-	var title := UiKit.make_label("VAULT 76", 60, Color(1.0, 0.78, 0.25))
+	var title := UiKit.make_label("АКИБА", 60, Color(1.0, 0.78, 0.25))
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	box.add_child(title)
-	var sub := UiKit.make_label("×  LOG HORIZON", 28, Color(0.86, 0.93, 0.84))
+	var sub := UiKit.make_label("×  КРАЙ ЗЕМЛИ", 28, Color(0.86, 0.93, 0.84))
 	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	box.add_child(sub)
 	var tagline := UiKit.make_label("Акиба · Древнее Знание · Гильдия", 13,

@@ -24,6 +24,7 @@ const AnomalyScript := preload("res://scenes/props/RadiationAnomaly.gd")
 const CompanionScript := preload("res://scenes/player/Companion.gd")
 const TraderScript := preload("res://scenes/props/Trader.gd")
 const EventSiteScript := preload("res://scenes/props/WorldEventSite.gd")
+const KnowledgeScript := preload("res://scenes/props/KnowledgeStone.gd")
 const GuildHallScript := preload("res://scenes/props/GuildHall.gd")
 const RaidScript := preload("res://scenes/ui/RaidController.gd")
 const AllyScript := preload("res://scenes/allies/Ally.gd")
@@ -77,6 +78,7 @@ func _ready() -> void:
 	_spawn_guild_hall()
 	_spawn_allies()
 	_spawn_quest_givers()
+	_spawn_knowledge_stones()
 	if spawn_boss:
 		_spawn_boss()
 	_set_day_time(day_time)
@@ -251,6 +253,23 @@ func _spawn_events() -> void:
 		# Руины — место рейдов: портал Древнего Знания и караван ПвП-гильдии.
 		_spawn_event("raid_portal", Vector3(-22.0, 0.0, -12.0))
 		_spawn_event("pvp_caravan", Vector3(24.0, 0.0, 18.0))
+
+## Осколки Древнего Знания — лор и опыт за исследование мира.
+## В лагере один осколок у таверны, в руинах — три у ориентиров.
+func _spawn_knowledge_stones() -> void:
+	var spots: Array = []
+	if profile == "camp":
+		spots = [["eldeores_3", Vector3(-8.0, 0.0, 6.0)]]
+	else:
+		spots = [["eldeores_1", Vector3(4.0, 0.0, 16.0)],
+			["eldeores_2", Vector3(-18.0, 0.0, -6.0)],
+			["eldeores_4", Vector3(14.0, 0.0, -18.0)]]
+	for item in spots:
+		var stone := KnowledgeScript.new()
+		stone.name = "Knowledge_" + String(item[0])
+		stone.stone_id = String(item[0])
+		stone.position = item[1]
+		add_child(stone)
 
 func _spawn_event(id: String, pos: Vector3) -> void:
 	var site := EventSiteScript.new()

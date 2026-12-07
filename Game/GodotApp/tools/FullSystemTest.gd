@@ -48,6 +48,7 @@ const REQUIRED_SCRIPTS := [
 	"res://scenes/props/RadiationAnomaly.gd",
 	"res://scenes/props/Trader.gd",
 	"res://scenes/props/WorldEventSite.gd",
+	"res://scenes/props/KnowledgeStone.gd",
 	"res://scenes/props/GuildHall.gd",
 	"res://scenes/ui/RaidController.gd",
 	"res://scenes/allies/Ally.gd",
@@ -672,6 +673,31 @@ func _check_logic() -> void:
 		var title: String = site._event_title()
 		_check("Событие %s: есть название" % eid, title.length() > 3, title)
 		site.free()
+
+	# Осколки Древнего Знания
+	var lore_script = load("res://scenes/props/KnowledgeStone.gd")
+	_check("Лор: 4 осколка знания", lore_script.lore_count() == 4)
+	var stone = lore_script.new()
+	stone.stone_id = "eldeores_2"
+	get_root().add_child(stone)
+	# Опыт за осколок не должен «выбить» уровень в тесте — поднимаем порог.
+	var xp_keep: int = GameState.xp
+	var next_keep: int = GameState.xp_to_next
+	GameState.xp = 0
+	GameState.xp_to_next = 100000
+	stone.interact(null)
+	var xp_after_lore: int = GameState.xp
+	_check("Лор: осколок даёт опыт", xp_after_lore > 0, "xp=%d" % xp_after_lore)
+	stone.interact(null)
+	_check("Лор: повторно не платит", GameState.xp == xp_after_lore)
+	var lore_entries := 0
+	for e in ChronicleManager.entries:
+		if String(e.get("kind", "")) == "lore":
+			lore_entries += 1
+	_check("Лор: запись в журнале", lore_entries >= 1)
+	GameState.xp = xp_keep
+	GameState.xp_to_next = next_keep
+	stone.queue_free()
 
 	# Эффекты
 	var fx_script = load("res://core/Fx.gd")
