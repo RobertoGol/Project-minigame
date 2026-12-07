@@ -333,6 +333,9 @@ func _physics_process(delta: float) -> void:
 	elif not VatsManager.is_active:
 		GameState.ap = minf(GameState.max_ap, GameState.ap + 11.0 * delta)
 
+	# Перегруз: больше предметов, чем несёт, — бег и ходьба медленнее.
+	if GameState.is_overloaded():
+		current_speed *= 0.72
 	if direction.length() > 0.01:
 		velocity.x = direction.x * current_speed
 		velocity.z = direction.z * current_speed

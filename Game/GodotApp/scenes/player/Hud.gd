@@ -447,6 +447,7 @@ func _process(delta: float) -> void:
 	_update_vats()
 	_update_crosshair_visibility()
 	_check_progress_notice()
+	_check_carry()
 
 func _update_gps() -> void:
 	if player == null or not is_instance_valid(player):
@@ -760,6 +761,8 @@ func _screen_inventory() -> void:
 		close_modal()
 		open_screen("inventory"))
 	actions.add_child(mana)
+	body.add_child(UiKit.make_hint("Вес: %d / %d кг%s" % [GameState.carry_load(),
+		GameState.carry_limit(), "  •  ПЕРЕГРУЗ" if GameState.is_overloaded() else ""]))
 	body.add_child(UiKit.make_hint("Крышки: %d  •  Оружие ур.%d  •  Броня ур.%d" % [
 		GameState.gold, int(GameState.equipment.get("weapon_lvl", 1)),
 		int(GameState.equipment.get("armor_lvl", 1))]))
@@ -1214,6 +1217,21 @@ func _screen_factions() -> void:
 ## экран репутации.
 ## Проверка свободных очков развития при открытии HUD (без спама).
 var _progress_notice_level: int = -1
+
+## Ежесекундная проверка перегруза: не спамим лог, только один раз на переход.
+var _overloaded: bool = false
+
+func _check_carry() -> void:
+	var over := GameState.is_overloaded()
+	if over == _overloaded:
+		return
+	_overloaded = over
+	if over:
+		GameState.log_msg("Перегруз: %d/%d кг — скорость снижена." % [
+			GameState.carry_load(), GameState.carry_limit()])
+	else:
+		GameState.log_msg("Вес в норме: %d/%d кг." % [
+			GameState.carry_load(), GameState.carry_limit()])
 
 func _check_progress_notice() -> void:
 	if ProgressManager.points_left() <= 0:

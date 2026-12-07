@@ -674,6 +674,29 @@ func _check_logic() -> void:
 		_check("Событие %s: есть название" % eid, title.length() > 3, title)
 		site.free()
 
+	# Грузоподъёмность и перки, которые раньше ничего не делали
+	var special_keep: Dictionary = GameState.special.duplicate()
+	var perks_keep: Array = GameState.equipped_perks.duplicate()
+	PerkManager.learned.clear()
+	GameState.equipped_perks.clear()
+	GameState.inventory = {"scrap": 10}
+	_check("Вес: базовая грузоподъёмность 120 кг", GameState.carry_limit() == 120,
+		"limit=%d" % GameState.carry_limit())
+	_check("Вес: 10 предметов — не перегруз", not GameState.is_overloaded())
+	GameState.inventory = {"scrap": 400}
+	_check("Вес: 400 предметов — перегруз", GameState.is_overloaded())
+	# Карта перка выше текущего SPECIAL — выдаём как «модуль перка».
+	GameState.special["S"] = 5
+	PerkManager.learn("pack_mule")
+	var equipped_ok := PerkManager.equip("pack_mule")
+	_check("Перк «Вьючный мул» надевается", equipped_ok, str(GameState.equipped_perks))
+	_check("Перк «Вьючный мул» повышает лимит до 160 кг",
+		GameState.carry_limit() == 160, "limit=%d" % GameState.carry_limit())
+	PerkManager.learned.clear()
+	GameState.equipped_perks = perks_keep
+	GameState.special = special_keep
+	GameState.inventory = {"scrap": 20}
+
 	# Осколки Древнего Знания
 	var lore_script = load("res://scenes/props/KnowledgeStone.gd")
 	_check("Лор: 4 осколка знания", lore_script.lore_count() == 4)

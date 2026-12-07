@@ -45,6 +45,9 @@ func interact(_player: Node3D) -> void:
 	scrap_amount += scrap_extra
 	ammo_amount += ammo_extra
 	if bonus_item != "" and bonus_amount > 0:
+		# Перк «Взломщик»: электроника из ящиков приходит с надбавкой.
+		if bonus_item == "circuits":
+			bonus_amount += int(ceil(float(bonus_amount) * PerkManager.bonus("circuits")))
 		GameState.add_item(bonus_item, bonus_amount)
 	GameState.log_msg("Лут: +%d хлама, +%d патронов%s" % [scrap_amount, ammo_amount,
 		"" if bonus_item == "" else ", +%d %s" % [bonus_amount, bonus_item]])

@@ -462,6 +462,22 @@ func log_msg(text: String) -> void:
 	print("[GAME] ", text)
 	emit_signal("message_logged", text)
 
+## Грузоподъёмность: базовые 120 кг плюс перк «Вьючный мул».
+## Вес считается по количеству предметов (1 предмет = 1 кг) — просто и честно.
+const BASE_CARRY := 120
+
+func carry_limit() -> int:
+	return BASE_CARRY + int(PerkManager.bonus("carry"))
+
+func carry_load() -> int:
+	var total := 0
+	for id in inventory.keys():
+		total += int(inventory[id])
+	return total
+
+func is_overloaded() -> bool:
+	return carry_load() > carry_limit()
+
 func add_item(id: String, amount: int = 1) -> void:
 	inventory[id] = int(inventory.get(id, 0)) + amount
 	emit_signal("stats_updated")

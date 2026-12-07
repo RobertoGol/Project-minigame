@@ -280,7 +280,7 @@ func _physics_process(delta: float) -> void:
 	to_player.y = 0.0
 	var dist := to_player.length()
 	# Акацуки в гильдии: скрытность работает с большего расстояния.
-	var stealth_bonus := GuildManager.building_bonus("detect")
+	var stealth_bonus := GuildManager.building_bonus("detect") + PerkManager.bonus("detect") * 10.0
 	var hidden := GameState.is_crouching and dist > detect_range * 0.55 + stealth_bonus
 
 	if dist < detect_range and not hidden:
