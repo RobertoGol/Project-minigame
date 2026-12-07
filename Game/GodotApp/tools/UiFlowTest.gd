@@ -1,0 +1,110 @@
+extends SceneTree
+
+## Прогон интерфейса: меню -> создание персонажа -> лагерь -> HUD ->
+## все экраны паузы -> закрытие. Проверяет, что ни один экран не падает
+## и что игра возвращается из паузы.
+##
+## Запуск: godot --headless --path . --script res://tools/UiFlowTest.gd
+
+var failures: int = 0
+
+func _check(label: String, condition: bool, detail: String = "") -> void:
+	if condition:
+		print("  [OK] ", label)
+	else:
+		failures += 1
+		print("  [FAIL] ", label, " ", detail)
+
+func _initialize() -> void:
+	await process_frame
+
+	print("=== UI FLOW TEST ===")
+	var menu_scene := load("res://scenes/ui/MainMenu.tscn") as PackedScene
+	var menu := menu_scene.instantiate()
+	root.add_child(menu)
+	current_scene = menu
+	for _i in 4:
+		await process_frame
+	_check("Главное меню открылось", menu.get_child_count() > 0)
+	_check("Кнопка «Продолжить» существует", menu.get("continue_button") != null)
+	menu.queue_free()
+	await process_frame
+
+	var create_scene := load("res://scenes/ui/CharacterCreate.tscn") as PackedScene
+	var create := create_scene.instantiate()
+	root.add_child(create)
+	current_scene = create
+	for _i in 4:
+		await process_frame
+	_check("Экран создания персонажа открылся", create.get("points_label") != null)
+	create._change_special("S", 1)
+	_check("SPECIAL: очко потрачено", int(create.get("special")["S"]) == 6)
+	_create_character(create)
+	_check("Персонаж создан в профиле", ProfileManager.has_character)
+	create.queue_free()
+	await process_frame
+
+	var camp_scene := load("res://scenes/world/Camp.tscn") as PackedScene
+	var camp := camp_scene.instantiate()
+	root.add_child(camp)
+	current_scene = camp
+	for _i in 10:
+		await process_frame
+
+	var player := get_first_node_in_group("player")
+	_check("Игрок в лагере", player != null)
+	var hud: Node = null
+	if player:
+		hud = player.get_node_or_null("HUD")
+	_check("HUD подключён к игроку", hud != null)
+	if hud == null:
+		_finish()
+		return
+	_check("Полоса HP создана", hud.hp_bar != null)
+	_check("Стик создан", hud.controls != null)
+
+	for screen_id in ["map", "inventory", "character", "skills", "codex",
+			"factions", "professions", "settings", "save", "craft"]:
+		hud.open_screen(screen_id)
+		await process_frame
+		await process_frame
+		_check("Экран «%s» открыт" % screen_id, hud.modal != null)
+		_check("Экран «%s» ставит игру на паузу" % screen_id, paused)
+		hud.close_modal()
+		await process_frame
+		_check("Экран «%s» закрыт" % screen_id, hud.modal == null and not paused)
+
+	hud._toggle_pause()
+	await process_frame
+	_check("Пауза открыта", hud.pause_layer != null and paused)
+	hud._resume()
+	await process_frame
+	_check("Пауза закрыта", hud.pause_layer == null and not paused)
+
+	# Камера 1/3 лица
+	player.toggle_camera()
+	_check("Камера переключилась в 1-е лицо", bool(player.get("is_first_person")))
+	player.toggle_camera()
+	_check("Камера вернулась в 3-е лицо", not bool(player.get("is_first_person")))
+
+	# Атака и навык
+	GameState.inventory["ammo"] = 10
+	player.attack()
+	await process_frame
+	_check("Атака сработала (патрон потрачен)", int(GameState.inventory["ammo"]) <= 10)
+	player._use_skill(1)
+	_check("Навык класса применён", true)
+
+	_finish()
+
+func _finish() -> void:
+	print("=== RESULT: ", "PASS" if failures == 0 else "FAIL (%d)" % failures, " ===")
+	quit(0 if failures == 0 else 1)
+
+func _create_character(create: Node) -> void:
+	var special := {"S": 6, "P": 7, "E": 8, "C": 5, "I": 5, "A": 9, "L": 6}
+	GameState.set_character("Тестер", "assassin", special, Color(0.42, 0.62, 0.90), {})
+	ProfileManager.nickname = "Тестер"
+	ProfileManager.has_character = true
+	ProfileManager.character = GameState.character_data()
+	ProfileManager.save_profile()

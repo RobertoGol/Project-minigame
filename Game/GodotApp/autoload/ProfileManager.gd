@@ -1,0 +1,183 @@
+extends Node
+
+## Профиль игрока, настройки и звуковые шины.
+## На Android кнопка «Выход» не нужна: quit() выглядит как краш.
+
+signal profile_changed
+signal settings_changed
+
+const PROFILE_PATH := "user://profile.json"
+const SETTINGS_PATH := "user://settings.json"
+
+var logged_in: bool = false
+var nickname: String = ""
+var has_character: bool = false
+var character: Dictionary = {}
+
+var settings := {
+	"master": 0.8,
+	"music": 0.55,
+	"sfx": 0.8,
+	"sensitivity": 1.0,
+	"show_fps": false,
+	"lefty": false,
+	"auto_aim": true,
+	"quality": 1,
+}
+
+func _ready() -> void:
+	_ensure_buses()
+	load_settings()
+	load_profile()
+	apply_settings()
+
+func _ensure_buses() -> void:
+	for bus_name in ["Music", "SFX"]:
+		if AudioServer.get_bus_index(bus_name) == -1:
+			AudioServer.add_bus()
+			var idx := AudioServer.bus_count - 1
+			AudioServer.set_bus_name(idx, bus_name)
+			AudioServer.set_bus_send(idx, "Master")
+
+func has_profile() -> bool:
+	return has_character and not character.is_empty()
+
+func login(nick: String) -> bool:
+	var clean := nick.strip_edges()
+	if clean == "":
+		clean = "Странник"
+	if FileAccess.file_exists(PROFILE_PATH):
+		var loaded := _read_json(PROFILE_PATH)
+		if String(loaded.get("nickname", "")) == clean:
+			nickname = clean
+			logged_in = true
+			has_character = bool(loaded.get("has_character", false))
+			character = loaded.get("character", {})
+			if has_profile():
+				GameState.apply_character_data(character)
+			emit_signal("profile_changed")
+			return true
+	nickname = clean
+	logged_in = true
+	has_character = false
+	character = {}
+	emit_signal("profile_changed")
+	return true
+
+func load_profile() -> void:
+	var data := _read_json(PROFILE_PATH)
+	if data.is_empty():
+		return
+	nickname = String(data.get("nickname", nickname))
+	has_character = bool(data.get("has_character", false))
+	character = data.get("character", {})
+	if has_profile():
+		GameState.apply_character_data(character)
+	emit_signal("profile_changed")
+
+func _read_json(path: String) -> Dictionary:
+	if not FileAccess.file_exists(path):
+		return {}
+	var file := FileAccess.open(path, FileAccess.READ)
+	if file == null:
+		return {}
+	var text := file.get_as_text()
+	file.close()
+	var parsed = JSON.parse_string(text)
+	if typeof(parsed) != TYPE_DICTIONARY:
+		return {}
+	return parsed
+
+func _write_json(path: String, data: Dictionary) -> void:
+	var file := FileAccess.open(path, FileAccess.WRITE)
+	if file == null:
+		push_warning("Не удалось записать " + path)
+		return
+	file.store_string(JSON.stringify(data, "\t"))
+	file.close()
+
+func save_profile() -> void:
+	_write_json(PROFILE_PATH, {
+		"nickname": nickname,
+		"has_character": has_character,
+		"character": GameState.character_data(),
+	})
+
+func create_character(nick: String, class_id: String, specials: Dictionary,
+		color: Color = Color(0.33, 0.45, 0.31), appearance_values: Dictionary = {}) -> void:
+	nickname = nick.strip_edges() if nick.strip_edges() != "" else "Странник"
+	GameState.set_character(nickname, class_id, specials, color, appearance_values)
+	logged_in = true
+	has_character = true
+	character = GameState.character_data()
+	save_profile()
+	emit_signal("profile_changed")
+
+func delete_character() -> void:
+	has_character = false
+	character = {}
+	save_profile()
+	emit_signal("profile_changed")
+
+func continue_game() -> bool:
+	if not has_profile():
+		return false
+	GameState.apply_character_data(character)
+	logged_in = true
+	return true
+
+func start_game(scene_path: String) -> void:
+	continue_game()
+	get_tree().change_scene_to_file(scene_path)
+
+func sync_profile_from_state() -> void:
+	if not has_character:
+		return
+	character = GameState.character_data()
+	save_profile()
+
+# ---------------------------------------------------------------- настройки
+
+func get_sensitivity() -> float:
+	return clampf(float(settings.get("sensitivity", 1.0)), 0.2, 4.0)
+
+func is_lefty() -> bool:
+	return bool(settings.get("lefty", false))
+
+func set_setting(key: String, value) -> void:
+	settings[key] = value
+	apply_settings()
+	save_settings()
+	emit_signal("settings_changed")
+
+func apply_settings() -> void:
+	_ensure_buses()
+	var master: float = clampf(float(settings.get("master", 0.8)), 0.0001, 1.0)
+	AudioServer.set_bus_volume_db(0, linear_to_db(master))
+	var music_idx := AudioServer.get_bus_index("Music")
+	if music_idx >= 0:
+		AudioServer.set_bus_volume_db(music_idx,
+			linear_to_db(clampf(float(settings.get("music", 0.55)), 0.0001, 1.0)))
+	var sfx_idx := AudioServer.get_bus_index("SFX")
+	if sfx_idx >= 0:
+		AudioServer.set_bus_volume_db(sfx_idx,
+			linear_to_db(clampf(float(settings.get("sfx", 0.8)), 0.0001, 1.0)))
+
+func save_settings() -> void:
+	_write_json(SETTINGS_PATH, settings)
+
+func load_settings() -> void:
+	var data := _read_json(SETTINGS_PATH)
+	for key in settings.keys():
+		if not data.has(key):
+			continue
+		var cur = settings[key]
+		match typeof(cur):
+			TYPE_BOOL:
+				settings[key] = bool(data[key])
+			TYPE_INT:
+				settings[key] = int(float(data[key]))
+			TYPE_FLOAT:
+				settings[key] = float(data[key])
+			_:
+				settings[key] = data[key]

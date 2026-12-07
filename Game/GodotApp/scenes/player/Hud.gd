@@ -1,0 +1,977 @@
+extends CanvasLayer
+
+## Мобильный HUD: статус, компас, квест, лог, виртуальный стик и кнопки.
+##
+## Правила производительности:
+##  * HUD обновляется по сигналу stats_updated, а не каждый кадр;
+##  * _process работает на частоте 10 Гц (только текст компаса/подсказки);
+##  * все экраны собираются по требованию и удаляются при закрытии.
+
+const UiKit := preload("res://core/UiKit.gd")
+const ControlsScript := preload("res://core/MobileControls.gd")
+const WorldMapScript := preload("res://scenes/ui/WorldMap.gd")
+const WB := preload("res://core/WorldBuilder.gd")
+const WorkbenchScript := preload("res://scenes/props/Workbench.gd")
+
+var root: Control
+var controls: Control
+var player: Node3D
+
+var hp_bar: ProgressBar
+var mp_bar: ProgressBar
+var ap_bar: ProgressBar
+var rad_bar: ProgressBar
+var status_text: Label
+var xp_text: Label
+var quest_label: Label
+var gps_label: Label
+var prompt_label: Label
+var log_label: Label
+var vats_panel: PanelContainer
+var vats_label: Label
+var fps_label: Label
+var crosshair: Control
+
+var modal: Control = null
+var pause_layer: Control = null
+var log_lines: Array[String] = []
+var _ui_tick: float = 0.0
+var _screens_visible: bool = false
+
+func _ready() -> void:
+	layer = 10
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	root = Control.new()
+	root.name = "HudRoot"
+	root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(root)
+
+	_build_status_panel()
+	_build_top_right()
+	_build_prompt()
+	_build_log()
+	_build_crosshair()
+	_build_touch_controls()
+	_build_top_buttons()
+	_build_fps()
+
+	GameState.stats_updated.connect(_refresh_status)
+	GameState.message_logged.connect(_on_log)
+	GameState.player_hit.connect(_flash_damage)
+	GameState.quest_updated.connect(_refresh_quest)
+	GameState.level_up.connect(func(_lvl: int) -> void: AudioDirector.play("levelup"))
+	GameState.player_died.connect(_on_player_died)
+
+	_refresh_status()
+	_refresh_quest()
+	call_deferred("_bind_player")
+
+func _bind_player() -> void:
+	player = get_tree().get_first_node_in_group("player") as Node3D
+	if player:
+		player.set("touch_move_vec", Vector2.ZERO)
+		if player.has_signal("camera_mode_changed"):
+			player.camera_mode_changed.connect(_on_camera_mode)
+
+# ---------------------------------------------------------------- статус
+
+func _build_status_panel() -> void:
+	var panel := UiKit.make_panel(Color(0.04, 0.05, 0.04, 0.74))
+	panel.name = "StatusPanel"
+	panel.position = Vector2(16, 14)
+	panel.custom_minimum_size = Vector2(430, 0)
+	root.add_child(panel)
+	var box := UiKit.make_vbox(5)
+	panel.add_child(box)
+	var title := UiKit.make_label("УБЕЖИЩЕ 76 × LOG HORIZON", 14, UiKit.BORDER_GOLD)
+	box.add_child(title)
+	hp_bar = _bar(box, "HP", Color(0.92, 0.28, 0.28))
+	mp_bar = _bar(box, "MP", Color(0.25, 0.55, 0.92))
+	ap_bar = _bar(box, "AP", Color(0.95, 0.85, 0.25))
+	rad_bar = _bar(box, "RAD", Color(0.55, 0.9, 0.1))
+	status_text = UiKit.make_label("", 12, Color(0.82, 0.88, 0.82))
+	box.add_child(status_text)
+	xp_text = UiKit.make_label("", 12, Color(1.0, 0.86, 0.45))
+	box.add_child(xp_text)
+
+func _bar(parent: Node, title: String, color: Color) -> ProgressBar:
+	var row := UiKit.make_hbox(8)
+	parent.add_child(row)
+	var label := UiKit.make_label(title, 12, color)
+	label.custom_minimum_size.x = 44
+	row.add_child(label)
+	var bar := ProgressBar.new()
+	bar.custom_minimum_size = Vector2(250, 16)
+	bar.show_percentage = false
+	bar.max_value = 100.0
+	bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var bg := StyleBoxFlat.new()
+	bg.bg_color = Color(0.03, 0.04, 0.03, 0.85)
+	bg.set_corner_radius_all(4)
+	bar.add_theme_stylebox_override("background", bg)
+	var fill := StyleBoxFlat.new()
+	fill.bg_color = color
+	fill.set_corner_radius_all(4)
+	bar.add_theme_stylebox_override("fill", fill)
+	row.add_child(bar)
+	var value_label := UiKit.make_label("0/0", 12, Color(0.9, 0.9, 0.9))
+	value_label.custom_minimum_size.x = 80
+	row.add_child(value_label)
+	bar.set_meta("value_label", value_label)
+	return bar
+
+func _set_bar(bar: ProgressBar, value: float, max_value: float) -> void:
+	bar.max_value = maxf(1.0, max_value)
+	bar.value = clampf(value, 0.0, bar.max_value)
+	var l: Label = bar.get_meta("value_label")
+	if l:
+		l.text = "%d/%d" % [int(value), int(max_value)]
+
+func _refresh_status() -> void:
+	if hp_bar == null:
+		return
+	_set_bar(hp_bar, GameState.hp, GameState.effective_max_hp())
+	_set_bar(mp_bar, GameState.mp, GameState.max_mp)
+	_set_bar(ap_bar, GameState.ap, GameState.max_ap)
+	_set_bar(rad_bar, GameState.rads, maxf(1.0, GameState.max_hp - 10.0))
+	status_text.text = "ЕДА %d%%  ВОДА %d%%  ХЛАМ %d  КРЫШКИ %d" % [
+		int(GameState.hunger), int(GameState.thirst),
+		int(GameState.inventory.get("scrap", 0)), GameState.gold]
+	xp_text.text = "%s  УР.%d  XP %d/%d  %s" % [
+		GameState.player_name, GameState.level, GameState.xp, GameState.xp_to_next,
+		GameState.profession]
+
+# ---------------------------------------------------------------- верх справа
+
+func _build_top_right() -> void:
+	var panel := UiKit.make_panel(Color(0.04, 0.05, 0.04, 0.74))
+	panel.name = "QuestPanel"
+	panel.anchor_left = 1.0
+	panel.anchor_right = 1.0
+	panel.offset_left = -420.0
+	panel.offset_right = -16.0
+	panel.offset_top = 14.0
+	root.add_child(panel)
+	var box := UiKit.make_vbox(4)
+	panel.add_child(box)
+	gps_label = UiKit.make_label("", 12, Color(0.55, 0.85, 0.95))
+	box.add_child(gps_label)
+	box.add_child(UiKit.make_label("ЗАДАНИЕ", 12, UiKit.BORDER_GOLD))
+	quest_label = UiKit.make_wrapped("", 13, Color(0.92, 0.95, 0.92))
+	quest_label.custom_minimum_size.x = 360
+	box.add_child(quest_label)
+
+func _build_prompt() -> void:
+	prompt_label = UiKit.make_label("[ДЕЙСТВИЕ] Взаимодействовать", 16, Color(1.0, 0.92, 0.55))
+	prompt_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	prompt_label.anchor_left = 0.5
+	prompt_label.anchor_right = 0.5
+	prompt_label.anchor_top = 1.0
+	prompt_label.anchor_bottom = 1.0
+	prompt_label.offset_left = -240.0
+	prompt_label.offset_right = 240.0
+	prompt_label.offset_top = -196.0
+	prompt_label.offset_bottom = -166.0
+	prompt_label.add_theme_constant_override("outline_size", 4)
+	prompt_label.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.85))
+	prompt_label.visible = false
+	root.add_child(prompt_label)
+
+	# V.A.T.S. панель
+	vats_panel = UiKit.make_panel(Color(0.05, 0.10, 0.05, 0.92))
+	vats_panel.anchor_left = 0.5
+	vats_panel.anchor_right = 0.5
+	vats_panel.anchor_top = 0.5
+	vats_panel.anchor_bottom = 0.5
+	vats_panel.offset_left = -260.0
+	vats_panel.offset_right = 260.0
+	vats_panel.offset_top = 120.0
+	vats_panel.offset_bottom = 200.0
+	vats_panel.visible = false
+	root.add_child(vats_panel)
+	vats_label = UiKit.make_label("", 15, Color(0.6, 1.0, 0.6))
+	vats_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	vats_panel.add_child(vats_label)
+
+func _build_log() -> void:
+	log_label = UiKit.make_wrapped("", 13, Color(0.85, 0.95, 0.85))
+	log_label.anchor_top = 1.0
+	log_label.anchor_bottom = 1.0
+	log_label.offset_left = 16.0
+	log_label.offset_right = 660.0
+	log_label.offset_top = -150.0
+	log_label.offset_bottom = -22.0
+	log_label.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
+	root.add_child(log_label)
+
+func _build_crosshair() -> void:
+	crosshair = Control.new()
+	crosshair.anchor_left = 0.5
+	crosshair.anchor_right = 0.5
+	crosshair.anchor_top = 0.5
+	crosshair.anchor_bottom = 0.5
+	crosshair.offset_left = -14.0
+	crosshair.offset_right = 14.0
+	crosshair.offset_top = -14.0
+	crosshair.offset_bottom = 14.0
+	crosshair.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	crosshair.draw.connect(func() -> void:
+		crosshair.draw_circle(Vector2.ZERO, 3.0, Color(1.0, 0.85, 0.4, 0.6))
+		crosshair.draw_arc(Vector2.ZERO, 11.0, 0.0, TAU, 20, Color(1.0, 0.85, 0.4, 0.35), 1.5, true))
+	root.add_child(crosshair)
+
+func _build_fps() -> void:
+	fps_label = UiKit.make_label("", 11, Color(0.55, 0.85, 0.55))
+	fps_label.anchor_left = 1.0
+	fps_label.anchor_right = 1.0
+	fps_label.offset_left = -120.0
+	fps_label.offset_right = -16.0
+	fps_label.offset_top = 132.0
+	fps_label.visible = false
+	root.add_child(fps_label)
+
+# ---------------------------------------------------------------- сенсор
+
+func _build_touch_controls() -> void:
+	controls = ControlsScript.new()
+	root.add_child(controls)
+	controls.move_changed.connect(_on_move_changed)
+	controls.look_dragged.connect(_on_look_dragged)
+	_build_action_buttons()
+
+func _build_action_buttons() -> void:
+	var right := UiKit.make_vbox(10)
+	right.name = "ActionColumn"
+	right.anchor_left = 1.0
+	right.anchor_right = 1.0
+	right.anchor_top = 1.0
+	right.anchor_bottom = 1.0
+	right.offset_left = -250.0
+	right.offset_right = -24.0
+	right.offset_bottom = -26.0
+	right.offset_top = -320.0
+	right.alignment = BoxContainer.ALIGNMENT_END
+	root.add_child(right)
+
+	var row_main := UiKit.make_hbox(10)
+	row_main.alignment = BoxContainer.ALIGNMENT_END
+	right.add_child(row_main)
+	var fire := UiKit.make_round_button("ОГОНЬ", 104.0)
+	fire.pressed.connect(_on_fire)
+	row_main.add_child(fire)
+	var col_small := UiKit.make_vbox(10)
+	col_small.alignment = BoxContainer.ALIGNMENT_CENTER
+	row_main.add_child(col_small)
+	var vats := UiKit.make_round_button("V.A.T.S.", 82.0)
+	vats.pressed.connect(_on_vats)
+	col_small.add_child(vats)
+	var jump := UiKit.make_round_button("ПРЫЖОК", 82.0)
+	jump.pressed.connect(_on_jump)
+	col_small.add_child(jump)
+
+	var row_bottom := UiKit.make_hbox(10)
+	row_bottom.alignment = BoxContainer.ALIGNMENT_END
+	right.add_child(row_bottom)
+	var interact := UiKit.make_button("ДЕЙСТВИЕ", Vector2(150, 70))
+	interact.add_theme_font_size_override("font_size", UiKit.fs(15))
+	interact.pressed.connect(_on_interact)
+	row_bottom.add_child(interact)
+	var cam := UiKit.make_button("1/3 ЛИЦО", Vector2(120, 70))
+	cam.add_theme_font_size_override("font_size", UiKit.fs(14))
+	cam.pressed.connect(_on_camera)
+	row_bottom.add_child(cam)
+	var crouch := UiKit.make_button("СКРЫТ.", Vector2(110, 70))
+	crouch.add_theme_font_size_override("font_size", UiKit.fs(14))
+	crouch.pressed.connect(_on_crouch)
+	row_bottom.add_child(crouch)
+
+func _build_top_buttons() -> void:
+	var bar := UiKit.make_hbox(8)
+	bar.name = "TopBar"
+	bar.anchor_left = 0.5
+	bar.anchor_right = 0.5
+	bar.offset_left = -404.0
+	bar.offset_right = 404.0
+	bar.offset_top = 10.0
+	root.add_child(bar)
+	var buttons := [
+		["ПАУЗА", _toggle_pause],
+		["КАРТА", func() -> void: open_screen("map")],
+		["ПЕРСОНАЖ", func() -> void: open_screen("character")],
+		["НАВЫКИ", func() -> void: open_screen("skills")],
+		["КОДЕКС", func() -> void: open_screen("codex")],
+		["ФРАКЦИИ", func() -> void: open_screen("factions")],
+		["ПРОФЕССИЯ", func() -> void: open_screen("professions")],
+	]
+	for item in buttons:
+		var b := UiKit.make_button(String(item[0]), Vector2(104, 46))
+		b.add_theme_font_size_override("font_size", UiKit.fs(13))
+		b.pressed.connect(item[1])
+		bar.add_child(b)
+
+# ---------------------------------------------------------------- ввод с HUD
+
+func _on_move_changed(vec: Vector2) -> void:
+	if player == null:
+		return
+	player.set("touch_move_vec", vec)
+	player.set("touch_sprint", controls.sprinting)
+
+func _on_look_dragged(delta: Vector2) -> void:
+	if player and player.has_method("rotate_look"):
+		player.rotate_look(delta)
+
+func _on_fire() -> void:
+	if player and player.has_method("attack"):
+		player.attack()
+
+func _on_vats() -> void:
+	if VatsManager.is_active:
+		VatsManager.toggle_vats(null)
+		return
+	var target: Node3D = null
+	if player and player.has_method("_find_target"):
+		target = player._find_target()
+	VatsManager.toggle_vats(target)
+	if VatsManager.is_active:
+		AudioDirector.play("ui")
+
+func _on_jump() -> void:
+	if player and player.has_method("_try_jump"):
+		player._try_jump()
+
+func _on_interact() -> void:
+	if player and player.has_method("handle_interact"):
+		player.handle_interact()
+
+func _on_camera() -> void:
+	if player and player.has_method("toggle_camera"):
+		player.toggle_camera()
+
+func _on_crouch() -> void:
+	GameState.set_crouch(not GameState.is_crouching)
+	if player and player.has_method("_set_crouch"):
+		player._set_crouch(GameState.is_crouching)
+
+func _on_camera_mode(first_person: bool) -> void:
+	if crosshair:
+		crosshair.modulate.a = 1.0 if first_person else 0.55
+
+# ---------------------------------------------------------------- лог/подсказки
+
+func _on_log(text: String) -> void:
+	log_lines.append(text)
+	while log_lines.size() > 4:
+		log_lines.pop_front()
+	log_label.text = "\n".join(PackedStringArray(log_lines))
+
+func _on_player_died() -> void:
+	AudioDirector.play("hurt")
+	_on_log("Возрождение у лагеря...")
+
+func _flash_damage() -> void:
+	var flash := ColorRect.new()
+	flash.color = Color(0.7, 0.0, 0.0, 0.30)
+	flash.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	flash.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(flash)
+	var tween := create_tween()
+	tween.tween_property(flash, "color:a", 0.0, 0.35)
+	tween.tween_callback(flash.queue_free)
+
+func _refresh_quest() -> void:
+	if quest_label == null:
+		return
+	var done := GameState.enemies_total > 0 and GameState.enemies_defeated >= GameState.enemies_total
+	if GameState.enemies_total <= 0:
+		quest_label.text = GameState.quest_title
+	elif done:
+		quest_label.text = "%s\nВЫПОЛНЕНО %d/%d" % [GameState.quest_title,
+			GameState.enemies_defeated, GameState.enemies_total]
+	else:
+		quest_label.text = "%s\nУбито %d/%d" % [GameState.quest_title,
+			GameState.enemies_defeated, GameState.enemies_total]
+
+func _process(delta: float) -> void:
+	_ui_tick += delta
+	if _ui_tick < 0.1:
+		return
+	_ui_tick = 0.0
+	if fps_label:
+		fps_label.visible = bool(ProfileManager.settings.get("show_fps", false))
+		if fps_label.visible:
+			fps_label.text = "%d FPS · шаг %d" % [Engine.get_frames_per_second(), PerfDirector.quality_step]
+	_update_gps()
+	_update_prompt()
+	_update_vats()
+	_update_crosshair_visibility()
+
+func _update_gps() -> void:
+	if player == null or not is_instance_valid(player):
+		return
+	var yaw := 0.0
+	var pivot := player.get("pivot") as Node3D
+	if pivot:
+		yaw = rad_to_deg(pivot.rotation.y)
+	var dirs := ["С", "СВ", "В", "ЮВ", "Ю", "ЮЗ", "З", "СЗ"]
+	var idx := int(round(fposmod(yaw, 360.0) / 45.0)) % 8
+	var night := ""
+	var director := get_tree().get_first_node_in_group("camp_defense")
+	if director and director.has_method("is_night") and director.is_night():
+		night = "  • НОЧЬ"
+	gps_label.text = "КОМПАС %s (%d°)  •  ПОЗИЦИЯ %d,%d%s" % [dirs[idx], int(yaw),
+		int(player.global_position.x), int(player.global_position.z), night]
+
+func _update_prompt() -> void:
+	if player == null or not is_instance_valid(player):
+		return
+	var target = player.get("interact_target")
+	if GameState.active_vehicle != null:
+		prompt_label.text = "[ДЕЙСТВИЕ] Выйти из транспорта"
+		prompt_label.visible = true
+		return
+	if target and is_instance_valid(target):
+		var dist: float = player.global_position.distance_to(target.global_position)
+		if dist <= 3.6:
+			prompt_label.text = "[ДЕЙСТВИЕ] " + _interact_label(target)
+			prompt_label.visible = true
+			return
+	prompt_label.visible = false
+
+func _interact_label(node: Node) -> String:
+	var script = node.get_script()
+	var path := String(script.resource_path) if script else ""
+	if path.ends_with("Workbench.gd"):
+		return "Верстак — крафт"
+	if path.ends_with("LootItem.gd"):
+		return "Подобрать лут"
+	if path.ends_with("CampCore.gd"):
+		return "Запустить оборону C.A.M.P."
+	if path.ends_with("CampRestSpot.gd"):
+		return "Отдохнуть у костра"
+	if path.ends_with("VehicleBase.gd") or path.ends_with("Heli.gd"):
+		return "Сесть в «%s»" % String(node.get("vehicle_name"))
+	return "Взаимодействовать"
+
+func _update_vats() -> void:
+	var active := VatsManager.is_active and is_instance_valid(VatsManager.selected_target)
+	vats_panel.visible = active
+	if not active:
+		return
+	var dist := 5.0
+	if player:
+		dist = player.global_position.distance_to(VatsManager.selected_target.global_position)
+	var chance := VatsManager.calculate_hit_chance(dist, VatsManager.selected_part)
+	vats_label.text = "V.A.T.S.  •  %s  •  ШАНС %d%%\nОГОНЬ — выстрел  •  повторное нажатие — смена части" % [
+		String(VatsManager.selected_part).to_upper(), chance]
+
+func _update_crosshair_visibility() -> void:
+	if crosshair:
+		crosshair.visible = not _screens_visible and not get_tree().paused
+
+# ---------------------------------------------------------------- клавиатура
+
+func _unhandled_input(event: InputEvent) -> void:
+	if event.is_action_pressed("pause"):
+		if modal:
+			close_modal()
+		elif pause_layer:
+			_resume()
+		else:
+			_toggle_pause()
+		get_viewport().set_input_as_handled()
+		return
+	if modal:
+		return
+	if event.is_action_pressed("open_map"):
+		open_screen("map")
+	elif event.is_action_pressed("open_inventory"):
+		open_screen("inventory")
+	elif event.is_action_pressed("open_skills"):
+		open_screen("skills")
+	elif event.is_action_pressed("open_character"):
+		open_screen("character")
+	elif event.is_action_pressed("quick_save"):
+		SaveManager.save_to_slot(0)
+	elif event.is_action_pressed("quick_load"):
+		SaveManager.load_from_slot(0)
+
+# ---------------------------------------------------------------- модальные окна
+
+func _open_modal(title: String) -> VBoxContainer:
+	if modal:
+		close_modal()
+	get_tree().paused = true
+	_screens_visible = true
+	modal = ColorRect.new()
+	UiKit.style_overlay(modal)
+	root.add_child(modal)
+	var panel := UiKit.make_panel(Color(0.035, 0.045, 0.035, 0.99))
+	panel.anchor_left = 0.03
+	panel.anchor_right = 0.97
+	panel.anchor_top = 0.05
+	panel.anchor_bottom = 0.95
+	modal.add_child(panel)
+	var margin := UiKit.make_margin(18, 18, 14, 14)
+	panel.add_child(margin)
+	var outer := UiKit.make_vbox(8)
+	margin.add_child(outer)
+	var header := UiKit.make_hbox(10)
+	outer.add_child(header)
+	var title_label := UiKit.make_label(title, 22, UiKit.BORDER_GOLD)
+	title_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	header.add_child(title_label)
+	var close := UiKit.make_button("ЗАКРЫТЬ", Vector2(150, 48))
+	close.pressed.connect(close_modal)
+	header.add_child(close)
+	outer.add_child(UiKit.make_separator())
+	var scroll := UiKit.make_scroll()
+	outer.add_child(scroll)
+	var body := UiKit.make_vbox(8)
+	body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll.add_child(body)
+	return body
+
+func close_modal() -> void:
+	if modal:
+		modal.queue_free()
+		modal = null
+	_screens_visible = false
+	get_tree().paused = false
+
+func open_screen(screen_id: String) -> void:
+	if pause_layer:
+		_resume()
+	match screen_id:
+		"map": _screen_map()
+		"inventory": _screen_inventory()
+		"character": _screen_character()
+		"skills": _screen_skills()
+		"codex": _screen_codex()
+		"factions": _screen_factions()
+		"professions": _screen_professions()
+		"settings": _screen_settings()
+		"craft": open_craft(null)
+		"save": _screen_save()
+
+func _screen_map() -> void:
+	var body := _open_modal("КАРТА АППАЛАЧИИ")
+	var map := WorldMapScript.new()
+	map.custom_minimum_size = Vector2(1000, 540)
+	body.add_child(map)
+	body.add_child(UiKit.make_hint("Карта показывает игрока, мутантов, транспорт и лагерь. Быстрый переход — кнопки ниже."))
+	var row := UiKit.make_hbox(12)
+	body.add_child(row)
+	var camp := UiKit.make_button("В ЛАГЕРЬ", Vector2(240, 56))
+	camp.pressed.connect(func() -> void: _travel("res://scenes/world/Camp.tscn"))
+	row.add_child(camp)
+	var ruins := UiKit.make_button("В РУИНЫ", Vector2(240, 56))
+	ruins.pressed.connect(func() -> void: _travel("res://scenes/world/Ruins.tscn"))
+	row.add_child(ruins)
+
+func _travel(path: String) -> void:
+	close_modal()
+	SaveManager.save_to_slot(0)
+	GameState.log_msg("Переход...")
+	get_tree().change_scene_to_file(path)
+
+func _screen_inventory() -> void:
+	var body := _open_modal("ИНВЕНТАРЬ")
+	var names := {
+		"scrap": "Хлам", "circuits": "Электроника", "water": "Вода",
+		"food": "Консервы", "stimpak": "Стимпак", "radaway": "Радавейн",
+		"ammo": "Патроны", "fusion_core": "Ядерный блок",
+	}
+	var grid := UiKit.make_grid(4, 12, 10)
+	body.add_child(grid)
+	for id in GameState.inventory.keys():
+		var card := UiKit.make_panel(Color(0.05, 0.06, 0.05, 0.9))
+		card.custom_minimum_size = Vector2(220, 92)
+		grid.add_child(card)
+		var box := UiKit.make_vbox(2)
+		card.add_child(box)
+		box.add_child(UiKit.make_label(String(names.get(id, id)), 15, UiKit.BORDER_GOLD))
+		box.add_child(UiKit.make_label("x%d" % int(GameState.inventory[id]), 20, UiKit.TEXT_MAIN))
+	var actions := UiKit.make_hbox(10)
+	body.add_child(actions)
+	var eat := UiKit.make_button("Съесть консервы", Vector2(260, 54))
+	eat.pressed.connect(func() -> void:
+		GameState.eat_food()
+		close_modal()
+		open_screen("inventory"))
+	actions.add_child(eat)
+	var drink := UiKit.make_button("Выпить воду", Vector2(260, 54))
+	drink.pressed.connect(func() -> void:
+		GameState.drink_water()
+		close_modal()
+		open_screen("inventory"))
+	actions.add_child(drink)
+	var stim := UiKit.make_button("Стимпак (+45 HP)", Vector2(260, 54))
+	stim.pressed.connect(func() -> void:
+		GameState.use_stimpak()
+		close_modal()
+		open_screen("inventory"))
+	actions.add_child(stim)
+	var rad := UiKit.make_button("Радавейн (-40 RAD)", Vector2(260, 54))
+	rad.pressed.connect(func() -> void:
+		GameState.use_radaway()
+		close_modal()
+		open_screen("inventory"))
+	actions.add_child(rad)
+	body.add_child(UiKit.make_hint("Крышки: %d  •  Оружие ур.%d  •  Броня ур.%d" % [
+		GameState.gold, int(GameState.equipment.get("weapon_lvl", 1)),
+		int(GameState.equipment.get("armor_lvl", 1))]))
+
+func _screen_character() -> void:
+	var body := _open_modal("ПЕРСОНАЖ")
+	var row := UiKit.make_hbox(14)
+	body.add_child(row)
+	var info := UiKit.make_info_card("ПРОФИЛЬ", [
+		["Имя", GameState.player_name],
+		["Класс", GameState.main_class],
+		["Подкласс", GameState.sub_class],
+		["Профессия", GameState.profession],
+		["Гильдия", GameState.guild_name],
+		["Уровень", str(GameState.level)],
+		["Крышки", str(GameState.gold)],
+	])
+	info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(info)
+	var stats := UiKit.make_info_card("ХАРАКТЕРИСТИКИ", [
+		["HP", "%d / %d" % [int(GameState.hp), int(GameState.effective_max_hp())]],
+		["MP", "%d / %d" % [int(GameState.mp), int(GameState.max_mp)]],
+		["AP", "%d / %d" % [int(GameState.ap), int(GameState.max_ap)]],
+		["RAD", "%d" % int(GameState.rads)],
+		["Еда", "%d%%" % int(GameState.hunger)],
+		["Вода", "%d%%" % int(GameState.thirst)],
+	])
+	stats.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(stats)
+	var special := UiKit.make_info_card("SPECIAL", [
+		["Сила", str(GameState.special["S"])],
+		["Восприятие", str(GameState.special["P"])],
+		["Выносливость", str(GameState.special["E"])],
+		["Харизма", str(GameState.special["C"])],
+		["Интеллект", str(GameState.special["I"])],
+		["Ловкость", str(GameState.special["A"])],
+		["Удача", str(GameState.special["L"])],
+	])
+	special.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(special)
+
+	var buttons := UiKit.make_hbox(10)
+	body.add_child(buttons)
+	var ext := UiKit.make_button("ВНЕШНОСТЬ", Vector2(220, 54))
+	ext.pressed.connect(func() -> void:
+		close_modal()
+		get_tree().change_scene_to_file("res://scenes/ui/CharacterCreate.tscn"))
+	buttons.add_child(ext)
+	var sets := UiKit.make_button("НАСТРОЙКИ", Vector2(220, 54))
+	sets.pressed.connect(func() -> void:
+		close_modal()
+		open_screen("settings"))
+	buttons.add_child(sets)
+	var save := UiKit.make_button("СОХРАНИТЬ", Vector2(220, 54))
+	save.pressed.connect(func() -> void: SaveManager.save_to_slot(0))
+	buttons.add_child(save)
+
+func _screen_skills() -> void:
+	var body := _open_modal("НАВЫКИ И СВЕРХНАВЫК")
+	var data := GameState.get_class_data(GameState.main_class_id)
+	body.add_child(UiKit.make_wrapped("%s — %s" % [String(data["name"]), String(data["desc"])],
+		15, UiKit.TEXT_MAIN))
+	var idx := 0
+	for skill in GameState.get_skills():
+		idx += 1
+		var card := UiKit.make_panel(Color(0.05, 0.07, 0.06, 0.9))
+		body.add_child(card)
+		var row := UiKit.make_hbox(12)
+		card.add_child(row)
+		var col := UiKit.make_vbox(4)
+		col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		row.add_child(col)
+		col.add_child(UiKit.make_label("%d. %s" % [idx, String(skill["name"])], 16, UiKit.BORDER_GOLD))
+		col.add_child(UiKit.make_wrapped(String(skill["desc"]), 13, UiKit.TEXT_DIM))
+		var use := UiKit.make_button("ПРИМЕНИТЬ", Vector2(190, 54))
+		use.pressed.connect(func() -> void:
+			if player and player.has_method("_use_skill"):
+				player._use_skill(idx))
+		row.add_child(use)
+	var charge := ProgressBar.new()
+	charge.max_value = 100.0
+	charge.value = ProfessionManager.overskill_charge
+	charge.custom_minimum_size = Vector2(400, 22)
+	body.add_child(UiKit.make_label("Заряд Сверхнавыка: %d%%" % int(ProfessionManager.overskill_charge),
+		14, UiKit.TEXT_BLUE))
+	body.add_child(charge)
+
+func _screen_codex() -> void:
+	var body := _open_modal("КОДЕКС МУТАНТОВ")
+	for id in CodexManager.ENTRIES.keys():
+		var entry: Dictionary = CodexManager.ENTRIES[id]
+		var known := CodexManager.unlocked.has(id)
+		var card := UiKit.make_panel(Color(0.05, 0.06, 0.05, 0.9))
+		body.add_child(card)
+		var box := UiKit.make_vbox(3)
+		card.add_child(box)
+		box.add_child(UiKit.make_label("%s  %s" % [
+			String(entry["name"]).to_upper(), "[ИЗУЧЕНО]" if known else "[%d/%d]" % [
+				int(CodexManager.kills.get(id, 0)), int(entry["need"])]],
+			15, UiKit.BORDER_GOLD if known else UiKit.TEXT_DIM))
+		box.add_child(UiKit.make_wrapped(String(entry["desc"]), 13, UiKit.TEXT_MAIN))
+		box.add_child(UiKit.make_label("Бонус: " + String(entry["bonus_text"]), 12,
+			UiKit.TEXT_GREEN if known else UiKit.TEXT_DIM))
+
+func _screen_factions() -> void:
+	var body := _open_modal("РЕПУТАЦИЯ ФРАКЦИЙ")
+	for fid in FactionManager.FACTIONS.keys():
+		var data: Dictionary = FactionManager.FACTIONS[fid]
+		var rep_value := int(FactionManager.rep[fid])
+		var card := UiKit.make_panel(Color(0.05, 0.07, 0.06, 0.94))
+		body.add_child(card)
+		var box := UiKit.make_vbox(4)
+		card.add_child(box)
+		box.add_child(UiKit.make_label("%s — %s (%d)" % [String(data["name"]).to_upper(),
+			FactionManager.get_rank_title(fid), rep_value], 16, UiKit.BORDER_GOLD))
+		box.add_child(UiKit.make_wrapped("Как повысить: " + String(data["how_to_earn"]), 13,
+			UiKit.TEXT_DIM))
+		var row := UiKit.make_hbox(10)
+		box.add_child(row)
+		for rank in [2, 3]:
+			var key := "%s_rank%d" % [fid, rank]
+			var claimed: bool = FactionManager.claimed_rewards.has(key)
+			var can: bool = FactionManager.can_claim(fid, rank)
+			var label := "ПОЛУЧЕНО" if claimed else ("ЗАБРАТЬ: " + String(data["rank2_reward_name"] if rank == 2 else data["rank3_perk"]))
+			var btn := UiKit.make_button(label, Vector2(300, 50))
+			btn.disabled = not can
+			btn.pressed.connect(func() -> void:
+				FactionManager.claim_reward(fid, rank)
+				close_modal()
+				open_screen("factions"))
+			row.add_child(btn)
+
+func _screen_professions() -> void:
+	var body := _open_modal("ПРОФЕССИИ И СПЕЦИАЛИЗАЦИИ")
+	for pid in ProfessionManager.TREE.keys():
+		var data: Dictionary = ProfessionManager.TREE[pid]
+		var card := UiKit.make_panel(Color(0.05, 0.06, 0.05, 0.9))
+		body.add_child(card)
+		var box := UiKit.make_vbox(4)
+		card.add_child(box)
+		box.add_child(UiKit.make_label(String(data["name"]), 16, UiKit.BORDER_GOLD))
+		box.add_child(UiKit.make_wrapped(String(data["desc"]), 13, UiKit.TEXT_DIM))
+		var row := UiKit.make_hbox(10)
+		box.add_child(row)
+		for sid in (data["specs"] as Dictionary).keys():
+			var spec: Dictionary = data["specs"][sid]
+			var active := ProfessionManager.profession == pid and ProfessionManager.spec == sid
+			var btn := UiKit.make_button(("✔ " if active else "") + String(spec["name"]), Vector2(300, 52))
+			btn.disabled = active
+			btn.pressed.connect(func() -> void:
+				ProfessionManager.set_profession(pid, sid)
+				close_modal()
+				open_screen("professions"))
+			row.add_child(btn)
+			row.add_child(UiKit.make_wrapped(String(spec["text"]), 12, UiKit.TEXT_GREEN))
+
+func open_craft(workbench: Node) -> void:
+	var body := _open_modal("ВЕРСТАК C.A.M.P.")
+	body.add_child(UiKit.make_hint("Крафт доступен у верстака. Нажмите рецепт, чтобы создать предмет."))
+	var grid := UiKit.make_grid(3, 12, 10)
+	body.add_child(grid)
+	for rid in WorkbenchScript.RECIPES.keys():
+		var recipe: Dictionary = WorkbenchScript.RECIPES[rid]
+		var cost_parts: Array[String] = []
+		for cid in (recipe["cost"] as Dictionary).keys():
+			cost_parts.append("%s x%d" % [String(cid), int(recipe["cost"][cid])])
+		var card := UiKit.make_panel(Color(0.05, 0.06, 0.05, 0.9))
+		card.custom_minimum_size = Vector2(300, 130)
+		grid.add_child(card)
+		var box := UiKit.make_vbox(4)
+		card.add_child(box)
+		box.add_child(UiKit.make_label(String(recipe["name"]), 16, UiKit.BORDER_GOLD))
+		box.add_child(UiKit.make_wrapped(", ".join(PackedStringArray(cost_parts)), 12, UiKit.TEXT_DIM))
+		var craft_btn := UiKit.make_button("СОЗДАТЬ", Vector2(260, 48))
+		var rid_copy: String = String(rid)
+		craft_btn.pressed.connect(func() -> void:
+			var bench = workbench
+			if bench == null:
+				bench = get_tree().get_first_node_in_group("interactable")
+			if bench and bench.has_method("craft"):
+				bench.craft(rid_copy)
+			else:
+				_offline_craft(rid_copy)
+			close_modal()
+			open_craft(workbench))
+		box.add_child(craft_btn)
+	var upgrades := UiKit.make_hbox(12)
+	body.add_child(upgrades)
+	var wb := UiKit.make_button("УЛУЧШИТЬ ОРУЖИЕ", Vector2(300, 56))
+	wb.pressed.connect(func() -> void:
+		_upgrade_gear(workbench, "weapon"))
+	upgrades.add_child(wb)
+	var ab := UiKit.make_button("УЛУЧШИТЬ БРОНЮ", Vector2(300, 56))
+	ab.pressed.connect(func() -> void:
+		_upgrade_gear(workbench, "armor"))
+	upgrades.add_child(ab)
+
+func _upgrade_gear(workbench: Node, kind: String) -> void:
+	var bench = workbench
+	if bench == null:
+		for node in get_tree().get_nodes_in_group("interactable"):
+			if node.has_method("upgrade_gear"):
+				bench = node
+				break
+	if bench and bench.has_method("upgrade_gear"):
+		bench.upgrade_gear(kind)
+	close_modal()
+	open_craft(workbench)
+
+func _offline_craft(rid: String) -> void:
+	var recipe: Dictionary = WorkbenchScript.RECIPES.get(rid, {})
+	if recipe.is_empty():
+		return
+	if GameState.spend_items(recipe["cost"]):
+		for id in (recipe["give"] as Dictionary).keys():
+			GameState.add_item(id, int(recipe["give"][id]))
+		GameState.log_msg("Создано: %s." % String(recipe["name"]))
+
+func _screen_settings() -> void:
+	var body := _open_modal("НАСТРОЙКИ")
+	_add_slider(body, "Общая громкость", "master", 0.0, 1.0, 0.05)
+	_add_slider(body, "Музыка", "music", 0.0, 1.0, 0.05)
+	_add_slider(body, "Звуки", "sfx", 0.0, 1.0, 0.05)
+	_add_slider(body, "Чувствительность", "sensitivity", 0.3, 3.0, 0.1)
+	_add_check(body, "Показывать FPS", "show_fps")
+	_add_check(body, "Стик слева/снизу: левша", "lefty")
+	_add_check(body, "Автонаведение огня", "auto_aim")
+	body.add_child(UiKit.make_hint("Дата и время сохранения: %s" % Time.get_datetime_string_from_system()))
+	var row := UiKit.make_hbox(10)
+	body.add_child(row)
+	var save := UiKit.make_button("СОХРАНИТЬ (слот 0)", Vector2(300, 54))
+	save.pressed.connect(func() -> void: SaveManager.save_to_slot(0))
+	row.add_child(save)
+	var load_btn := UiKit.make_button("ЗАГРУЗИТЬ (слот 0)", Vector2(300, 54))
+	load_btn.pressed.connect(func() -> void: SaveManager.load_from_slot(0))
+	row.add_child(load_btn)
+	var menu := UiKit.make_button("В ГЛАВНОЕ МЕНЮ", Vector2(300, 54))
+	menu.pressed.connect(func() -> void:
+		close_modal()
+		SaveManager.save_to_slot(0)
+		get_tree().change_scene_to_file("res://scenes/ui/MainMenu.tscn"))
+	row.add_child(menu)
+
+func _screen_save() -> void:
+	var body := _open_modal("СОХРАНЕНИЯ")
+	for slot in range(SaveManager.MAX_SLOTS):
+		var meta := SaveManager.slot_meta(slot)
+		var card := UiKit.make_panel(Color(0.05, 0.06, 0.05, 0.9))
+		body.add_child(card)
+		var row := UiKit.make_hbox(12)
+		card.add_child(row)
+		var info := UiKit.make_vbox(2)
+		info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		row.add_child(info)
+		info.add_child(UiKit.make_label("Слот %d%s" % [slot, " (авто)" if slot == 0 else ""],
+			15, UiKit.BORDER_GOLD))
+		info.add_child(UiKit.make_label(
+			"пусто" if meta.is_empty() else "%s · ур.%d · %s" % [
+				String(meta.get("nickname", "")), int(meta.get("level", 1)),
+				String(meta.get("saved_at", ""))], 12, UiKit.TEXT_DIM))
+		var s := UiKit.make_button("СОХРАНИТЬ", Vector2(180, 50))
+		var slot_copy := slot
+		s.pressed.connect(func() -> void: SaveManager.save_to_slot(slot_copy))
+		row.add_child(s)
+		var l := UiKit.make_button("ЗАГРУЗИТЬ", Vector2(180, 50))
+		l.disabled = meta.is_empty()
+		l.pressed.connect(func() -> void: SaveManager.load_from_slot(slot_copy))
+		row.add_child(l)
+
+func _add_slider(parent: Node, title: String, key: String, min_v: float, max_v: float, step: float) -> void:
+	var row := UiKit.make_hbox(12)
+	parent.add_child(row)
+	var label := UiKit.make_label(title, 14, UiKit.TEXT_MAIN)
+	label.custom_minimum_size.x = 320
+	row.add_child(label)
+	var slider := UiKit.make_slider(min_v, max_v, step, float(ProfileManager.settings.get(key, 1.0)))
+	slider.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	slider.value_changed.connect(func(value: float) -> void:
+		ProfileManager.set_setting(key, value))
+	row.add_child(slider)
+
+func _add_check(parent: Node, title: String, key: String) -> void:
+	var check := UiKit.make_check(title, bool(ProfileManager.settings.get(key, false)))
+	check.toggled.connect(func(pressed: bool) -> void:
+		ProfileManager.set_setting(key, pressed))
+	parent.add_child(check)
+
+# ---------------------------------------------------------------- пауза
+
+func _toggle_pause() -> void:
+	if pause_layer:
+		_resume()
+		return
+	get_tree().paused = true
+	_screens_visible = true
+	pause_layer = ColorRect.new()
+	UiKit.style_overlay(pause_layer)
+	root.add_child(pause_layer)
+	var panel := UiKit.make_panel(Color(0.05, 0.06, 0.05, 0.97))
+	panel.anchor_left = 0.5
+	panel.anchor_right = 0.5
+	panel.anchor_top = 0.5
+	panel.anchor_bottom = 0.5
+	panel.offset_left = -300.0
+	panel.offset_right = 300.0
+	panel.offset_top = -330.0
+	panel.offset_bottom = 330.0
+	pause_layer.add_child(panel)
+	var margin := UiKit.make_margin(20, 20, 16, 16)
+	panel.add_child(margin)
+	var box := UiKit.make_vbox(8)
+	margin.add_child(box)
+	box.add_child(UiKit.make_title("ПАУЗА", 30))
+	box.add_child(UiKit.make_label("%s · %s · ур.%d" % [GameState.player_name,
+		GameState.main_class, GameState.level], 14, UiKit.TEXT_DIM))
+	box.add_child(UiKit.make_separator())
+	var scroll := UiKit.make_scroll()
+	box.add_child(scroll)
+	var buttons := UiKit.make_vbox(6)
+	buttons.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll.add_child(buttons)
+	var entries := [
+		["ПРОДОЛЖИТЬ", _resume],
+		["КАРТА", func() -> void: _from_pause("map")],
+		["ИНВЕНТАРЬ", func() -> void: _from_pause("inventory")],
+		["ПЕРСОНАЖ", func() -> void: _from_pause("character")],
+		["НАВЫКИ", func() -> void: _from_pause("skills")],
+		["КОДЕКС", func() -> void: _from_pause("codex")],
+		["ФРАКЦИИ", func() -> void: _from_pause("factions")],
+		["ПРОФЕССИИ", func() -> void: _from_pause("professions")],
+		["КРАФТ", func() -> void: _from_pause("craft")],
+		["СОХРАНЕНИЯ", func() -> void: _from_pause("save")],
+		["НАСТРОЙКИ", func() -> void: _from_pause("settings")],
+		["В ГЛАВНОЕ МЕНЮ", _to_menu],
+	]
+	for item in entries:
+		var b := UiKit.make_button(String(item[0]), Vector2(420, 52))
+		b.add_theme_font_size_override("font_size", UiKit.fs(15))
+		b.pressed.connect(item[1])
+		buttons.add_child(b)
+
+func _from_pause(screen_id: String) -> void:
+	_resume()
+	open_screen(screen_id)
+
+func _resume() -> void:
+	if pause_layer:
+		pause_layer.queue_free()
+		pause_layer = null
+	_screens_visible = false
+	get_tree().paused = false
+
+func _to_menu() -> void:
+	_resume()
+	SaveManager.save_to_slot(0)
+	get_tree().change_scene_to_file("res://scenes/ui/MainMenu.tscn")

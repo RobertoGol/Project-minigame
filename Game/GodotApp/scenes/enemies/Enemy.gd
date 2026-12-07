@@ -1,0 +1,208 @@
+extends CharacterBody3D
+
+## Мутант-враг с простым преследованием (Log Horizon «enmity»-стиль).
+## Типы: scorched, hound, supermutant, behemoth.
+## Кэш игрока: 1 поиск в _ready и повторно раз в 2 секунды, а не каждый кадр.
+
+signal died(enemy: Node3D)
+
+@export_enum("scorched", "hound", "supermutant", "behemoth") var enemy_id: String = "scorched"
+@export var max_hp: float = 60.0
+@export var move_speed: float = 3.0
+@export var attack_damage: float = 8.0
+@export var detect_range: float = 14.0
+@export var scale_mult: float = 1.0
+@export var is_boss: bool = false
+
+var hp: float = 60.0
+var aggro: float = 0.0
+var stagger: float = 0.0
+var gravity: float = 22.0
+var _player: Node3D = null
+var _retry: float = 0.0
+var _attack_cd: float = 0.0
+var _anim_t: float = 0.0
+var _body: Node3D
+var _hp_label: Label3D
+var _mesh_parts: Array[Node3D] = []
+
+const WB := preload("res://core/WorldBuilder.gd")
+
+func _ready() -> void:
+	add_to_group("enemies")
+	hp = max_hp
+	_build_body()
+	_find_player()
+	_body.scale = Vector3.ONE * scale_mult
+
+func _find_player() -> void:
+	if is_instance_valid(_player):
+		return
+	_player = get_tree().get_first_node_in_group("player") as Node3D
+
+func _build_body() -> void:
+	_body = Node3D.new()
+	_body.name = "Body"
+	add_child(_body)
+	var tint := Color(0.52, 0.46, 0.36)
+	match enemy_id:
+		"scorched":
+			tint = Color(0.46, 0.36, 0.28)
+			WB.mesh_node(_body, WB.box_mesh(Vector3(0.5, 0.5, 0.3)), Vector3(0, 0.9, 0), WB.mat(tint))
+			WB.mesh_node(_body, WB.box_mesh(Vector3(0.28, 0.28, 0.28)), Vector3(0, 1.35, 0), WB.mat(tint.darkened(0.15)))
+			WB.mesh_node(_body, WB.box_mesh(Vector3(0.14, 0.78, 0.14)), Vector3(-0.16, 0.4, 0), WB.mat(tint.darkened(0.25)))
+			WB.mesh_node(_body, WB.box_mesh(Vector3(0.14, 0.78, 0.14)), Vector3(0.16, 0.4, 0), WB.mat(tint.darkened(0.25)))
+		"hound":
+			move_speed = 4.6
+			attack_damage = 6.0
+			max_hp = maxf(max_hp, 40.0)
+			hp = max_hp
+			tint = Color(0.35, 0.28, 0.22)
+			WB.mesh_node(_body, WB.box_mesh(Vector3(0.36, 0.36, 0.9)), Vector3(0, 0.52, 0), WB.mat(tint))
+			WB.mesh_node(_body, WB.box_mesh(Vector3(0.28, 0.26, 0.34)), Vector3(0, 0.78, -0.5), WB.mat(tint.darkened(0.2)))
+			for i in 4:
+				WB.mesh_node(_body, WB.box_mesh(Vector3(0.1, 0.36, 0.1)),
+					Vector3(0.14 if i % 2 == 0 else -0.14, 0.2, -0.3 if i < 2 else 0.3), WB.mat(tint.darkened(0.3)))
+		"supermutant":
+			move_speed = 2.6
+			attack_damage = 14.0
+			max_hp = maxf(max_hp, 120.0)
+			hp = max_hp
+			tint = Color(0.40, 0.50, 0.32)
+			WB.mesh_node(_body, WB.box_mesh(Vector3(0.9, 0.9, 0.55)), Vector3(0, 1.2, 0), WB.mat(tint))
+			WB.mesh_node(_body, WB.box_mesh(Vector3(0.4, 0.4, 0.4)), Vector3(0, 1.9, 0), WB.mat(tint.darkened(0.2)))
+			WB.mesh_node(_body, WB.box_mesh(Vector3(0.24, 0.9, 0.24)), Vector3(-0.28, 0.5, 0), WB.mat(tint.darkened(0.3)))
+			WB.mesh_node(_body, WB.box_mesh(Vector3(0.24, 0.9, 0.24)), Vector3(0.28, 0.5, 0), WB.mat(tint.darkened(0.3)))
+			WB.mesh_node(_body, WB.box_mesh(Vector3(0.2, 0.8, 0.2)), Vector3(-0.6, 1.15, 0), WB.mat(tint.darkened(0.25)))
+			WB.mesh_node(_body, WB.box_mesh(Vector3(0.2, 0.8, 0.2)), Vector3(0.6, 1.15, 0), WB.mat(tint.darkened(0.25)))
+		"behemoth":
+			is_boss = true
+			move_speed = 2.2
+			attack_damage = 22.0
+			max_hp = maxf(max_hp, 420.0)
+			hp = max_hp
+			tint = Color(0.36, 0.48, 0.30)
+			WB.mesh_node(_body, WB.box_mesh(Vector3(1.4, 1.4, 0.9)), Vector3(0, 1.8, 0), WB.mat(tint))
+			WB.mesh_node(_body, WB.box_mesh(Vector3(0.6, 0.6, 0.6)), Vector3(0, 2.8, 0), WB.mat(tint.darkened(0.2)))
+			for side in [-1.0, 1.0]:
+				WB.mesh_node(_body, WB.box_mesh(Vector3(0.36, 1.3, 0.36)), Vector3(side * 0.42, 0.7, 0), WB.mat(tint.darkened(0.3)))
+				WB.mesh_node(_body, WB.box_mesh(Vector3(0.3, 1.2, 0.3)), Vector3(side * 0.95, 1.7, 0), WB.mat(tint.darkened(0.25)))
+			WB.mesh_node(_body, WB.cyl_mesh(0.12, 1.6, 6), Vector3(1.1, 2.4, 0.2), WB.mat(Color(0.25, 0.25, 0.25), 0.7, 0.4))
+
+	_hp_label = WB.label3d(self, _label_text(), Vector3(0, 2.1 * maxf(scale_mult, 1.0), 0),
+		Color(1.0, 0.55, 0.45) if not is_boss else Color(1.0, 0.80, 0.35))
+
+func _label_text() -> String:
+	return "%s  %d/%d" % [enemy_id.to_upper(), maxi(0, int(hp)), int(max_hp)]
+
+func add_aggro(amount: float) -> void:
+	aggro = maxf(0.0, aggro + amount)
+
+func take_damage(amount: float, part: String = "torso", aggro_gain: float = 20.0) -> void:
+	if hp <= 0.0:
+		return
+	var dmg := amount
+	if part == "head":
+		dmg *= 1.5
+	hp -= dmg
+	aggro += aggro_gain
+	stagger = minf(stagger + 0.12, 0.35)
+	if _hp_label:
+		_hp_label.text = _label_text()
+	if hp <= 0.0:
+		_die()
+
+func _die() -> void:
+	GameState.register_kill()
+	CodexManager.register_kill(enemy_id)
+	FactionManager.add_rep("vault76", 6 if not is_boss else 45)
+	var scrap := randi_range(4, 8)
+	if CodexManager.has_bonus("boss_loot") and is_boss:
+		GameState.add_item("fusion_core", 1)
+	GameState.add_item("scrap", scrap)
+	GameState.log_msg("Мутант повержен: +%d хлама." % scrap)
+	AudioDirector.play("loot")
+	_spawn_loot()
+	emit_signal("died", self)
+	if _hp_label:
+		_hp_label.queue_free()
+	queue_free()
+
+func _spawn_loot() -> void:
+	var scene: PackedScene = load("res://scenes/props/LootItem.tscn")
+	if scene == null:
+		return
+	var loot := scene.instantiate() as Node3D
+	loot.position = global_position + Vector3(0.4, 0.5, 0)
+	loot.set("scrap_amount", randi_range(2, 5))
+	loot.set("ammo_amount", randi_range(2, 6))
+	get_parent().add_child(loot)
+
+func _physics_process(delta: float) -> void:
+	if not is_on_floor():
+		velocity.y -= gravity * delta
+
+	_retry -= delta
+	if _retry <= 0.0:
+		_retry = 2.0
+		_find_player()
+
+	if _player == null or not is_instance_valid(_player):
+		velocity.x = 0.0
+		velocity.z = 0.0
+		move_and_slide()
+		return
+
+	stagger = maxf(0.0, stagger - delta)
+	_attack_cd = maxf(0.0, _attack_cd - delta)
+
+	var to_player := _player.global_position - global_position
+	to_player.y = 0.0
+	var dist := to_player.length()
+	var hidden := GameState.is_crouching and dist > detect_range * 0.55
+
+	if dist < detect_range and not hidden:
+		aggro = maxf(aggro, 8.0)
+
+	if aggro > 0.0 and not hidden:
+		var dir := to_player.normalized()
+		_body.rotation.y = lerp_angle(_body.rotation.y, atan2(dir.x, dir.z), 8.0 * delta)
+		var stop_dist := 2.0 * scale_mult
+		if dist > stop_dist:
+			var spd := move_speed * (0.35 if stagger > 0.0 else 1.0)
+			velocity.x = dir.x * spd
+			velocity.z = dir.z * spd
+		else:
+			velocity.x = 0.0
+			velocity.z = 0.0
+			if _attack_cd <= 0.0:
+				_attack_cd = 1.6 if not is_boss else 2.4
+				_strike()
+	else:
+		velocity.x = move_toward(velocity.x, 0.0, 8.0 * delta)
+		velocity.z = move_toward(velocity.z, 0.0, 8.0 * delta)
+
+	_animate(delta)
+	move_and_slide()
+
+func _strike() -> void:
+	var dmg := attack_damage
+	if is_boss:
+		# Ударная волна: бьёт, если игрок в радиусе 4.2 м.
+		var d := global_position.distance_to(_player.global_position)
+		if d > 4.4:
+			return
+	GameState.damage_player(dmg * (1.0 - 0.05 * float(GameState.equipment.get("armor_lvl", 1))))
+	GameState.log_msg("Мутант атакует! HP: %d" % int(GameState.hp))
+
+func _animate(delta: float) -> void:
+	_anim_t += delta
+	var moving := Vector2(velocity.x, velocity.z).length() > 0.3
+	var bob := (sin(_anim_t * (9.0 if moving else 2.4)) * 0.06) if not is_boss else (sin(_anim_t * 3.0) * 0.04)
+	_body.position.y = bob
+	if stagger > 0.0:
+		_body.rotation.z = sin(_anim_t * 40.0) * 0.06
+	else:
+		_body.rotation.z = lerp_angle(_body.rotation.z, 0.0, 8.0 * delta)
+	if _hp_label:
+		_hp_label.text = "" if hp >= max_hp else _label_text()

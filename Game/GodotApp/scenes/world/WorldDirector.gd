@@ -1,0 +1,288 @@
+extends Node3D
+
+## Директор локации: собирает мир, спавнит врагов/лут/верстак/транспорт,
+## следит за циклом дня и ночи, погодой и обороной базы.
+##
+## Всё создаётся кодом, поэтому в репозитории нет тяжёлых .tscn и .glb —
+## проект открывается и запускается сразу, а на телефоне стартует за секунды.
+
+signal wave_started(index: int)
+signal wave_cleared(index: int)
+signal weather_changed(kind: String)
+
+const WB := preload("res://core/WorldBuilder.gd")
+const EnemyScript := preload("res://scenes/enemies/Enemy.gd")
+const BossScript := preload("res://scenes/enemies/RaidBoss.gd")
+const LootScript := preload("res://scenes/props/LootItem.gd")
+const WorkbenchScript := preload("res://scenes/props/Workbench.gd")
+const CampCoreScript := preload("res://scenes/props/CampCore.gd")
+const RestSpotScript := preload("res://scenes/props/CampRestSpot.gd")
+const VehicleScript := preload("res://scenes/vehicles/VehicleBase.gd")
+const HeliScript := preload("res://scenes/vehicles/Heli.gd")
+
+@export_enum("camp", "ruins") var profile: String = "camp"
+@export var enemy_count: int = 5
+@export var spawn_boss: bool = false
+@export var day_length_sec: float = 240.0
+
+var rng := RandomNumberGenerator.new()
+var sun: DirectionalLight3D
+var world_env: WorldEnvironment
+var day_time: float = 0.35
+
+var _weather_timer: float = 45.0
+var _weather: String = "clear"
+var _waves_left: int = 0
+var _wave_index: int = 0
+var _core: Node3D
+var _defense_active: bool = false
+var _spawned: Array[Node] = []
+var _time_accum: float = 0.0
+
+func _ready() -> void:
+	add_to_group("camp_defense")
+	rng.seed = 7601 if profile == "camp" else 7619
+	_build_environment()
+	WB.build_ground(self, 62.0, profile == "camp")
+	WB.build_nature(self, rng, 34 if profile == "camp" else 22)
+	if profile == "ruins":
+		WB.build_ruins(self, rng, 5)
+	else:
+		WB.build_camp(self, rng)
+	_build_player_start()
+	_spawn_interactables()
+	if spawn_boss:
+		_spawn_boss()
+	_set_day_time(day_time)
+
+func _build_environment() -> void:
+	world_env = WorldEnvironment.new()
+	world_env.name = "WorldEnv"
+	world_env.environment = WB.make_environment()
+	add_child(world_env)
+	sun = WB.make_sun(self)
+
+func _build_player_start() -> void:
+	if profile == "ruins":
+		return
+	var marker := Marker3D.new()
+	marker.name = "Spawn"
+	marker.position = Vector3(0, 0.2, 8.0)
+	add_child(marker)
+
+func spawn_point() -> Vector3:
+	if profile == "ruins":
+		return Vector3(0, 0.3, 0)
+	return Vector3(0, 0.3, 8.0)
+
+func _spawn_interactables() -> void:
+	# Верстак
+	var bench := WorkbenchScript.new()
+	bench.name = "Workbench"
+	var bench_pos := Vector3(4.2, 0.0, 3.2) if profile == "camp" else Vector3(2.5, 0.0, -2.0)
+	bench.position = bench_pos
+	add_child(bench)
+	_stand_visual(bench, bench_pos, Color(0.30, 0.44, 0.58))
+
+	# Костёр (безопасная зона отдыха)
+	if profile == "camp":
+		var rest := RestSpotScript.new()
+		rest.name = "Campfire"
+		rest.position = Vector3(-4.0, 0.0, 2.0)
+		var cs := CollisionShape3D.new()
+		var shape := SphereShape3D.new()
+		shape.radius = 1.6
+		cs.shape = shape
+		cs.position = Vector3(0, 0.6, 0)
+		rest.add_child(cs)
+		add_child(rest)
+
+		# Ядро C.A.M.P.
+		_core = CampCoreScript.new()
+		_core.name = "CampCore"
+		_core.position = Vector3(-6.5, 0.0, -5.5)
+		_core.defense_started.connect(_on_defense_started)
+		add_child(_core)
+
+		# Транспорт
+		var car := VehicleScript.new()
+		car.name = "Караван"
+		car.vehicle_name = "Караван"
+		car.position = Vector3(-9.0, 0.2, 4.0)
+		car.rotation.y = 1.2
+		add_child(car)
+
+		var heli := HeliScript.new()
+		heli.name = "Вертолёт"
+		heli.position = Vector3(9.0, 0.2, -6.0)
+		heli.rotation.y = -0.6
+		add_child(heli)
+
+	# Лут
+	for i in (6 if profile == "camp" else 9):
+		var loot := LootScript.new()
+		loot.name = "Loot%d" % i
+		var p := WB.random_point(rng, 7.0, 30.0)
+		loot.position = p + Vector3(0, 0.35, 0)
+		loot.scrap_amount = rng.randi_range(3, 7)
+		loot.ammo_amount = rng.randi_range(4, 10)
+		if i % 3 == 0:
+			loot.bonus_item = "water" if i % 2 == 0 else "food"
+			loot.bonus_amount = 1
+		var cs2 := CollisionShape3D.new()
+		var box := BoxShape3D.new()
+		box.size = Vector3(0.9, 0.9, 0.9)
+		cs2.shape = box
+		loot.add_child(cs2)
+		add_child(loot)
+		_stand_visual(loot, p + Vector3(0, 0.35, 0), Color(0.55, 0.45, 0.25))
+
+	# Враги
+	for i in enemy_count:
+		var p := WB.random_point(rng, 12.0, 34.0)
+		if profile == "camp":
+			while p.length() < 16.0:
+				p = WB.random_point(rng, 12.0, 34.0)
+		_spawn_enemy(p, _pick_enemy_type(i))
+
+func _pick_enemy_type(index: int) -> String:
+	if index % 4 == 3:
+		return "supermutant"
+	if index % 3 == 1:
+		return "hound"
+	return "scorched"
+
+func _spawn_enemy(pos: Vector3, type_id: String) -> Node3D:
+	var enemy := EnemyScript.new()
+	enemy.enemy_id = type_id
+	enemy.position = pos + Vector3(0, 0.2, 0)
+	add_child(enemy)
+	_spawned.append(enemy)
+	return enemy
+
+func _spawn_boss() -> void:
+	var boss := BossScript.new()
+	boss.name = "RaidBoss"
+	boss.position = Vector3(0, 0.2, -22.0)
+	add_child(boss)
+	GameState.log_msg("Рейдовый босс Альфа-Бегемот замечен в руинах!")
+
+func _stand_visual(parent: Node3D, _pos: Vector3, color: Color) -> void:
+	# Небольшой подиум под интерактивным объектом, чтобы его было видно на земле.
+	var disc := MeshInstance3D.new()
+	var cyl := CylinderMesh.new()
+	cyl.top_radius = 0.9
+	cyl.bottom_radius = 0.9
+	cyl.height = 0.06
+	cyl.radial_segments = 12
+	disc.mesh = cyl
+	disc.position = Vector3(0, 0.03, 0)
+	disc.material_override = WB.mat(color.darkened(0.35), 0.0, 0.9)
+	disc.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent.add_child(disc)
+
+# ---------------------------------------------------------------- время/погода
+
+func _process(delta: float) -> void:
+	# Ночной цикл обновляем 4 раза в секунду — этого достаточно для плавного
+	# света и не грузит мобильный CPU.
+	_time_accum += delta
+	day_time = fmod(day_time + delta / day_length_sec, 1.0)
+	_weather_timer -= delta
+	if _time_accum < 0.25:
+		return
+	_time_accum = 0.0
+	_set_day_time(day_time)
+	if _weather_timer <= 0.0:
+		_weather_timer = rng.randf_range(45.0, 80.0)
+		_roll_weather()
+
+func _set_day_time(t: float) -> void:
+	if sun == null:
+		return
+	# t=0 рассвет, 0.25 полдень, 0.5 закат, 0.75 глубокая ночь.
+	var angle := t * TAU - PI * 0.5
+	sun.rotation = Vector3(-0.9 + sin(angle) * 1.0, angle, 0.0)
+	var daylight := clampf(sin(t * TAU) * 1.6 + 0.35, 0.06, 1.0)
+	sun.light_energy = 1.25 * daylight
+	sun.light_color = Color(1.0, 0.92 - 0.28 * (1.0 - daylight), 0.74 + 0.2 * (1.0 - daylight))
+	var env := world_env.environment
+	if env:
+		env.ambient_light_energy = 0.22 + 0.6 * daylight
+		env.background_energy_multiplier = 0.35 + 0.8 * daylight
+		env.fog_density = 0.006 + (0.012 if _weather == "radstorm" else 0.0)
+
+func is_night() -> bool:
+	return day_time > 0.52 and day_time < 0.94
+
+func _roll_weather() -> void:
+	var roll := rng.randf()
+	if roll < 0.62:
+		_weather = "clear"
+	elif roll < 0.86:
+		_weather = "radstorm"
+	else:
+		_weather = "ash"
+	match _weather:
+		"clear":
+			GameState.log_msg("Погода: ясно. Радиационный фон в норме.")
+			SurvivalManager.set_rad_zone(false)
+		"radstorm":
+			GameState.log_msg("Радиационная буря! Ищите укрытие или принимайте радавейн.")
+			SurvivalManager.set_rad_zone(true, 0.9)
+		"ash":
+			GameState.log_msg("Пепельная дымка. Видимость снижена.")
+			SurvivalManager.set_rad_zone(true, 0.3)
+	emit_signal("weather_changed", _weather)
+
+func weather() -> String:
+	return _weather
+
+# ---------------------------------------------------------------- оборона лагеря
+
+func _on_defense_started() -> void:
+	var player := get_tree().get_first_node_in_group("player") as Node3D
+	start_defense(player)
+
+func start_defense(player: Node3D = null) -> void:
+	if _defense_active:
+		return
+	_defense_active = true
+	_waves_left = 3
+	_wave_index = 0
+	_next_wave(player)
+
+func _next_wave(_player: Node3D) -> void:
+	if _waves_left <= 0:
+		_finish_defense()
+		return
+	_wave_index += 1
+	_waves_left -= 1
+	var count := 2 + _wave_index
+	for i in count:
+		var ang := rng.randf() * TAU
+		var pos := Vector3(cos(ang) * 24.0, 0.2, sin(ang) * 24.0)
+		var enemy := _spawn_enemy(pos, "supermutant" if _wave_index >= 3 else "scorched")
+		enemy.aggro = 30.0
+		enemy.died.connect(_on_wave_enemy_died)
+	wave_started.emit(_wave_index)
+	GameState.log_msg("Волна %d/3: защитите ядро C.A.M.P.!" % _wave_index)
+
+func _on_wave_enemy_died(_enemy: Node3D) -> void:
+	if not _defense_active:
+		return
+	if get_tree().get_nodes_in_group("enemies").size() <= 1:
+		wave_cleared.emit(_wave_index)
+		await get_tree().create_timer(1.6).timeout
+		if not is_inside_tree():
+			return
+		_next_wave(null)
+
+func _finish_defense() -> void:
+	_defense_active = false
+	if _core and _core.has_method("on_wave_cleared"):
+		_core.on_wave_cleared()
+	FactionManager.add_rep("vault76", 45)
+
+func is_defense_active() -> bool:
+	return _defense_active
