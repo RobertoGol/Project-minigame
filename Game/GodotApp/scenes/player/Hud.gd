@@ -1122,6 +1122,14 @@ func _item_name(id: String) -> String:
 
 func _screen_codex() -> void:
 	var body := _open_modal("КОДЕКС МУТАНТОВ")
+	body.add_child(UiKit.make_label("ТИПЫ УРОНА ОРУЖИЯ", 16, UiKit.TEXT_BLUE))
+	body.add_child(UiKit.make_wrapped(
+		"Посох — магия, лук — стрелы, карабин — пули, меч — тяжёлое, "
+		+ "кукры — физика. Кодекс открывает бонус, когда вы убиваете врагов "
+		+ "определённого вида — дальше эти бонусы работают сами.",
+		13, UiKit.TEXT_DIM))
+	body.add_child(UiKit.make_label("Сейчас в руках: %s (%s)" % [
+		WeaponManager.current_name(), WeaponManager.damage_type()], 14, UiKit.TEXT_GREEN))
 	for id in CodexManager.ENTRIES.keys():
 		var entry: Dictionary = CodexManager.ENTRIES[id]
 		var known := CodexManager.unlocked.has(id)
@@ -1136,6 +1144,29 @@ func _screen_codex() -> void:
 		box.add_child(UiKit.make_wrapped(String(entry["desc"]), 13, UiKit.TEXT_MAIN))
 		box.add_child(UiKit.make_label("Бонус: " + String(entry["bonus_text"]), 12,
 			UiKit.TEXT_GREEN if known else UiKit.TEXT_DIM))
+		# Подсказка по слабости прямо в карточке — игра не должна заставлять угадывать.
+		var weak := _weakness_hint(String(id))
+		if weak != "":
+			box.add_child(UiKit.make_label("Слабость: " + weak, 12, UiKit.BORDER_AMBER))
+
+## Слабости врагов для карточки Кодекса (те же множители, что в Enemy.gd).
+func _weakness_hint(id: String) -> String:
+	match id:
+		"golem":
+			return "магия ×1.6, физика ×0.8"
+		"griffin":
+			return "стрелы и пули ×1.4"
+		"assassin":
+			return "тяжёлое оружие и магия ×1.35"
+		"scorched":
+			return "огонь ×1.3"
+		"hound":
+			return "быстрый — держите дистанцию"
+		"supermutant":
+			return "медленный — бейте в голову"
+		"behemoth":
+			return "ударная волна — не стойте вплотную"
+	return ""
 
 func _screen_factions() -> void:
 	var body := _open_modal("РЕПУТАЦИЯ ФРАКЦИЙ")
