@@ -158,6 +158,17 @@ func _check_settings() -> void:
 	_check("Текстура травинок есть", FileAccess.file_exists("res://assets/textures/grass_card.png"))
 	_check("Пакет текстур лёгкий (<1 МБ)", total > 0 and total < 1048576,
 		"%.0f КБ" % (float(total) / 1024.0))
+	# Небо и звёзды: закат/ночь перекрашивают процедурное небо, звёзды есть.
+	var wb = load("res://core/WorldBuilder.gd")
+	var env: Environment = wb.make_environment()
+	var sky_mat = env.sky.sky_material if env.sky != null else null
+	_check("Небо процедурное (есть материал)", sky_mat != null and sky_mat is ProceduralSkyMaterial)
+	var holder := Node3D.new()
+	var stars = wb.make_stars(holder)
+	_check("Звёздный купол: 220 инстансов", stars != null
+		and stars.multimesh != null and stars.multimesh.instance_count == 220)
+	_check("Звёзды скрыты днём по умолчанию", stars != null and not stars.visible)
+	holder.free()
 	_check("Эмуляция касаний мышью (для отладки на ПК)",
 		bool(ProjectSettings.get_setting("input_devices/pointing/emulate_touch_from_mouse", false)))
 

@@ -161,6 +161,50 @@ static func make_sun(parent: Node) -> DirectionalLight3D:
 	parent.add_child(sun)
 	return sun
 
+## Звёздный купол: 220 маленьких квадов на полусфере 400 м, один MultiMesh
+## и один unshaded-материал. Днём узел спрятан (см. WorldDirector).
+static func make_stars(parent: Node) -> MultiMeshInstance3D:
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	var quad := QuadMesh.new()
+	quad.size = Vector2(2.6, 2.6)
+	mm.mesh = quad
+	mm.use_colors = true
+	mm.instance_count = 220
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 90210
+	for i in mm.instance_count:
+		var theta := rng.randf() * TAU
+		var phi := acos(rng.randf_range(0.06, 1.0))
+		var r := 400.0
+		var p := Vector3(sin(phi) * cos(theta), cos(phi), sin(phi) * sin(theta)) * r
+		var s := rng.randf_range(0.5, 1.5)
+		var t := Transform3D(Basis().scaled(Vector3(s, s, s)), p)
+		mm.set_instance_transform(i, t)
+		# Разная температура звёзд: голубоватые, белые, тёплые.
+		var hue := rng.randf()
+		var c := Color(0.85, 0.9, 1.0).lerp(Color(1.0, 0.95, 0.82), hue)
+		c.a = rng.randf_range(0.45, 1.0)  # через instance color — яркость
+		mm.set_instance_color(i, c)
+	var node := MultiMeshInstance3D.new()
+	node.name = "Stars"
+	node.multimesh = mm
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	m.vertex_color_use_as_albedo = true
+	m.albedo_color = Color(1, 1, 1)
+	m.disable_receive_shadows = true
+	m.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+	m.billboard_keep_scale = true
+	node.material_override = m
+	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	node.visible = false
+	node.add_to_group("stars")
+	parent.add_child(node)
+	return node
+
 # ---------------------------------------------------------------- земля
 
 static func build_ground(parent: Node3D, radius: float = 64.0, camp: bool = true) -> void:

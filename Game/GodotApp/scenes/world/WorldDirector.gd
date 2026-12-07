@@ -90,6 +90,7 @@ func _build_environment() -> void:
 	world_env.environment = WB.make_environment()
 	add_child(world_env)
 	sun = WB.make_sun(self)
+	WB.make_stars(self)
 
 func _build_player_start() -> void:
 	if profile == "ruins":
@@ -435,6 +436,33 @@ func _set_day_time(t: float) -> void:
 		env.ambient_light_energy = 0.22 + 0.6 * daylight
 		env.background_energy_multiplier = 0.35 + 0.8 * daylight
 		env.fog_density = 0.006 + (0.012 if _weather == "radstorm" else 0.0)
+		# Небо перекрашивается вместе со светом: тёплый закат и синяя ночь
+		# читаются даже без облаков и текстур — только цвета процедурного неба.
+		var sky_mat := (env.sky.sky_material as ProceduralSkyMaterial) if env.sky else null
+		if sky_mat != null:
+			var night := clampf((0.45 - daylight) * 2.0, 0.0, 1.0)
+			var dusk := clampf((daylight - 0.25) * 2.0, 0.0, 1.0) * (1.0 - night)
+			var day_top := Color(0.22, 0.30, 0.36)
+			var day_hor := Color(0.72, 0.66, 0.52)
+			var dusk_top := Color(0.20, 0.16, 0.26)
+			var dusk_hor := Color(0.86, 0.44, 0.26)
+			var night_top := Color(0.035, 0.05, 0.10)
+			var night_hor := Color(0.10, 0.13, 0.22)
+			var top := day_top.lerp(dusk_top, dusk).lerp(night_top, night)
+			var hor := day_hor.lerp(dusk_hor, dusk).lerp(night_hor, night)
+			sky_mat.sky_top_color = top
+			sky_mat.sky_horizon_color = hor
+			sky_mat.ground_horizon_color = hor.darkened(0.35)
+			sky_mat.ground_bottom_color = top.darkened(0.7)
+			sky_mat.sky_energy_multiplier = 0.55 + 0.7 * daylight
+		# Звёзды: только ночью и только если хватает кадров (не на шаге 2).
+		for star_node in get_tree().get_nodes_in_group("stars"):
+			star_node.visible = night > 0.55 and not (_stars_low_quality())
+
+## На минимальном шаге качества звёзды не рисуем (лишний овердрай).
+func _stars_low_quality() -> bool:
+	var perf := get_node_or_null("/root/PerfDirector")
+	return perf != null and int(perf.quality_step) >= 2
 
 func is_night() -> bool:
 	return day_time > 0.52 and day_time < 0.94
