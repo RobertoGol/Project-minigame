@@ -159,6 +159,13 @@ func _build() -> void:
 			(special_rows[key] as Label).text = "5"
 		_refresh_points())
 	footer.add_child(reset)
+	# Выбор сложности прямо при создании персонажа (меняется и в настройках).
+	var diff_btn := UiKit.make_button("СЛОЖНОСТЬ: %s" % String(DifficultyManager.data()["name"]),
+		Vector2(340, 56))
+	diff_btn.pressed.connect(func() -> void:
+		DifficultyManager.cycle()
+		diff_btn.text = "СЛОЖНОСТЬ: %s" % String(DifficultyManager.data()["name"]))
+	footer.add_child(diff_btn)
 	var spacer := Control.new()
 	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	footer.add_child(spacer)
@@ -235,5 +242,6 @@ func _start_game() -> void:
 	ProfileManager.character = GameState.character_data()
 	ProfileManager.save_profile()
 	SaveManager.save_to_slot(0)
-	GameState.log_msg("Добро пожаловать в Аппалачию, %s!" % GameState.player_name)
+	GameState.log_msg("Добро пожаловать в Акибу, %s! Сложность: %s." % [
+		GameState.player_name, String(DifficultyManager.data()["name"])])
 	get_tree().change_scene_to_file("res://scenes/world/Camp.tscn")

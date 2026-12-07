@@ -29,6 +29,7 @@ const REQUIRED_SCRIPTS := [
 	"res://autoload/MusicDirector.gd",
 	"res://autoload/WeaponManager.gd",
 	"res://autoload/ProgressManager.gd",
+	"res://autoload/DifficultyManager.gd",
 	"res://core/UiKit.gd",
 	"res://core/WorldBuilder.gd",
 	"res://core/MobileControls.gd",
@@ -628,6 +629,25 @@ func _check_logic() -> void:
 	_check("Музыка: две пентатоники (мажор/минор)",
 		(md_script.SCALE_MAJOR as Array).size() == (md_script.SCALE_MINOR as Array).size()
 		and md_script.SCALE_MAJOR != md_script.SCALE_MINOR)
+
+	# Сложность
+	var dm_script = load("res://autoload/DifficultyManager.gd")
+	_check("Сложность: 4 уровня", dm_script.LEVELS.size() == 4)
+	DifficultyManager.reset()
+	DifficultyManager.set_level("wanderer")
+	var easy_hp: float = DifficultyManager.enemy_hp_mult()
+	DifficultyManager.set_level("elder_tale")
+	_check("Сложность: «Сказание» крепче «Странника»",
+		DifficultyManager.enemy_hp_mult() > easy_hp)
+	_check("Сложность: «Сказание» — жёсткая смерть", DifficultyManager.is_harsh())
+	_check("Сложность: смена по кругу", DifficultyManager.next_level() == "wanderer")
+	GameState.level = 11
+	_check("Сложность: давление растёт с уровнем", DifficultyManager.pressure() == 2,
+		"p=%d" % DifficultyManager.pressure())
+	GameState.level = 1
+	_check("Сложность: на 1 уровне давления нет", DifficultyManager.pressure() == 0)
+	DifficultyManager.reset()
+	_check("Сложность: сброс — «Приключенец»", DifficultyManager.level_id == "adventurer")
 
 	# Эффекты
 	var fx_script = load("res://core/Fx.gd")

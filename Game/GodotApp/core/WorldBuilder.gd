@@ -336,7 +336,7 @@ static func build_camp(parent: Node3D, rng: RandomNumberGenerator) -> Node3D:
 		post.rotation.x = 0.0
 		static_body(camp, Vector3(0.9, 2.2, 0.35), pos + Vector3(0, 1.1, 0))
 
-	# Ворота Убежища 76
+	# Ворота Акибы
 	var gate := Node3D.new()
 	gate.position = Vector3(0, 0, 13.0)
 	camp.add_child(gate)

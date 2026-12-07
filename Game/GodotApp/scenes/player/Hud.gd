@@ -1567,6 +1567,18 @@ func _screen_settings() -> void:
 	_add_check(body, "LOD теней (экономия GPU)", "shadow_lod")
 	_add_option(body, "Графика", "quality", ["АВТО", "ВЫСОКАЯ", "СРЕДНЯЯ", "НИЗКАЯ"])
 	_add_slider(body, "Масштаб HUD", "hud_scale", 0.8, 1.4, 0.1)
+	var diff_row := UiKit.make_hbox(12)
+	body.add_child(diff_row)
+	var diff_label := UiKit.make_label("Сложность: %s" % DifficultyManager.label(), 14,
+		UiKit.TEXT_MAIN)
+	diff_label.custom_minimum_size.x = 320
+	diff_row.add_child(diff_label)
+	var diff_btn := UiKit.make_button("СМЕНИТЬ", Vector2(240, 46))
+	diff_btn.pressed.connect(func() -> void:
+		DifficultyManager.cycle()
+		open_screen("settings"))
+	diff_row.add_child(diff_btn)
+	body.add_child(UiKit.make_wrapped(String(DifficultyManager.data()["desc"]), 12, UiKit.TEXT_DIM))
 	body.add_child(UiKit.make_hint("Дата и время сохранения: %s" % Time.get_datetime_string_from_system()))
 	var row := UiKit.make_hbox(10)
 	body.add_child(row)

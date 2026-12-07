@@ -173,8 +173,9 @@ func _spawn_interactables() -> void:
 		add_child(loot)
 		_stand_visual(loot, p + Vector3(0, 0.35, 0), Color(0.55, 0.45, 0.25))
 
-	# Враги
-	for i in enemy_count:
+	# Враги: число зависит от сложности (0.8× на «Страннике» … 1.3× на «Сказании»).
+	var spawn_count := maxi(2, int(round(float(enemy_count) * DifficultyManager.enemy_count_mult())))
+	for i in spawn_count:
 		var p := WB.random_point(rng, 12.0, 34.0)
 		if profile == "camp":
 			while p.length() < 16.0:
@@ -453,7 +454,7 @@ func _next_wave(_player: Node3D) -> void:
 		return
 	_wave_index += 1
 	_waves_left -= 1
-	var count := 2 + _wave_index
+	var count := maxi(1, int(round(float(2 + _wave_index) * DifficultyManager.enemy_count_mult())))
 	for i in count:
 		var ang := rng.randf() * TAU
 		var pos := Vector3(cos(ang) * 24.0, 0.2, sin(ang) * 24.0)

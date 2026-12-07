@@ -266,7 +266,7 @@ func reset_progress() -> void:
 	if tree:
 		for name in ["FactionManager", "CodexManager", "QuestManager", "PerkManager",
 				"StatsManager", "GuildManager", "ChronicleManager", "WeaponManager",
-				"ProgressManager"]:
+				"ProgressManager", "DifficultyManager"]:
 			var node := tree.root.get_node_or_null(name)
 			if node and node.has_method("reset"):
 				node.reset()
@@ -318,6 +318,10 @@ func damage_player(amount: float) -> void:
 
 func _on_death() -> void:
 	log_msg("Вы потеряли сознание... Возрождение у костра лагеря.")
+	if DifficultyManager.is_harsh():
+		var lost := int(inventory.get("scrap", 0)) >> 2
+		inventory["scrap"] = int(inventory.get("scrap", 0)) - lost
+		log_msg("Сказание Elder Tail: потеряно %d хлама." % lost)
 	StatsManager.register_death()
 	hp = maxf(25.0, effective_max_hp() * 0.25)
 	rads = minf(rads, 20.0)
@@ -385,7 +389,7 @@ func add_gold(amount: int) -> void:
 	emit_signal("stats_updated")
 
 func add_xp(amount: int) -> void:
-	# Перк «Наука» даёт +10% опыта, ранг Убежища 76 — ещё +10%.
+	# Перк «Наука» даёт +10% опыта, ранг гильдии «Акиба» — ещё +10%.
 	xp += int(round(float(amount) * (1.0 + _perk_bonus("xp") + _faction_bonus("xp_mult")
 		+ _guild_bonus("xp") + _progress_bonus("xp"))))
 	var leveled := false
@@ -423,7 +427,7 @@ func register_enemy_total(count: int) -> void:
 
 func register_kill() -> void:
 	enemies_defeated += 1
-	add_xp(25)
+	add_xp(int(round(25.0 * DifficultyManager.reward_mult())))
 	add_gold(12)
 	if enemies_total > 0 and enemies_defeated == enemies_total:
 		log_msg("Задача выполнена: окрестности зачищены!")
@@ -620,7 +624,7 @@ func _meta_data() -> Dictionary:
 	var out := {}
 	for name in ["FactionManager", "CodexManager", "ProfessionManager", "QuestManager",
 			"PerkManager", "StatsManager", "GuildManager", "ChronicleManager",
-			"WeaponManager", "ProgressManager"]:
+			"WeaponManager", "ProgressManager", "DifficultyManager"]:
 		var node := tree.root.get_node_or_null(name)
 		if node and node.has_method("to_dict"):
 			out[name] = node.to_dict()

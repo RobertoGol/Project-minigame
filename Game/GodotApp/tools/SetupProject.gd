@@ -67,6 +67,7 @@ func _initialize() -> void:
 		["MusicDirector", "*res://autoload/MusicDirector.gd"],
 		["WeaponManager", "*res://autoload/WeaponManager.gd"],
 		["ProgressManager", "*res://autoload/ProgressManager.gd"],
+		["DifficultyManager", "*res://autoload/DifficultyManager.gd"],
 		["SaveManager", "*res://autoload/SaveManager.gd"],
 		["PerfDirector", "*res://autoload/PerfDirector.gd"],
 		["AudioDirector", "*res://autoload/AudioDirector.gd"],

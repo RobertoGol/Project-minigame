@@ -50,6 +50,9 @@ const HIT_COLOR := {
 
 func _ready() -> void:
 	add_to_group("enemies")
+	# Сложность применяется до построения тела: HP/урон масштабируются один раз.
+	max_hp *= DifficultyManager.enemy_hp_mult()
+	attack_damage *= DifficultyManager.enemy_damage_mult()
 	hp = max_hp
 	_build_body()
 	_find_player()
