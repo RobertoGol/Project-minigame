@@ -54,6 +54,10 @@ func has_bonus(bonus: String) -> bool:
 func discovered_count() -> int:
 	return unlocked.size()
 
+func reset() -> void:
+	kills.clear()
+	unlocked.clear()
+
 func to_dict() -> Dictionary:
 	return {"kills": kills.duplicate(), "unlocked": unlocked.duplicate()}
 

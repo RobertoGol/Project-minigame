@@ -325,9 +325,20 @@ func _update_interact_target() -> void:
 				interact_target = node as Node3D
 
 func handle_interact() -> void:
+	var builder := get_tree().get_first_node_in_group("camp_builder")
+	if builder and builder.is_active:
+		# В режиме стройки ДЕЙСТВИЕ ставит выбранную постройку.
+		builder.try_place()
+		return
 	if GameState.active_vehicle != null:
 		_exit_vehicle()
 		return
+	# Напарник в отряде приоритетнее прочих объектов.
+	var companion := get_tree().get_first_node_in_group("companion")
+	if companion and is_instance_valid(companion) and bool(companion.get("down")):
+		if global_position.distance_to((companion as Node3D).global_position) < 3.0:
+			companion.revive()
+			return
 	if interact_target and is_instance_valid(interact_target) and interact_target.has_method("interact"):
 		interact_target.interact(self)
 	else:

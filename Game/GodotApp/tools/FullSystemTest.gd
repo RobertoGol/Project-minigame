@@ -18,6 +18,7 @@ const REQUIRED_SCRIPTS := [
 	"res://autoload/FactionManager.gd",
 	"res://autoload/CodexManager.gd",
 	"res://autoload/ProfessionManager.gd",
+	"res://autoload/QuestManager.gd",
 	"res://autoload/SaveManager.gd",
 	"res://autoload/PerfDirector.gd",
 	"res://autoload/AudioDirector.gd",
@@ -32,6 +33,10 @@ const REQUIRED_SCRIPTS := [
 	"res://scenes/props/Workbench.gd",
 	"res://scenes/props/CampCore.gd",
 	"res://scenes/props/CampRestSpot.gd",
+	"res://scenes/props/Buildable.gd",
+	"res://scenes/props/CampBuilder.gd",
+	"res://scenes/props/RadiationAnomaly.gd",
+	"res://scenes/player/Companion.gd",
 	"res://scenes/vehicles/VehicleBase.gd",
 	"res://scenes/vehicles/Heli.gd",
 	"res://scenes/world/WorldDirector.gd",
@@ -91,8 +96,8 @@ func _check_settings() -> void:
 
 func _check_autoloads() -> void:
 	for auto_name in ["GameState", "SurvivalManager", "VatsManager", "ProfileManager",
-			"FactionManager", "CodexManager", "ProfessionManager", "SaveManager",
-			"PerfDirector", "AudioDirector"]:
+			"FactionManager", "CodexManager", "ProfessionManager", "QuestManager",
+			"SaveManager", "PerfDirector", "AudioDirector"]:
 		_check("Автозагрузка %s подключена" % auto_name,
 			root.get_node_or_null(auto_name) != null)
 
@@ -113,7 +118,7 @@ func _check_scripts() -> void:
 func _check_input() -> void:
 	for action in ["move_forward", "move_back", "move_left", "move_right", "sprint",
 			"crouch", "jump", "attack", "interact", "toggle_camera", "toggle_vats",
-			"open_map", "pause"]:
+			"open_map", "pause", "open_quests", "build_menu", "companion_menu"]:
 		_check("Действие ввода: " + action, InputMap.has_action(action))
 
 func _check_logic() -> void:
@@ -171,6 +176,92 @@ func _check_logic() -> void:
 	_check("Workbench: крафт стимпака", bench.craft("stimpak")
 		and int(GameState.inventory["stimpak"]) == stim + 1)
 	bench.free()
+
+	# Квесты
+	QuestManager.reset()
+	for i in 3:
+		QuestManager.register_kill(false)
+	_check("QuestManager: цепочка открывает 2-е задание",
+		QuestManager.is_completed("first_blood") and QuestManager.active.has("build_camp"))
+	_check("QuestManager: трекер содержит цель", QuestManager.tracker_text().length() > 3)
+
+	# C.A.M.P.: постройка, занятость клетки, восстановление
+	var builder_script = load("res://scenes/props/CampBuilder.gd")
+	var buildable_script = load("res://scenes/props/Buildable.gd")
+	_check("Buildable: 4 типа построек", buildable_script.KINDS.size() == 4)
+	_check("CampBuilder: шаг сетки 4 м", float(builder_script.GRID) == 4.0)
+	var builder = builder_script.new()
+	root.add_child(builder)
+	GameState.camp_objects.clear()
+	GameState.inventory["scrap"] = 200
+	GameState.inventory["circuits"] = 50
+	builder.enter_build_mode("turret")
+	builder._ghost_cell = Vector2i(1, 1)
+	builder._ghost_valid = true
+	var placed_ok := builder.try_place()
+	_check("CampBuilder: турель построена", placed_ok and GameState.camp_objects.size() == 1)
+	_check("CampBuilder: квест строек засчитан", QuestManager.quest_progress("build_camp") >= 1)
+	builder._ghost_cell = Vector2i(9999, 9999)
+	var scrap_before := int(GameState.inventory["scrap"])
+	builder._ghost_valid = false
+	_check("CampBuilder: невалидную клетку не строит",
+		not builder.try_place() and int(GameState.inventory["scrap"]) == scrap_before)
+	var saved_builds := GameState.camp_objects.duplicate(true)
+	builder.restore()
+	_check("CampBuilder: восстановление из GameState.camp_objects",
+		builder.occupied_count() == saved_builds.size())
+	builder.exit_build_mode()
+	builder.queue_free()
+
+	# Аномалия
+	var anomaly_script = load("res://scenes/props/RadiationAnomaly.gd")
+	var anomaly = anomaly_script.new()
+	anomaly.has_artifact = true
+	root.add_child(anomaly)
+	await process_frame
+	GameState.rads = 0.0
+	var fake_player := Node3D.new()
+	fake_player.add_to_group("player")
+	root.add_child(fake_player)
+	anomaly._on_body_entered(fake_player)
+	anomaly._tick()
+	_check("Аномалия: начисляет радиацию", GameState.rads > 0.0, "rads=%.1f" % GameState.rads)
+	fake_player.queue_free()
+	var art_before := int(GameState.inventory["artifact"])
+	anomaly.interact(null)
+	_check("Аномалия: артефакт добывается", int(GameState.inventory["artifact"]) == art_before + 1)
+	_check("Аномалия: артефакт убирается", anomaly.get("_artifact") == null)
+	anomaly.queue_free()
+
+	# Напарник
+	var companion = load("res://scenes/player/Companion.gd").new()
+	root.add_child(companion)
+	await process_frame
+	GameState.inventory["stimpak"] = 2
+	companion.take_damage(999.0)
+	var was_down := bool(companion.down)
+	companion.revive()
+	_check("Напарник: падение и подъём стимпаком", was_down and not companion.down
+		and int(GameState.inventory["stimpak"]) == 1)
+	companion.queue_free()
+
+	# Мета-прогресс в сохранении
+	FactionManager.reset()
+	FactionManager.add_rep("round_table", 140)
+	QuestManager.reset()
+	QuestManager.register_kill(false)
+	var meta_builds := GameState.camp_objects.duplicate(true)
+	SaveManager.save_to_slot(4)
+	FactionManager.reset()
+	QuestManager.reset()
+	GameState.camp_objects.clear()
+	SaveManager.load_from_slot(4)
+	_check("Сохранение: фракции восстановлены", int(FactionManager.rep["round_table"]) >= 140)
+	_check("Сохранение: задания восстановлены", QuestManager.active.size() >= 1
+		or QuestManager.completed.size() >= 1)
+	_check("Сохранение: постройки C.A.M.P. восстановлены",
+		GameState.camp_objects.size() == meta_builds.size(),
+		"%d vs %d" % [GameState.camp_objects.size(), meta_builds.size()])
 
 	# Сохранения
 	GameState.level = 7

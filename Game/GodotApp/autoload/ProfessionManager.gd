@@ -79,6 +79,12 @@ func apply_camp_rest(seconds: float = 60.0) -> void:
 	GameState.add_xp(10)
 	GameState.log_msg("Отдых у костра: +10% к опыту на 60 секунд.")
 
+func reset() -> void:
+	profession = "blacksmith"
+	spec = "weaponsmith"
+	camp_buff_timer = 0.0
+	overskill_charge = 0.0
+
 func to_dict() -> Dictionary:
 	return {
 		"profession": profession, "spec": spec,

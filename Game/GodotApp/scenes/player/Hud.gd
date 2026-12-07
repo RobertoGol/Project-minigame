@@ -12,6 +12,7 @@ const ControlsScript := preload("res://core/MobileControls.gd")
 const WorldMapScript := preload("res://scenes/ui/WorldMap.gd")
 const WB := preload("res://core/WorldBuilder.gd")
 const WorkbenchScript := preload("res://scenes/props/Workbench.gd")
+const BuildableScript := preload("res://scenes/props/Buildable.gd")
 
 var root: Control
 var controls: Control
@@ -65,6 +66,7 @@ func _ready() -> void:
 	GameState.quest_updated.connect(_refresh_quest)
 	GameState.level_up.connect(func(_lvl: int) -> void: AudioDirector.play("levelup"))
 	GameState.player_died.connect(_on_player_died)
+	QuestManager.quest_updated.connect(_refresh_quest)
 
 	_refresh_status()
 	_refresh_quest()
@@ -296,28 +298,40 @@ func _build_action_buttons() -> void:
 	row_bottom.add_child(crouch)
 
 func _build_top_buttons() -> void:
-	var bar := UiKit.make_hbox(8)
-	bar.name = "TopBar"
-	bar.anchor_left = 0.5
-	bar.anchor_right = 0.5
-	bar.offset_left = -404.0
-	bar.offset_right = 404.0
-	bar.offset_top = 10.0
-	root.add_child(bar)
-	var buttons := [
-		["ПАУЗА", _toggle_pause],
-		["КАРТА", func() -> void: open_screen("map")],
-		["ПЕРСОНАЖ", func() -> void: open_screen("character")],
-		["НАВЫКИ", func() -> void: open_screen("skills")],
-		["КОДЕКС", func() -> void: open_screen("codex")],
-		["ФРАКЦИИ", func() -> void: open_screen("factions")],
-		["ПРОФЕССИЯ", func() -> void: open_screen("professions")],
+	# Два ряда по 5 кнопок: на телефоне в landscape 9 кнопок в ряд не влезают.
+	var column := UiKit.make_vbox(6)
+	column.name = "TopBar"
+	column.anchor_left = 0.5
+	column.anchor_right = 0.5
+	column.offset_left = -420.0
+	column.offset_right = 420.0
+	column.offset_top = 8.0
+	root.add_child(column)
+	var rows := [
+		[
+			["ПАУЗА", _toggle_pause],
+			["КАРТА", func() -> void: open_screen("map")],
+			["ЗАДАНИЯ", func() -> void: open_screen("quests")],
+			["СТРОЙКА", func() -> void: open_screen("build")],
+			["НАПАРНИК", func() -> void: open_screen("companion")],
+		],
+		[
+			["ПЕРСОНАЖ", func() -> void: open_screen("character")],
+			["НАВЫКИ", func() -> void: open_screen("skills")],
+			["КОДЕКС", func() -> void: open_screen("codex")],
+			["ФРАКЦИИ", func() -> void: open_screen("factions")],
+			["ПРОФЕССИЯ", func() -> void: open_screen("professions")],
+		],
 	]
-	for item in buttons:
-		var b := UiKit.make_button(String(item[0]), Vector2(104, 46))
-		b.add_theme_font_size_override("font_size", UiKit.fs(13))
-		b.pressed.connect(item[1])
-		bar.add_child(b)
+	for row_items in rows:
+		var row := UiKit.make_hbox(6)
+		row.alignment = BoxContainer.ALIGNMENT_CENTER
+		column.add_child(row)
+		for item in row_items:
+			var b := UiKit.make_button(String(item[0]), Vector2(160, 42))
+			b.add_theme_font_size_override("font_size", UiKit.fs(12))
+			b.pressed.connect(item[1])
+			row.add_child(b)
 
 # ---------------------------------------------------------------- ввод с HUD
 
@@ -396,15 +410,8 @@ func _flash_damage() -> void:
 func _refresh_quest() -> void:
 	if quest_label == null:
 		return
-	var done := GameState.enemies_total > 0 and GameState.enemies_defeated >= GameState.enemies_total
-	if GameState.enemies_total <= 0:
-		quest_label.text = GameState.quest_title
-	elif done:
-		quest_label.text = "%s\nВЫПОЛНЕНО %d/%d" % [GameState.quest_title,
-			GameState.enemies_defeated, GameState.enemies_total]
-	else:
-		quest_label.text = "%s\nУбито %d/%d" % [GameState.quest_title,
-			GameState.enemies_defeated, GameState.enemies_total]
+	quest_label.text = QuestManager.tracker_text()
+
 
 func _process(delta: float) -> void:
 	_ui_tick += delta
@@ -505,6 +512,12 @@ func _unhandled_input(event: InputEvent) -> void:
 		open_screen("skills")
 	elif event.is_action_pressed("open_character"):
 		open_screen("character")
+	elif event.is_action_pressed("open_quests"):
+		open_screen("quests")
+	elif event.is_action_pressed("build_menu"):
+		open_screen("build")
+	elif event.is_action_pressed("companion_menu"):
+		open_screen("companion")
 	elif event.is_action_pressed("quick_save"):
 		SaveManager.save_to_slot(0)
 	elif event.is_action_pressed("quick_load"):
@@ -567,6 +580,9 @@ func open_screen(screen_id: String) -> void:
 		"settings": _screen_settings()
 		"craft": open_craft(null)
 		"save": _screen_save()
+		"quests": _screen_quests()
+		"build": open_build()
+		"companion": _screen_companion()
 
 func _screen_map() -> void:
 	var body := _open_modal("КАРТА АППАЛАЧИИ")
@@ -594,7 +610,7 @@ func _screen_inventory() -> void:
 	var names := {
 		"scrap": "Хлам", "circuits": "Электроника", "water": "Вода",
 		"food": "Консервы", "stimpak": "Стимпак", "radaway": "Радавейн",
-		"ammo": "Патроны", "fusion_core": "Ядерный блок",
+		"ammo": "Патроны", "fusion_core": "Ядерный блок", "artifact": "Артефакт",
 	}
 	var grid := UiKit.make_grid(4, 12, 10)
 	body.add_child(grid)
@@ -718,6 +734,120 @@ func _screen_skills() -> void:
 	body.add_child(UiKit.make_label("Заряд Сверхнавыка: %d%%" % int(ProfessionManager.overskill_charge),
 		14, UiKit.TEXT_BLUE))
 	body.add_child(charge)
+
+func _screen_quests() -> void:
+	var body := _open_modal("КОНТРАКТЫ ГИЛЬДИИ")
+	body.add_child(UiKit.make_wrapped(
+		"Задания идут цепочкой: каждое выдаёт награды и репутацию, а затем "
+		+ "открывает следующее. Прогресс сохраняется в сейве.", 14, UiKit.TEXT_DIM))
+	for id in QuestManager.all_ids():
+		var quest: Dictionary = QuestManager.QUESTS[id]
+		var done := QuestManager.is_completed(String(id))
+		var active := QuestManager.active.has(String(id))
+		var card := UiKit.make_panel(Color(0.05, 0.06, 0.05, 0.9))
+		body.add_child(card)
+		var box := UiKit.make_vbox(4)
+		card.add_child(box)
+		var state := "ВЫПОЛНЕНО" if done else ("АКТИВНО" if active else "ЗАКРЫТО")
+		var state_color := UiKit.TEXT_GREEN if done else (UiKit.BORDER_GOLD if active else UiKit.TEXT_DIM)
+		var head := UiKit.make_hbox(10)
+		box.add_child(head)
+		head.add_child(UiKit.make_label("[%s]  %s" % [state, String(quest["title"])], 16,
+			state_color))
+		if active or done:
+			head.add_child(UiKit.make_label("%d / %d" % [
+				QuestManager.quest_progress(String(id)), int(quest["goal"])], 14, UiKit.TEXT_DIM))
+		box.add_child(UiKit.make_wrapped(String(quest["desc"]), 13, UiKit.TEXT_MAIN))
+		var reward: Dictionary = quest.get("reward", {})
+		var parts: Array[String] = []
+		for key in reward.keys():
+			parts.append("%s +%d" % [String(key).to_upper(), int(reward[key])])
+		var rep = quest.get("rep", [])
+		if rep is Array and rep.size() == 2:
+			parts.append("репутация +%d" % int(rep[1]))
+		box.add_child(UiKit.make_label("Награда: " + ", ".join(PackedStringArray(parts)), 12,
+			UiKit.TEXT_BLUE))
+
+func open_build() -> void:
+	var body := _open_modal("СТРОИТЕЛЬСТВО C.A.M.P.")
+	var builder := get_tree().get_first_node_in_group("camp_builder")
+	if builder == null:
+		body.add_child(UiKit.make_wrapped(
+			"Строительство доступно только в лагере. Вернитесь в лагерь по карте.",
+			15, UiKit.TEXT_RED))
+		return
+	body.add_child(UiKit.make_wrapped(
+		"Сетка 2×2 м. Выберите постройку — появится призрак перед героем. "
+		+ "Закройте окно и нажмите «ДЕЙСТВИЕ», чтобы поставить. Турель сама "
+		+ "стреляет, очиститель даёт воду, прожектор светит ночью.", 14, UiKit.TEXT_DIM))
+	var grid := UiKit.make_grid(2, 12, 10)
+	body.add_child(grid)
+	for kind in BuildableScript.KINDS.keys():
+		var data: Dictionary = BuildableScript.KINDS[kind]
+		var card := UiKit.make_panel(Color(0.05, 0.06, 0.05, 0.9))
+		card.custom_minimum_size = Vector2(420, 150)
+		grid.add_child(card)
+		var box := UiKit.make_vbox(4)
+		card.add_child(box)
+		box.add_child(UiKit.make_label(String(data["name"]), 16, UiKit.BORDER_GOLD))
+		box.add_child(UiKit.make_wrapped(String(data["desc"]), 12, UiKit.TEXT_DIM))
+		var costs: Array[String] = []
+		for cid in (data["cost"] as Dictionary).keys():
+			costs.append("%s x%d" % [_item_name(String(cid)), int(data["cost"][cid])])
+		box.add_child(UiKit.make_label("Нужно: " + ", ".join(PackedStringArray(costs)), 12,
+			UiKit.TEXT_MAIN))
+		var btn := UiKit.make_button("ВЫБРАТЬ И СТРОИТЬ", Vector2(300, 52))
+		var kind_copy: String = String(kind)
+		btn.pressed.connect(func() -> void:
+			builder.enter_build_mode(kind_copy)
+			close_modal())
+		box.add_child(btn)
+	body.add_child(UiKit.make_hint("Построек в лагере: %d" % builder.occupied_count()))
+	var remove_row := UiKit.make_hbox(10)
+	body.add_child(remove_row)
+	var stop := UiKit.make_button("ВЫЙТИ ИЗ РЕЖИМА СТРОЙКИ", Vector2(360, 54))
+	stop.pressed.connect(func() -> void:
+		builder.exit_build_mode()
+		close_modal())
+	remove_row.add_child(stop)
+	var repair := UiKit.make_button("ПОЧИНИТЬ C.A.M.P. (5 хлама)", Vector2(360, 54))
+	repair.pressed.connect(func() -> void:
+		if GameState.take_item("scrap", 5):
+			var core := get_tree().get_first_node_in_group("camp_core")
+			if core:
+				core.integrity = 100.0
+			GameState.log_msg("C.A.M.P. отремонтирован.")
+		close_modal())
+	remove_row.add_child(repair)
+
+func _screen_companion() -> void:
+	var body := _open_modal("НАПАРНИК")
+	var companion := get_tree().get_first_node_in_group("companion")
+	if companion == null:
+		body.add_child(UiKit.make_wrapped(
+			"Напарник есть только в лагере. Он сражается рядом, а в руинах ждёт вас.",
+			15, UiKit.TEXT_DIM))
+		return
+	body.add_child(UiKit.make_label("Писец — маг поддержки гильдии", 18, UiKit.BORDER_GOLD))
+	body.add_child(UiKit.make_wrapped(
+		"Следует за вами, автоматически бьёт ближайших мутантов в радиусе 14 м "
+		+ "и перетягивает на себя часть атак. Если тяжело ранен — подойдите "
+		+ "и нажмите ДЕЙСТВИЕ (нужен 1 стимпак).", 14, UiKit.TEXT_MAIN))
+	body.add_child(UiKit.make_label("HP: %d / %d" % [int(companion.hp),
+		int(companion.max_hp)], 15, UiKit.TEXT_GREEN if not companion.down else UiKit.TEXT_RED))
+	if companion.down:
+		var revive := UiKit.make_button("ПОДНЯТЬ (1 стимпак)", Vector2(320, 54))
+		revive.pressed.connect(func() -> void:
+			companion.revive()
+			close_modal()
+			open_screen("companion"))
+		body.add_child(revive)
+
+func _item_name(id: String) -> String:
+	var names := {"scrap": "хлам", "circuits": "электроника", "water": "вода",
+		"food": "еда", "stimpak": "стимпак", "radaway": "радавейн", "ammo": "патроны",
+		"fusion_core": "ядерный блок", "artifact": "артефакт"}
+	return String(names.get(id, id))
 
 func _screen_codex() -> void:
 	var body := _open_modal("КОДЕКС МУТАНТОВ")
@@ -962,6 +1092,9 @@ func _toggle_pause() -> void:
 		["КОДЕКС", func() -> void: _from_pause("codex")],
 		["ФРАКЦИИ", func() -> void: _from_pause("factions")],
 		["ПРОФЕССИИ", func() -> void: _from_pause("professions")],
+		["ЗАДАНИЯ", func() -> void: _from_pause("quests")],
+		["СТРОЙКА C.A.M.P.", func() -> void: _from_pause("build")],
+		["НАПАРНИК", func() -> void: _from_pause("companion")],
 		["КРАФТ", func() -> void: _from_pause("craft")],
 		["СОХРАНЕНИЯ", func() -> void: _from_pause("save")],
 		["НАСТРОЙКИ", func() -> void: _from_pause("settings")],

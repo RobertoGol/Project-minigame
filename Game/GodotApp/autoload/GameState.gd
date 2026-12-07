@@ -65,6 +65,7 @@ var inventory: Dictionary = {
 	"radaway": 2,
 	"ammo": 40,
 	"fusion_core": 0,
+	"artifact": 0,
 }
 var equipped_perks: Array = []
 var equipment: Dictionary = {"weapon_lvl": 1, "armor_lvl": 1}
@@ -256,10 +257,17 @@ func reset_progress() -> void:
 	is_crouching = false
 	active_vehicle = null
 	inventory = {"scrap": 20, "circuits": 4, "water": 2, "food": 3,
-		"stimpak": 3, "radaway": 2, "ammo": 40, "fusion_core": 0}
+		"stimpak": 3, "radaway": 2, "ammo": 40, "fusion_core": 0, "artifact": 0}
 	equipment = {"weapon_lvl": 1, "armor_lvl": 1}
 	camp_objects.clear()
 	reset_quests()
+	# Новая игра начинается с чистого мета-прогресса.
+	var tree := Engine.get_main_loop() as SceneTree
+	if tree:
+		for name in ["FactionManager", "CodexManager", "QuestManager"]:
+			var node := tree.root.get_node_or_null(name)
+			if node and node.has_method("reset"):
+				node.reset()
 
 func recalculate_stats() -> void:
 	max_hp = 80.0 + float(special["E"]) * 10.0 + float(level - 1) * 5.0
@@ -466,6 +474,7 @@ func character_data() -> Dictionary:
 		"equipment": equipment.duplicate(),
 		"camp_objects": camp_objects.duplicate(true),
 		"equipped_perks": equipped_perks.duplicate(),
+		"meta": _meta_data(),
 	}
 
 func apply_character_data(data: Dictionary) -> void:
@@ -518,8 +527,38 @@ func apply_character_data(data: Dictionary) -> void:
 	if typeof(perks) == TYPE_ARRAY:
 		equipped_perks = perks.duplicate()
 
+	var meta = data.get("meta", {})
+	if typeof(meta) == TYPE_DICTIONARY:
+		_apply_meta(meta)
+
 	emit_signal("stats_updated")
 	emit_signal("quest_updated")
+
+# ---------------------------------------------------------------- мета-прогресс
+
+## Фракции, Кодекс, Профессии и Задания живут в своих автозагрузках.
+## Чтобы они не терялись при сохранении/переходе, их состояние кладётся
+## в character_data() и восстанавливается в apply_character_data().
+
+func _meta_data() -> Dictionary:
+	var tree := Engine.get_main_loop() as SceneTree
+	if tree == null:
+		return {}
+	var out := {}
+	for name in ["FactionManager", "CodexManager", "ProfessionManager", "QuestManager"]:
+		var node := tree.root.get_node_or_null(name)
+		if node and node.has_method("to_dict"):
+			out[name] = node.to_dict()
+	return out
+
+func _apply_meta(meta: Dictionary) -> void:
+	var tree := Engine.get_main_loop() as SceneTree
+	if tree == null:
+		return
+	for name in meta.keys():
+		var node := tree.root.get_node_or_null(String(name))
+		if node and node.has_method("from_dict") and typeof(meta[name]) == TYPE_DICTIONARY:
+			node.from_dict(meta[name])
 
 # ---------------------------------------------------------------- утилиты
 

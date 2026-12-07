@@ -54,7 +54,18 @@ func load_from_slot(slot: int = 0) -> bool:
 		emit_signal("load_finished", slot, false)
 		return false
 	var data: Dictionary = parsed.get("character", {})
+	# Мета-прогресс (фракции/кодекс/профессии/задания) — часть того же файла.
 	GameState.apply_character_data(data)
+	_restore_camp()
+
+func _restore_camp() -> void:
+	# Постройки восстанавливаются в той же сцене, где сейчас стоит строитель.
+	var tree := Engine.get_main_loop() as SceneTree
+	if tree == null:
+		return
+	var builder := tree.get_first_node_in_group("camp_builder")
+	if builder and builder.has_method("restore"):
+		builder.restore()
 	emit_signal("load_finished", slot, true)
 	GameState.log_msg("Загружен слот %d." % slot)
 	return true

@@ -136,6 +136,13 @@ func sync_profile_from_state() -> void:
 	character = GameState.character_data()
 	save_profile()
 
+## Переносит мета-прогресс (фракции, кодекс, профессии, задания) из сохранения
+## в текущие менеджеры — вызывается при старте игры и загрузке слота.
+func restore_meta(data: Dictionary) -> void:
+	var meta = data.get("meta", {})
+	if typeof(meta) == TYPE_DICTIONARY:
+		GameState._apply_meta(meta)
+
 # ---------------------------------------------------------------- настройки
 
 func get_sensitivity() -> float:

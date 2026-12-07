@@ -68,6 +68,7 @@ func craft(recipe_id: String) -> bool:
 	for id in recipe["give"].keys():
 		GameState.add_item(id, int(recipe["give"][id]))
 	GameState.add_xp(5)
+	QuestManager.register_craft(recipe_id)
 	GameState.log_msg("Создано: %s." % recipe["name"])
 	AudioDirector.play("ui")
 	return true

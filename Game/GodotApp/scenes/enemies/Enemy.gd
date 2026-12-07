@@ -115,6 +115,7 @@ func take_damage(amount: float, part: String = "torso", aggro_gain: float = 20.0
 func _die() -> void:
 	GameState.register_kill()
 	CodexManager.register_kill(enemy_id)
+	QuestManager.register_kill(is_boss)
 	FactionManager.add_rep("vault76", 6 if not is_boss else 45)
 	var scrap := randi_range(4, 8)
 	if CodexManager.has_bonus("boss_loot") and is_boss:
@@ -164,7 +165,17 @@ func _physics_process(delta: float) -> void:
 	if dist < detect_range and not hidden:
 		aggro = maxf(aggro, 8.0)
 
+	var target_node := _player
 	if aggro > 0.0 and not hidden:
+		# Напарник перехватывает агро, если он ближе и жив.
+		var companion := get_tree().get_first_node_in_group("companion") as Node3D
+		if companion and is_instance_valid(companion) and not bool(companion.get("down")):
+			var cd := global_position.distance_to(companion.global_position)
+			if cd < dist * 0.7 and cd < 6.0:
+				target_node = companion
+				to_player = companion.global_position - global_position
+				to_player.y = 0.0
+				dist = to_player.length()
 		var dir := to_player.normalized()
 		_body.rotation.y = lerp_angle(_body.rotation.y, atan2(dir.x, dir.z), 8.0 * delta)
 		var stop_dist := 2.0 * scale_mult
@@ -177,7 +188,11 @@ func _physics_process(delta: float) -> void:
 			velocity.z = 0.0
 			if _attack_cd <= 0.0:
 				_attack_cd = 1.6 if not is_boss else 2.4
-				_strike()
+				if target_node != _player and target_node != null and target_node.has_method("take_damage"):
+					target_node.take_damage(attack_damage)
+					GameState.log_msg("Мутант атакует напарника!")
+				else:
+					_strike()
 	else:
 		velocity.x = move_toward(velocity.x, 0.0, 8.0 * delta)
 		velocity.z = move_toward(velocity.z, 0.0, 8.0 * delta)

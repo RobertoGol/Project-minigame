@@ -72,6 +72,11 @@ func claim_reward(faction_id: String, rank: int) -> bool:
 	GameState.log_msg("Награда фракции получена: %s (ранг %d)." % [FACTIONS[faction_id]["name"], rank])
 	return true
 
+func reset() -> void:
+	for key in rep.keys():
+		rep[key] = 0
+	claimed_rewards.clear()
+
 func to_dict() -> Dictionary:
 	return {"rep": rep.duplicate(), "claimed": claimed_rewards.duplicate()}
 

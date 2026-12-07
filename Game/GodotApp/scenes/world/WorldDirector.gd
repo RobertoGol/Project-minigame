@@ -19,6 +19,9 @@ const CampCoreScript := preload("res://scenes/props/CampCore.gd")
 const RestSpotScript := preload("res://scenes/props/CampRestSpot.gd")
 const VehicleScript := preload("res://scenes/vehicles/VehicleBase.gd")
 const HeliScript := preload("res://scenes/vehicles/Heli.gd")
+const BuilderScript := preload("res://scenes/props/CampBuilder.gd")
+const AnomalyScript := preload("res://scenes/props/RadiationAnomaly.gd")
+const CompanionScript := preload("res://scenes/player/Companion.gd")
 
 @export_enum("camp", "ruins") var profile: String = "camp"
 @export var enemy_count: int = 5
@@ -39,6 +42,8 @@ var _defense_active: bool = false
 var _spawned: Array[Node] = []
 var _time_accum: float = 0.0
 var _wave_alive: int = 0
+var builder: Node3D = null
+var companion: Node3D = null
 
 func _ready() -> void:
 	add_to_group("camp_defense")
@@ -53,6 +58,9 @@ func _ready() -> void:
 		WB.build_camp(self, rng)
 	_build_player_start()
 	_spawn_interactables()
+	_spawn_builder()
+	_spawn_companion()
+	_spawn_anomalies()
 	if spawn_boss:
 		_spawn_boss()
 	_set_day_time(day_time)
@@ -149,6 +157,37 @@ func _spawn_interactables() -> void:
 			while p.length() < 16.0:
 				p = WB.random_point(rng, 12.0, 34.0)
 		_spawn_enemy(p, _pick_enemy_type(i))
+
+func _spawn_builder() -> void:
+	# Строитель только в лагере: в руинах он бессмысленен (и это экономит CPU).
+	if profile != "camp":
+		return
+	builder = BuilderScript.new()
+	builder.name = "CampBuilder"
+	add_child(builder)
+	builder.bind_player(get_tree().get_first_node_in_group("player") as Node3D)
+	builder.restore()
+
+func _spawn_companion() -> void:
+	var player := get_tree().get_first_node_in_group("player") as Node3D
+	companion = CompanionScript.new()
+	companion.name = "Companion"
+	companion.position = player.global_position + Vector3(1.6, 0.4, 1.6) if player \
+		else Vector3(2.0, 0.4, 9.5)
+	add_child(companion)
+
+func _spawn_anomalies() -> void:
+	var zones: Array[Vector3] = []
+	if profile == "camp":
+		zones = [Vector3(-24.0, 0.0, -18.0)]
+	else:
+		zones = [Vector3(-16.0, 0.0, -6.0), Vector3(18.0, 0.0, 12.0), Vector3(-20.0, 0.0, 20.0)]
+	for pos in zones:
+		var anomaly := AnomalyScript.new()
+		anomaly.name = "Anomaly_%d_%d" % [int(pos.x), int(pos.z)]
+		anomaly.position = pos
+		anomaly.radius = 5.0 if profile == "camp" else 6.0
+		add_child(anomaly)
 
 func _pick_enemy_type(index: int) -> String:
 	if index % 4 == 3:
@@ -287,6 +326,9 @@ func _on_wave_enemy_died(_enemy: Node3D) -> void:
 
 func _finish_defense() -> void:
 	_defense_active = false
+	QuestManager.register_wave()
+	QuestManager.register_wave()
+	QuestManager.register_wave()
 	if _core and _core.has_method("on_wave_cleared"):
 		_core.on_wave_cleared()
 	FactionManager.add_rep("vault76", 45)

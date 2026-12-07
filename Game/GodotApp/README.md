@@ -44,11 +44,15 @@ godot --path Game/GodotApp
 | Бой | 10 классов Log Horizon с двумя навыками, Сверхнавык (Overskill), агро |
 | Враги | сожжённые, гончие, супермутанты, **Альфа-Бегемот** (рейд-босс с зоной удара) |
 | C.A.M.P. | верстак (крафт, улучшение оружия/брони), ядро базы, костёр (отдых), оборона из 3 волн |
+| Стройка | режим сетки 2×2 м: баррикада, автотурель, очиститель воды, прожектор. Призрак объекта, проверка материалов, сохранение построек в сейв |
+| Задания | цепочка из 6 контрактов гильдии (убийства → стройка → крафт → оборона → артефакт → босс), награды XP/крышки/предметы/репутация |
+| Аномалии | радиационные разломы с уроном по RAD и артефактом в центре (+2 электроники), счётчик Гейгера |
+| Напарник | «Писец»: идёт следом, сам бьёт мутантов, тянет агро, падает и поднимается стимпаком, прячется в транспорте |
 | Мир | процедурные лагерь и руины, MultiMesh-трава и камни, цикл дня/ночи, рад-бури и пепел |
 | Транспорт | машина-караван и вертолёт (летает), управление с того же стика |
 | RPG | SPECIAL, уровни/опыт, профессии → специализации, репутация 3 фракций, Кодекс мутантов |
 | Меню | главное меню, профиль, настройки, создание персонажа, карта, инвентарь, персонаж, навыки, кодекс, фракции, профессии, крафт, сохранения |
-| Сохранения | 5 слотов JSON в `user://saves/`, автосейв перед сменой сцены |
+| Сохранения | 5 слотов JSON в `user://saves/`, автосейв перед сменой сцены; мета-прогресс (фракции, кодекс, профессии, задания) и постройки C.A.M.P. в том же файле |
 
 ---
 
@@ -96,7 +100,12 @@ GODOT=/путь/к/godot ./tools/build_android.sh aab   # .aab для Google Pla
 
 **ПК:** WASD, Shift — бег, Ctrl/C — скрытность, Space — прыжок, Enter — атака,
 F — действие, Tab — камера, V — V.A.T.S., M/I/K/P — карта/инвентарь/навыки/персонаж,
+J — задания, B — стройка C.A.M.P., G — напарник,
 F5/F9 — быстрые сохранение/загрузка, Esc — пауза.
+
+**Стройка:** откройте «СТРОЙКА» → выберите постройку → закройте окно, ведите
+полупрозрачный призрак и нажмите ДЕЙСТВИЕ (F на ПК). Зелёный — можно ставить,
+красный — занято или далеко от ядра лагеря.
 
 ---
 
@@ -105,6 +114,7 @@ F5/F9 — быстрые сохранение/загрузка, Esc — пауз
 ```bash
 godot --headless --path . --script res://tools/FullSystemTest.gd   # всё: настройки, компиляция, логика
 godot --headless --path . --script res://tools/GameplayTest.gd     # бой, лут, крафт, V.A.T.S., транспорт, оборона, сейвы
+godot --headless --path . --script res://tools/SurvivalSystemsTest.gd  # стройка, задания, аномалии, напарник, мета-сейвы
 godot --headless --path . --script res://tools/UiFlowTest.gd       # меню → персонаж → лагерь → все экраны HUD
 godot --headless --path . --script res://tools/WalkthroughTest.gd  # ходьба, прыжок, бой, V.A.T.S., оборона, руины с боссом
 godot --headless --path . --script res://tools/SetupProject.gd     # перезаписать project.godot
@@ -122,20 +132,22 @@ Game/GodotApp/
 ├── project.godot          настройки Android 16 (mobile-рендерер, 30 Гц физика)
 ├── export_presets.cfg     пресет Android: API 36, arm64-v8a, landscape
 ├── autoload/              GameState, Survival, Vats, Profile, Faction, Codex,
-│                          Profession, Save, Perf, Audio (10 автозагрузок)
+│                          Profession, Quest, Save, Perf, Audio (11 автозагрузок)
 ├── core/
 │   ├── UiKit.gd           палитра Pip-Boy и фабрика тач-UI
 │   ├── WorldBuilder.gd    процедурные локации, кэш материалов/мешей, MultiMesh
 │   └── MobileControls.gd  стик + свайп камеры
 ├── scenes/
-│   ├── player/            Player.tscn/.gd (1/3 лицо), Hud.tscn/.gd (стик, кнопки, 10 экранов)
+│   ├── player/            Player.tscn/.gd (1/3 лицо), Hud.tscn/.gd (стик, кнопки, 13 экранов),
+│   │                      Companion.gd (напарник)
 │   ├── enemies/           Enemy.gd (4 типа), RaidBoss.gd (телеграф удара)
-│   ├── props/             LootItem, Workbench (крафт), CampCore (оборона), CampRestSpot
+│   ├── props/             LootItem, Workbench (крафт), CampCore (оборона), CampRestSpot,
+│   │                      Buildable.gd (4 постройки), CampBuilder.gd (сетка), RadiationAnomaly.gd
 │   ├── vehicles/          VehicleBase.gd, Heli.gd
 │   ├── world/             WorldDirector.gd + Camp.tscn, Ruins.tscn
 │   └── ui/                MainMenu, CharacterCreate, WorldMap, MenuBackground
 └── tools/                 SetupProject, GameplayTest, UiFlowTest, WalkthroughTest,
-                           FullSystemTest, build_android.sh
+                           SurvivalSystemsTest, FullSystemTest, build_android.sh
 ```
 
 ## Чем можно заменить процедурные ассеты
