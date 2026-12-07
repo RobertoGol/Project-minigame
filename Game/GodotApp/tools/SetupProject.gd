@@ -19,6 +19,8 @@ const ACTIONS := {
 	"open_inventory": [KEY_I],
 	"open_skills": [KEY_K],
 	"open_character": [KEY_P],
+	"open_weapons": [KEY_X],
+	"open_progress": [KEY_N],
 	"open_quests": [KEY_J],
 	"build_menu": [KEY_B],
 	"companion_menu": [KEY_G],

@@ -538,6 +538,10 @@ func _unhandled_input(event: InputEvent) -> void:
 		open_screen("skills")
 	elif event.is_action_pressed("open_character"):
 		open_screen("character")
+	elif event.is_action_pressed("open_weapons"):
+		open_screen("weapons")
+	elif event.is_action_pressed("open_progress"):
+		open_screen("progress")
 	elif event.is_action_pressed("open_quests"):
 		open_screen("quests")
 	elif event.is_action_pressed("build_menu"):

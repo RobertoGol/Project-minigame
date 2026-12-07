@@ -136,7 +136,8 @@ func _check_scripts() -> void:
 func _check_input() -> void:
 	for action in ["move_forward", "move_back", "move_left", "move_right", "sprint",
 			"crouch", "jump", "attack", "interact", "toggle_camera", "toggle_vats",
-			"open_map", "pause", "open_quests", "build_menu", "companion_menu"]:
+			"open_map", "pause", "open_quests", "build_menu", "companion_menu",
+			"open_weapons", "open_progress"]:
 		_check("Действие ввода: " + action, InputMap.has_action(action))
 
 func _check_logic() -> void:
