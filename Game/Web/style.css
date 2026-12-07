@@ -1,0 +1,136 @@
+body {
+  margin: 0; overflow: hidden; background: #0f110f;
+  font-family: 'Courier New', monospace; color: #44ff44; user-select: none;
+}
+
+#class-selection {
+  position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+  background: rgba(0, 0, 0, 0.9); display: flex; flex-direction: column;
+  justify-content: center; align-items: center; z-index: 100;
+}
+.class-cards { display: flex; gap: 20px; margin-top: 20px; }
+.card {
+  background: #1a1c1a; border: 2px solid #44ff44; padding: 20px; width: 200px;
+  cursor: pointer; transition: 0.3s;
+}
+.card:hover { background: #2a3d2a; box-shadow: 0 0 15px #44ff44; }
+.card h3 { color: #ffff44; }
+
+#ui {
+  position: absolute; top: 15px; left: 15px;
+  background: rgba(10, 15, 10, 0.85); border: 1px solid #44ff44;
+  padding: 12px; font-size: 13px; pointer-events: none;
+}
+
+#stealth-indicator {
+  position: absolute; top: 25px; left: 50%; transform: translateX(-50%);
+  font-size: 20px; font-weight: bold; color: #66ff66; text-shadow: 0 0 8px #000;
+  display: none; letter-spacing: 2px;
+}
+#aggro-indicator {
+  position: absolute; top: 55px; left: 50%; transform: translateX(-50%);
+  font-size: 16px; color: #ff4444; font-weight: bold;
+}
+
+#bottom-bar {
+  position: absolute; bottom: 20px; left: 50%; transform: translateX(-50%);
+  background: rgba(10, 15, 10, 0.95); border: 2px solid #44ff44;
+  padding: 10px 20px; display: flex; flex-direction: column; gap: 10px;
+  align-items: center; box-shadow: 0 0 20px rgba(68, 255, 68, 0.2);
+}
+.bars, .skills, .actions { display: flex; gap: 15px; align-items: center; }
+.stat { font-size: 16px; font-weight: bold; }
+.hp { color: #ff6b6b; } .mp { color: #5dade2; } .ap { color: #ffff44; } .scrap { color: #d4af37; }
+
+.btn, .skill-btn {
+  background: transparent; border: 1px solid #44ff44; color: #44ff44;
+  padding: 8px 12px; cursor: pointer; font-family: inherit; font-weight: bold;
+}
+.skill-btn:hover, .btn:hover { background: #44ff44; color: #000; }
+#interact-btn { display: none; border-color: #ffff44; color: #ffff44; }
+
+.modal {
+  display: none; position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
+  background: rgba(15, 20, 15, 0.95); border: 2px solid #44ff44;
+  padding: 30px; z-index: 50; text-align: center;
+}
+.crafting-list { display: flex; flex-direction: column; gap: 10px; margin: 20px 0; }
+.crafting-list button, .close-btn {
+  background: #1a1c1a; border: 1px solid #44ff44; color: #44ff44; padding: 10px; cursor: pointer;
+}
+.crafting-list button:hover { background: #2a3d2a; }
+
+#enemy-hp-bar {
+    width: 60px;
+    height: 8px;
+    background: #440000;
+    border: 1px solid #ff4444;
+    position: absolute;
+    pointer-events: none;
+    z-index: 10;
+}
+#enemy-hp-fill {
+    width: 100%;
+    height: 100%;
+    background: #ff4444;
+    transition: width 0.2s;
+}
+/* Стили для окна диалога (переопределяют базовый класс .modal) */
+#dialogue-box {
+    top: auto;
+    bottom: 20%;
+    transform: translateX(-50%);
+    width: 600px; /* Сделаем его чуть шире для текста */
+    max-width: 90%;
+}
+/* Стили для V.A.T.S. */
+#vats-overlay {
+    position: absolute;
+    top: 0; left: 0; width: 100%; height: 100%;
+    background: rgba(0, 255, 0, 0.1); /* Легкий зеленый оттенок */
+    z-index: 40;
+    pointer-events: none; /* Чтобы клики проходили сквозь пустые места */
+    display: flex;
+    justify-content: center;
+    align-items: center;
+}
+
+.vats-panel {
+    background: rgba(10, 15, 10, 0.95);
+    border: 2px solid #44ff44;
+    padding: 20px;
+    pointer-events: auto;
+    text-align: center;
+    box-shadow: 0 0 30px rgba(68, 255, 68, 0.4);
+}
+
+.vats-targets {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    margin: 15px 0;
+}
+
+.vats-btn {
+    background: #1a1c1a;
+    border: 1px solid #44ff44;
+    color: #44ff44;
+    padding: 10px;
+    cursor: pointer;
+    font-family: inherit;
+}
+.vats-btn:hover { background: #44ff44; color: #000; }
+
+.vats-crosshair {
+    position: absolute;
+    width: 100%; height: 100%;
+    background-image: 
+        linear-gradient(rgba(68, 255, 68, 0.3) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(68, 255, 68, 0.3) 1px, transparent 1px);
+    background-size: 50px 50px;
+    pointer-events: none;
+}
+
+.rads { color: #aaff00; }
+.hunger { color: #ff8800; }
+.thirst { color: #00ccff; }

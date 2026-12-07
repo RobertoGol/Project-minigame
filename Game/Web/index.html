@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="ru">
+
+	<head>
+		<meta charset="UTF-8">
+		<title>Fallout 76 x Log Horizon</title>
+		<link rel="stylesheet" href="style.css">
+	</head>
+
+	<body>
+		<div id="class-selection">
+			<h2>ВЫБЕРИТЕ ОСНОВНОЙ КЛАСС</h2>
+			<div class="class-cards">
+				<div class="card" onclick="selectClass('guardian')">
+					<h3>Страж (Guardian)</h3>
+					<p>Высокое HP, генерация Агро. Навыки: Насмешка, Удар щитом.</p>
+				</div>
+				<div class="card" onclick="selectClass('assassin')">
+					<h3>Разбойник (Assassin)</h3>
+					<p>Высокая скрытность, урон в спину. Навыки: Скрытая атака.</p>
+				</div>
+				<div class="card" onclick="selectClass('sorcerer')">
+					<h3>Чародей (Sorcerer)</h3>
+					<p>Высокий MP, магический урон. Навыки: Огненный шар.</p>
+				</div>
+			</div>
+		</div>
+		<div id="ui" style="display: none">
+			<div><b>УПРАВЛЕНИЕ:</b></div>
+			<div>• <b>WASD</b> — Движение | <b>SHIFT</b> — Спринт</div>
+			<div>• <b>CTRL / C</b> — Скрытность | <b>F</b> — Взаимодействие</div>
+			<div>• <b>1–4</b> — Скиллы | <b>TAB</b> — V.A.T.S. | <b>I</b> — Инвентарь</div>
+		</div>
+		<div id="stealth-indicator">[ СКРЫТ ]</div>
+		<div id="aggro-indicator" style="display: none">АГРО: <span id="aggro-val">0</span></div>
+		<div id="vats-overlay" style="display: none;">
+			<div class="vats-crosshair"></div>
+			<div class="vats-panel">
+				<h3>V.A.T.S.</h3>
+				<p>Шанс попадания: <span id="vats-chance">85</span>%</p>
+				<div class="vats-targets">
+					<button type="button" class="vats-btn" onclick="VatsManager.shoot('torso')">Торс (100%)</button>
+					<button type="button" class="vats-btn" onclick="VatsManager.shoot('arms')">Руки (Случайная)</button>
+					<button type="button" class="vats-btn" onclick="VatsManager.shoot('legs')">Ноги (Случайная)</button>
+				</div>
+				<button type="button" class="close-btn" onclick="VatsManager.toggle()">Выйти [TAB]</button>
+			</div>
+		</div>
+		<div id="enemy-hp-bar" style="display: none;">
+			<div id="enemy-hp-fill"></div>
+		</div>
+		<div id="bottom-bar" style="display: none">
+			<div class="bars">
+				<div class="stat hp">HP: <span id="hp-val">100</span>/<span id="max-hp">100</span></div>
+				<div class="stat mp">MP: <span id="mp-val">80</span>/<span id="max-mp">80</span></div>
+				<div class="stat ap">AP: <span id="ap-val">100</span>/100</div>
+				<div class="stat scrap">ХЛАМ: <span id="scrap-val">0</span></div>
+			</div>
+			<!-- НОВЫЕ СТАТЫ ВЫЖИВАНИЯ (без inline-стилей) -->
+			<div class="bars survival-bars">
+				<div class="stat rads">РАД: <span id="rads-val">0</span>/100</div>
+				<div class="stat hunger">ЕДА: <span id="hunger-val">100</span>/100</div>
+				<div class="stat thirst">ВОДА: <span id="thirst-val">100</span>/100</div>
+			</div>
+			<div class="skills">
+				<button type="button" class="skill-btn" id="skill-1">[1] Класс. Навык 1</button>
+				<button type="button" class="skill-btn" id="skill-2">[2] Класс. Навык 2</button>
+				<button type="button" class="skill-btn" id="skill-3">[3] V.A.T.S. Выстрел</button>
+				<button type="button" class="skill-btn" id="skill-4">[4] Саб-класс Навык</button>
+			</div>
+			<div class="actions">
+				<button type="button" class="btn" id="interact-btn">[F] Взаимодействовать</button>
+			</div>
+		</div> <!-- ЗАКРЫВАЮЩИЙ ТЕГ ДЛЯ BOTTOM-BAR -->
+		<div id="workbench-menu" class="modal">
+			<h2>ВЕРСТАК C.A.M.P.</h2>
+			<p>Саб-класс: <span id="wb-subclass"></span></p>
+			<div class="crafting-list">
+				<button type="button" onclick="craftItem('car_part')">Создать деталь машины (3 Хлама)</button>
+				<button type="button" onclick="craftItem('stimpak')">Создать Стимпак (1 Хлам)</button>
+				<button type="button" onclick="craftItem('food')">Приготовить Еду (1 Хлам)</button>
+			</div>
+			<button type="button" class="close-btn" onclick="closeMenus()">Закрыть [F]</button>
+		</div>
+		<div id="inventory-menu" class="modal">
+			<h2>РЮКЗАК</h2>
+			<div id="inventory-list"></div>
+			<button type="button" class="close-btn" onclick="ItemManager.toggleInventory()">Закрыть [I]</button>
+		</div>
+		<!-- 1. Конфиг и Three.js -->
+		<script src="config.js"></script>
+		<!-- 2. Базовые модули и менеджеры -->
+		<script src="materialManager.js"></script>
+		<script src="textureGenerator.js"></script>
+		<script src="survivalManager.js"></script> <!-- ДОБАВЛЕН МЕНЕДЖЕР ВЫЖИВАНИЯ -->
+		<script src="decorManager.js"></script>
+		<script src="itemManager.js"></script>
+		<script src="weaponManager.js"></script>
+		<script src="lootManager.js"></script>
+		<script src="locationManager.js"></script>
+		<script src="projectileManager.js"></script>
+		<script src="vatsManager.js"></script>
+		<!-- 3. Модели техники -->
+		<script src="vehicles/car.js"></script>
+		<script src="vehicles/tank.js"></script>
+		<script src="vehicles/heli.js"></script>
+		<script src="vehicles/bike.js"></script>
+		<script src="vehicleManager.js"></script>
+		<!-- 4. Модели декораций -->
+		<script src="props/tree.js"></script>
+		<script src="props/rock.js"></script>
+		<script src="props/fence.js"></script>
+		<!-- 5. Данные (Локации, Предметы, Оружие) -->
+		<script src="locations/camp.js"></script>
+		<script src="locations/ruins.js"></script>
+		<script src="items/scrap.js"></script>
+		<script src="items/stimpak.js"></script>
+		<script src="items/water.js"></script> <!-- НОВЫЙ ПРЕДМЕТ -->
+		<script src="items/radaway.js"></script> <!-- НОВЫЙ ПРЕДМЕТ -->
+		<script src="weapons/pipe_pistol.js"></script>
+		<script src="weapons/scrap_sword.js"></script>
+		<script src="weapons/magic_staff.js"></script>
+		<!-- 6. Логика и Движок -->
+		<script src="engine.js"></script>
+		<script src="enemy.js"></script>
+		<script src="world.js"></script>
+		<script src="player.js"></script>
+		<script src="vehicle.js"></script>
+		<script src="combat.js"></script>
+		<script src="controls.js"></script>
+		<script src="ui.js"></script>
+		<script src="actions.js"></script>
+		<!-- 7. Запуск -->
+		<script src="main.js"></script>
+	</body>
+
+</html>

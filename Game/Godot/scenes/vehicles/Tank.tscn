@@ -1,0 +1,81 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scenes/vehicles/VehicleBase.gd" id="1_xcm00"]
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_rxncp"]
+albedo_color = Color(0.32, 0.36, 0.22, 1)
+metallic = 0.4
+roughness = 0.6
+
+[sub_resource type="BoxMesh" id="BoxMesh_a13p2"]
+material = SubResource("StandardMaterial3D_rxncp")
+size = Vector3(3.2, 0.9, 5)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_irc3b"]
+albedo_color = Color(0.28, 0.32, 0.2, 1)
+metallic = 0.4
+roughness = 0.6
+
+[sub_resource type="BoxMesh" id="BoxMesh_kme7a"]
+material = SubResource("StandardMaterial3D_irc3b")
+size = Vector3(1.8, 0.7, 2)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_yonn5"]
+albedo_color = Color(0.2, 0.22, 0.16, 1)
+metallic = 0.6
+roughness = 0.3
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_e0fhv"]
+material = SubResource("StandardMaterial3D_yonn5")
+top_radius = 0.12
+bottom_radius = 0.12
+height = 2.8
+radial_segments = 8
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_p0878"]
+albedo_color = Color(0.13, 0.13, 0.13, 1)
+roughness = 0.85
+
+[sub_resource type="BoxMesh" id="BoxMesh_0mesp"]
+material = SubResource("StandardMaterial3D_p0878")
+size = Vector3(0.65, 0.9, 5.2)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_nvtod"]
+albedo_color = Color(0.13, 0.13, 0.13, 1)
+roughness = 0.85
+
+[sub_resource type="BoxMesh" id="BoxMesh_fknix"]
+material = SubResource("StandardMaterial3D_nvtod")
+size = Vector3(0.65, 0.9, 5.2)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_n8yj0"]
+size = Vector3(3.6, 2.2, 5.4)
+
+[node name="Tank" type="CharacterBody3D" unique_id=1505705804]
+script = ExtResource("1_xcm00")
+max_speed = 11.0
+turn_speed = 1.5
+
+[node name="Hull" type="MeshInstance3D" parent="." unique_id=1133064610]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.8, 0)
+mesh = SubResource("BoxMesh_a13p2")
+
+[node name="Turret" type="MeshInstance3D" parent="." unique_id=1574223559]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.55, -0.2)
+mesh = SubResource("BoxMesh_kme7a")
+
+[node name="Barrel" type="MeshInstance3D" parent="." unique_id=2026719304]
+transform = Transform3D(1, 0, 0, 0, -4.371139e-08, -1, 0, 1, -4.371139e-08, 0, 1.65, 1.4)
+mesh = SubResource("CylinderMesh_e0fhv")
+
+[node name="TrackL" type="MeshInstance3D" parent="." unique_id=1085873974]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1.65, 0.45, 0)
+mesh = SubResource("BoxMesh_0mesp")
+
+[node name="TrackR" type="MeshInstance3D" parent="." unique_id=27960377]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.65, 0.45, 0)
+mesh = SubResource("BoxMesh_fknix")
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="." unique_id=1096629210]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.1, 0)
+shape = SubResource("BoxShape3D_n8yj0")

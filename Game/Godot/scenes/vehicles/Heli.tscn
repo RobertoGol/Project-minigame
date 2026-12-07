@@ -1,0 +1,102 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scenes/vehicles/VehicleBase.gd" id="1_ky0qp"]
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_peplm"]
+albedo_color = Color(0.18, 0.35, 0.38, 1)
+metallic = 0.3
+roughness = 0.5
+
+[sub_resource type="BoxMesh" id="BoxMesh_jldwj"]
+material = SubResource("StandardMaterial3D_peplm")
+size = Vector3(2, 1.2, 4.4)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_t74s3"]
+albedo_color = Color(0.2, 0.4, 0.45, 1)
+metallic = 0.3
+roughness = 0.35
+
+[sub_resource type="BoxMesh" id="BoxMesh_86073"]
+material = SubResource("StandardMaterial3D_t74s3")
+size = Vector3(1.5, 0.8, 1.4)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_eyrvk"]
+albedo_color = Color(0.18, 0.35, 0.38, 1)
+roughness = 0.85
+
+[sub_resource type="BoxMesh" id="BoxMesh_iqvav"]
+material = SubResource("StandardMaterial3D_eyrvk")
+size = Vector3(0.25, 0.25, 2.6)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_j5en0"]
+albedo_color = Color(0.12, 0.12, 0.12, 1)
+roughness = 0.85
+
+[sub_resource type="BoxMesh" id="BoxMesh_u0b4r"]
+material = SubResource("StandardMaterial3D_j5en0")
+size = Vector3(5.2, 0.06, 0.18)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_nr20d"]
+albedo_color = Color(0.12, 0.12, 0.12, 1)
+roughness = 0.85
+
+[sub_resource type="BoxMesh" id="BoxMesh_4gf70"]
+material = SubResource("StandardMaterial3D_nr20d")
+size = Vector3(0.18, 0.06, 5.2)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_muv27"]
+albedo_color = Color(0.2, 0.2, 0.2, 1)
+roughness = 0.85
+
+[sub_resource type="BoxMesh" id="BoxMesh_tp4lt"]
+material = SubResource("StandardMaterial3D_muv27")
+size = Vector3(0.12, 0.12, 2.4)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_1s8ul"]
+albedo_color = Color(0.2, 0.2, 0.2, 1)
+roughness = 0.85
+
+[sub_resource type="BoxMesh" id="BoxMesh_5mm2u"]
+material = SubResource("StandardMaterial3D_1s8ul")
+size = Vector3(0.12, 0.12, 2.4)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_6xq1t"]
+size = Vector3(2.2, 1.8, 4.6)
+
+[node name="Heli" type="CharacterBody3D" unique_id=1394429815]
+script = ExtResource("1_ky0qp")
+max_speed = 20.0
+turn_speed = 2.0
+is_flying = true
+
+[node name="Body" type="MeshInstance3D" parent="." unique_id=2001534638]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1, 0)
+mesh = SubResource("BoxMesh_jldwj")
+
+[node name="Cabin" type="MeshInstance3D" parent="." unique_id=1561933959]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.6, -0.5)
+mesh = SubResource("BoxMesh_86073")
+
+[node name="Tail" type="MeshInstance3D" parent="." unique_id=837336496]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.15, 2.6)
+mesh = SubResource("BoxMesh_iqvav")
+
+[node name="Rotor" type="MeshInstance3D" parent="." unique_id=460035984]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.1, 0)
+mesh = SubResource("BoxMesh_u0b4r")
+
+[node name="Rotor2" type="MeshInstance3D" parent="." unique_id=373840917]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.1, 0)
+mesh = SubResource("BoxMesh_4gf70")
+
+[node name="SkidL" type="MeshInstance3D" parent="." unique_id=1776764040]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.75, 0.15, 0)
+mesh = SubResource("BoxMesh_tp4lt")
+
+[node name="SkidR" type="MeshInstance3D" parent="." unique_id=1508166080]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.75, 0.15, 0)
+mesh = SubResource("BoxMesh_5mm2u")
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="." unique_id=1639176342]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.2, 0)
+shape = SubResource("BoxShape3D_6xq1t")

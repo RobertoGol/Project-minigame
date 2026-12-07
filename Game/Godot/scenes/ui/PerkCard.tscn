@@ -1,0 +1,18 @@
+[gd_scene load_steps=1 format=3]
+
+[ext_resource type="Script" path="res://scenes/ui/PerkCard.gd" id="1_perk_card"]
+
+[node name="PerkCard" type="Button"]
+layout_mode = 3
+anchors_preset = 3
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 1
+grow_vertical = 1
+focus_mode = 0
+cursor_shape = 0
+button_flags_flat = true
+clip_children = false
+size_flags_stretch_ratio = 1.0
+custom_minimum_size = Vector2(150, 200)
+script = ExtResource("1_perk_card")
