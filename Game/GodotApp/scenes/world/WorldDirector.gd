@@ -426,7 +426,10 @@ func _set_day_time(t: float) -> void:
 	sun.rotation = Vector3(-0.9 + sin(angle) * 1.0, angle, 0.0)
 	var daylight := clampf(sin(t * TAU) * 1.6 + 0.35, 0.06, 1.0)
 	sun.light_energy = 1.25 * daylight
-	sun.light_color = Color(1.0, 0.92 - 0.28 * (1.0 - daylight), 0.74 + 0.2 * (1.0 - daylight))
+	# Закат/рассвет теплее (низкое солнце), ночь — холоднее и синее.
+	var warm := clampf(1.0 - daylight, 0.0, 1.0)
+	sun.light_color = Color(1.0, 0.94 - 0.30 * warm, 0.80 - 0.16 * warm).lerp(
+		Color(0.55, 0.68, 1.0), clampf((0.28 - daylight) * 1.6, 0.0, 0.55))
 	var env := world_env.environment
 	if env:
 		env.ambient_light_energy = 0.22 + 0.6 * daylight

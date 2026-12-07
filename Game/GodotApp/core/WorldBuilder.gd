@@ -124,10 +124,14 @@ static func make_environment() -> Environment:
 	env.fog_light_color = Color(0.56, 0.55, 0.47)
 	env.fog_density = 0.008
 	env.fog_sky_affect = 0.4
+	# Небо процедурное: SSAO/SSIL/SSR на мобиле не включаем — экономия GPU,
+	# картинку держат контраст, туман и насыщенность.
 	env.set("glow_enabled", false)
+	env.set("ssao_enabled", false)
 	env.adjustment_enabled = true
-	env.adjustment_saturation = 1.06
-	env.adjustment_contrast = 1.04
+	env.adjustment_saturation = 1.12
+	env.adjustment_contrast = 1.07
+	env.adjustment_brightness = 1.02
 	return env
 
 static func make_sun(parent: Node) -> DirectionalLight3D:
