@@ -3,7 +3,11 @@ extends RefCounted
 ## Материалы на реальных текстурах (лог-горизонт-Акиба: кирпич, бетон, доски).
 ##
 ## Изначально всё было цветными примитивами без карт. Теперь есть 9 тайлов
-## 256×256 (JPEG, 3–23 КБ) и дешёвые карты шероховатости.
+## 256×256 (JPEG, 3–23 КБ) + производные карты шероховатости и нормалей.
+##
+## Бесшовность: исходные фото не стыковались сами с собой, поэтому каждый
+## тайл собран способом «сдвиг на полпериода + смешивание в полосе у краёв»
+## (см. assets/textures/CREDITS.md) — при повторе швов нет.
 ##
 ## Оптимизация:
 ##  * текстура грузится один раз и живёт в статическом кэше;
@@ -15,6 +19,13 @@ extends RefCounted
 
 const TILE_PATH := "res://assets/textures/%s_tile.jpg"
 const ROUGH_PATH := "res://assets/textures/%s_tile_rough.jpg"
+const NORMAL_PATH := "res://assets/textures/%s_normal.jpg"
+
+## Насколько сильно рельеф читается. Металл почти гладкий, камень — заметно.
+const NORMAL_STRENGTH := {
+	"cobble": 1.0, "brick": 0.9, "brick_red": 0.9, "concrete": 0.45,
+	"planks": 0.6, "wood_dark": 0.55, "sand": 0.35, "grass": 0.3, "metal": 0.15,
+}
 
 ## Быстрый доступ: тип поверхности -> имя файла и базовый цвет-заменитель.
 const SURFACES := {
@@ -59,12 +70,20 @@ static func apply_quality(step: int) -> void:
 		if mat == null or not (mat is StandardMaterial3D):
 			continue
 		var sm := mat as StandardMaterial3D
+		var surface := String(key).get_slice("|", 0)
 		if low:
+			# Минимум: только альбедо. Нормали — самая дорогая часть материала.
 			sm.roughness_texture = null
+			sm.normal_enabled = false
 		else:
-			var rough := _rough(String(key).get_slice("|", 0))
+			var rough := _rough(surface)
 			if rough != null:
 				sm.roughness_texture = rough
+			var nrm := _normal(surface)
+			if nrm != null:
+				sm.normal_enabled = true
+				sm.normal_texture = nrm
+				sm.normal_scale = float(NORMAL_STRENGTH.get(surface, 0.6))
 
 static func texture(surface: String) -> Texture2D:
 	var key := surface if SURFACES.has(surface) else "concrete"
@@ -78,6 +97,18 @@ static func texture(surface: String) -> Texture2D:
 	if tex == null:
 		_tex_cache[key] = null
 		return null
+	_tex_cache[key] = tex
+	return tex
+
+static func _normal(surface: String) -> Texture2D:
+	var key := "normal|" + surface
+	if _tex_cache.has(key):
+		return _tex_cache[key]
+	var file := String(SURFACES.get(surface, SURFACES["concrete"])["file"])
+	var path := NORMAL_PATH % file
+	var tex: Texture2D = null
+	if ResourceLoader.exists(path):
+		tex = load(path) as Texture2D
 	_tex_cache[key] = tex
 	return tex
 
@@ -124,6 +155,11 @@ static func material(surface: String, uv: float = 2.0, tint: Color = Color.WHITE
 			if rough != null:
 				mat.roughness_texture = rough
 				mat.roughness_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_GRAYSCALE
+			var nrm := _normal(surface)
+			if nrm != null:
+				mat.normal_enabled = true
+				mat.normal_texture = nrm
+				mat.normal_scale = float(NORMAL_STRENGTH.get(surface, 0.6))
 	# Анизотропия 2× и мипмапы: 256-px тайл на дистанции не «рябит».
 	mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 	return mat

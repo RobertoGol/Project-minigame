@@ -144,8 +144,13 @@ func _check_settings() -> void:
 			missing += 1
 			_check("Тайл поверхности есть: " + file, false)
 			continue
-		total += FileAccess.get_file_as_bytes("res://assets/textures/%s_tile.jpg" % file).size()
-		total += FileAccess.get_file_as_bytes("res://assets/textures/%s_tile_rough.jpg" % file).size()
+		for suffix in ["_tile.jpg", "_tile_rough.jpg", "_normal.jpg"]:
+			var path := "res://assets/textures/%s%s" % [file, suffix]
+			if FileAccess.file_exists(path):
+				total += FileAccess.get_file_as_bytes(path).size()
+		if not FileAccess.file_exists("res://assets/textures/%s_normal.jpg" % file):
+			missing += 1
+			_check("Карта нормалей есть: " + file, false)
 	_check("Все %d тайлов поверхностей найдены" % surf.size(), missing == 0,
 		"нет: %d" % missing)
 	_check("Пакет текстур лёгкий (<1 МБ)", total > 0 and total < 1048576,
