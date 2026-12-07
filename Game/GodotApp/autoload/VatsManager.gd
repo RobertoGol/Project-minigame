@@ -24,6 +24,19 @@ const PART_MODIFIERS := {
 func _ready() -> void:
 	set_process(true)
 
+## Ближайшая живая цель в радиусе — чтобы V.A.T.S. не требовал точного прицела.
+func find_target(player_pos: Vector3, max_dist: float = 32.0) -> Node3D:
+	var best: Node3D = null
+	var best_d := max_dist
+	for node in get_tree().get_nodes_in_group("enemies"):
+		if not is_instance_valid(node):
+			continue
+		var d := player_pos.distance_to((node as Node3D).global_position)
+		if d < best_d:
+			best_d = d
+			best = node as Node3D
+	return best
+
 func toggle_vats(target: Node3D = null) -> void:
 	if is_active or target == null:
 		is_active = false

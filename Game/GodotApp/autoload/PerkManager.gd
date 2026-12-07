@@ -1,5 +1,7 @@
 extends Node
 
+const REG := preload("res://core/Registry.gd")
+
 ## Перки (Fallout 76): 20 карт в 5 ветках — каждый уровень SPECIAL в ветке
 ## открывает ячейку. Одеть можно не больше 3 карт, по одной на букву.
 ##
@@ -223,8 +225,8 @@ func damage_mult(has_ammo: bool) -> float:
 	var mult := 1.0 + bonus("damage")
 	if not has_ammo:
 		mult += bonus("melee")
-	var companion := Engine.get_main_loop().get_first_node_in_group("companion") \
-		if Engine.get_main_loop() is SceneTree else null
+	var tree := Engine.get_main_loop() as SceneTree
+	var companion := REG.node(tree, "companion") if tree else null
 	if companion and bool(companion.get("down")):
 		mult += bonus("lone")
 	return mult

@@ -1,5 +1,7 @@
 extends CharacterBody3D
 
+const REG := preload("res://core/Registry.gd")
+
 ## Игрок: 1-е / 3-е лицо, тач + клавиатура, весёлая мультяшная анимация.
 ##
 ## Оптимизация под Android 16:
@@ -325,7 +327,7 @@ func _update_interact_target() -> void:
 				interact_target = node as Node3D
 
 func handle_interact() -> void:
-	var builder := get_tree().get_first_node_in_group("camp_builder")
+	var builder := REG.node(get_tree(), "camp_builder")
 	if builder and builder.is_active:
 		# В режиме стройки ДЕЙСТВИЕ ставит выбранную постройку.
 		builder.try_place()
@@ -334,7 +336,7 @@ func handle_interact() -> void:
 		_exit_vehicle()
 		return
 	# Напарник в отряде приоритетнее прочих объектов.
-	var companion := get_tree().get_first_node_in_group("companion")
+	var companion := REG.node(get_tree(), "companion")
 	if companion and is_instance_valid(companion) and bool(companion.get("down")):
 		if global_position.distance_to((companion as Node3D).global_position) < 3.0:
 			companion.revive()

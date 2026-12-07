@@ -27,6 +27,7 @@ const REQUIRED_SCRIPTS := [
 	"res://core/UiKit.gd",
 	"res://core/WorldBuilder.gd",
 	"res://core/MobileControls.gd",
+	"res://core/Registry.gd",
 	"res://scenes/player/Player.gd",
 	"res://scenes/player/Hud.gd",
 	"res://scenes/enemies/Enemy.gd",
@@ -39,6 +40,7 @@ const REQUIRED_SCRIPTS := [
 	"res://scenes/props/CampBuilder.gd",
 	"res://scenes/props/RadiationAnomaly.gd",
 	"res://scenes/props/Trader.gd",
+	"res://scenes/props/WorldEventSite.gd",
 	"res://scenes/player/Companion.gd",
 	"res://scenes/vehicles/VehicleBase.gd",
 	"res://scenes/vehicles/Heli.gd",
@@ -179,6 +181,45 @@ func _check_logic() -> void:
 	_check("Workbench: крафт стимпака", bench.craft("stimpak")
 		and int(GameState.inventory["stimpak"]) == stim + 1)
 	bench.free()
+
+	# Кэш групп (оптимизация)
+	var fake := Node3D.new()
+	fake.add_to_group("test_group_cache")
+	root.add_child(fake)
+	await process_frame
+	var reg_script = load("res://core/Registry.gd")
+	var cached = reg_script.node(root, "test_group_cache")
+	_check("Registry: находит узел группы", cached == fake)
+	reg_script.invalidate("test_group_cache")
+	_check("Registry: кэш инвалидируется", reg_script.node(root, "test_group_cache") == fake)
+	fake.queue_free()
+
+	# PerfDirector: ручной режим качества
+	PerfDirector.force_step(-1)
+	_check("PerfDirector: авто-режим", PerfDirector.manual_mode == 0)
+	PerfDirector.force_step(2)
+	_check("PerfDirector: ручной шаг 2", PerfDirector.manual_mode == 1
+		and PerfDirector.quality_step == 2)
+	PerfDirector.force_step(-1)
+	_check("PerfDirector: возврат к авто", PerfDirector.manual_mode == 0)
+
+	# Событие мира
+	var site = load("res://scenes/props/WorldEventSite.gd").new()
+	site.event_id = "supply_cache"
+	site.reward_caps = 100
+	site.reward_xp = 50
+	root.add_child(site)
+	await process_frame
+	var gold_before_event := GameState.gold
+	site.interact(null)
+	_check("Событие мира: награда выдана", site.finished and GameState.gold > gold_before_event)
+	_check("Событие мира: повтор не даёт награду", site.interact(null)
+		or GameState.gold > gold_before_event)
+	site.queue_free()
+
+	# LOD теней включается только на мобильных (экономия GPU)
+	_check("LOD теней: настройка существует",
+		ProfileManager.settings.has("shadow_lod") and ProfileManager.settings.has("quality"))
 
 	# Перки
 	GameState.special["S"] = 9

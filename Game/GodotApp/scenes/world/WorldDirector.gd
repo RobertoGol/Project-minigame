@@ -23,6 +23,7 @@ const BuilderScript := preload("res://scenes/props/CampBuilder.gd")
 const AnomalyScript := preload("res://scenes/props/RadiationAnomaly.gd")
 const CompanionScript := preload("res://scenes/player/Companion.gd")
 const TraderScript := preload("res://scenes/props/Trader.gd")
+const EventSiteScript := preload("res://scenes/props/WorldEventSite.gd")
 
 @export_enum("camp", "ruins") var profile: String = "camp"
 @export var enemy_count: int = 5
@@ -46,6 +47,12 @@ var _wave_alive: int = 0
 var builder: Node3D = null
 var companion: Node3D = null
 
+## LOD теней: дальние объекты не отбрасывают тени. Собираем список один раз
+## при старте сцены, дальше — только смена флага раз в 0.5 с (дешёвые кэши).
+var _shadow_casters: Array[Node3D] = []
+var _lod_tick: float = 0.0
+const SHADOW_LOD_DISTANCE := 34.0
+
 func _ready() -> void:
 	add_to_group("camp_defense")
 	_detect_player()
@@ -62,9 +69,11 @@ func _ready() -> void:
 	_spawn_builder()
 	_spawn_companion()
 	_spawn_anomalies()
+	_spawn_events()
 	if spawn_boss:
 		_spawn_boss()
 	_set_day_time(day_time)
+	collect_shadow_casters.call_deferred()
 
 func _build_environment() -> void:
 	world_env = WorldEnvironment.new()
@@ -175,6 +184,20 @@ func _spawn_builder() -> void:
 	builder.bind_player(get_tree().get_first_node_in_group("player") as Node3D)
 	builder.restore()
 
+func _spawn_events() -> void:
+	if profile == "camp":
+		_spawn_event("caravan_ambush", Vector3(19.0, 0.0, -4.0))
+	else:
+		_spawn_event("caravan_ambush", Vector3(-14.0, 0.0, 14.0))
+		_spawn_event("supply_cache", Vector3(12.0, 0.0, -16.0))
+
+func _spawn_event(id: String, pos: Vector3) -> void:
+	var site := EventSiteScript.new()
+	site.name = "Event_" + id
+	site.event_id = id
+	site.position = pos
+	add_child(site)
+
 func _spawn_companion() -> void:
 	var player := get_tree().get_first_node_in_group("player") as Node3D
 	companion = CompanionScript.new()
@@ -235,6 +258,12 @@ func _stand_visual(parent: Node3D, _pos: Vector3, color: Color) -> void:
 # ---------------------------------------------------------------- время/погода
 
 func _process(delta: float) -> void:
+	# LOD теней — 2 раза в секунду, вместе с ночным циклом.
+	_lod_tick += delta
+	if _lod_tick >= 0.5:
+		_lod_tick = 0.0
+		_update_shadow_lod()
+
 	# Ночной цикл обновляем 4 раза в секунду — этого достаточно для плавного
 	# света и не грузит мобильный CPU.
 	_time_accum += delta
@@ -247,6 +276,39 @@ func _process(delta: float) -> void:
 	if _weather_timer <= 0.0:
 		_weather_timer = rng.randf_range(45.0, 80.0)
 		_roll_weather()
+
+## Прячет тени у объектов дальше SHADOW_LOD_DISTANCE. На телефоне это
+## освобождает значительную часть draw-calls shadow-pass при том же виде
+## вблизи игрока.
+func _update_shadow_lod() -> void:
+	if _shadow_casters.is_empty():
+		return
+	var player := get_tree().get_first_node_in_group("player") as Node3D
+	if player == null:
+		return
+	var origin := player.global_position
+	for node in _shadow_casters:
+		if not is_instance_valid(node):
+			continue
+		var far := node.global_position.distance_squared_to(origin) \
+			> SHADOW_LOD_DISTANCE * SHADOW_LOD_DISTANCE
+		var want := GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if far \
+			else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+		if node.cast_shadow != want:
+			node.cast_shadow = want
+
+## Регистрирует меши-кандидаты на LOD теней (вызывается после сборки сцены).
+func collect_shadow_casters() -> void:
+	_shadow_casters.clear()
+	_collect_recursive(self)
+	print("[LOD] Объектов с тенями под контролем: %d" % _shadow_casters.size())
+
+func _collect_recursive(node: Node) -> void:
+	for child in node.get_children():
+		if child is MeshInstance3D and (child as MeshInstance3D).cast_shadow \
+				!= GeometryInstance3D.SHADOW_CASTING_SETTING_OFF:
+			_shadow_casters.append(child as Node3D)
+		_collect_recursive(child)
 
 func _set_day_time(t: float) -> void:
 	if sun == null:

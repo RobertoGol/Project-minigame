@@ -1,5 +1,7 @@
 extends CharacterBody3D
 
+const REG := preload("res://core/Registry.gd")
+
 ## Напарник (Log Horizon: «питомец» гильдии). Идёт следом, стреляет по врагам
 ## и прячется в транспорте. Экономия CPU: поиск игрока и цели — раз в 0.5 с,
 ## стрельба — по таймеру, без _process.
@@ -64,7 +66,7 @@ func _build_body() -> void:
 	_label.pixel_size = 0.01
 
 func _find_player() -> void:
-	_player = get_tree().get_first_node_in_group("player") as Node3D
+	_player = REG.node3d(get_tree(), "player")
 
 func _physics_process(delta: float) -> void:
 	if not is_on_floor():

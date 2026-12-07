@@ -1,5 +1,7 @@
 extends Node3D
 
+const REG := preload("res://core/Registry.gd")
+
 ## Режим строительства C.A.M.P. (Fallout 76).
 ##
 ## Сетка 2×2 м. Призрак объекта висит перед игроком и «прилипает» к клетке,
@@ -40,7 +42,7 @@ func enter_build_mode(kind: String = "wall") -> void:
 	is_active = true
 	set_process(true)
 	if player == null:
-		player = get_tree().get_first_node_in_group("player") as Node3D
+		player = REG.node(get_tree(), "player") as Node3D
 	if _ghost == null:
 		_ghost = Node3D.new()
 		_ghost.name = "BuildGhost"

@@ -1,5 +1,7 @@
 extends StaticBody3D
 
+const REG := preload("res://core/Registry.gd")
+
 ## Верстак C.A.M.P.: крафт по рецептам (мобильное меню, крупные кнопки).
 ## Рецепты: стимпак, радавейн, патроны, вода, еда, улучшение оружия/брони.
 
@@ -52,7 +54,7 @@ func _ready() -> void:
 
 func interact(_player: Node3D) -> void:
 	emit_signal("craft_requested", "")
-	var hud := get_tree().get_first_node_in_group("hud")
+	var hud := REG.node(get_tree(), "hud")
 	if hud and hud.has_method("open_craft"):
 		hud.open_craft(self)
 	else:

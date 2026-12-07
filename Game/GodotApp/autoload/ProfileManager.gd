@@ -22,7 +22,10 @@ var settings := {
 	"show_fps": false,
 	"lefty": false,
 	"auto_aim": true,
-	"quality": 1,
+	"quality": 0,          # 0 = авто, 1 = высокое, 2 = среднее, 3 = низкое
+	"shadow_lod": true,    # LOD теней по дистанции (экономия GPU)
+	"vibration": true,     # вибро на попадании
+	"hud_scale": 1.0,      # масштаб HUD на маленьких экранах
 }
 
 func _ready() -> void:
@@ -169,6 +172,23 @@ func apply_settings() -> void:
 	if sfx_idx >= 0:
 		AudioServer.set_bus_volume_db(sfx_idx,
 			linear_to_db(clampf(float(settings.get("sfx", 0.8)), 0.0001, 1.0)))
+	_apply_quality()
+
+## Настройка «Графика» управляет PerfDirector: 0 — авто, 1 — высокое,
+## 2 — среднее без теней, 3 — низкое (малая дальность, без частиц).
+func _apply_quality() -> void:
+	var tree := Engine.get_main_loop() as SceneTree
+	if tree == null or tree.root == null:
+		return
+	var perf := tree.root.get_node_or_null("PerfDirector")
+	if perf == null:
+		return
+	var mode := int(settings.get("quality", 0))
+	if mode <= 0:
+		perf.set("manual_mode", 0)
+		return
+	perf.set("manual_mode", 1)
+	perf.call("force_step", mode - 1)
 
 func save_settings() -> void:
 	_write_json(SETTINGS_PATH, settings)

@@ -1,5 +1,7 @@
 extends StaticBody3D
 
+const REG := preload("res://core/Registry.gd")
+
 ## Торговец «Караванного союза» рядом с машиной-караваном.
 ## Экономика на крышках: покупка/продажа ресурсов, перк «Твёрдый торг»
 ## даёт скидку 20% при покупке и +10% при продаже.
@@ -154,7 +156,7 @@ func sell_all_scrap() -> int:
 	return sold
 
 func interact(_player: Node3D) -> void:
-	var hud := get_tree().get_first_node_in_group("hud")
+	var hud := REG.node(get_tree(), "hud")
 	if hud and hud.has_method("open_screen"):
 		hud.open_screen("trader")
 	else:

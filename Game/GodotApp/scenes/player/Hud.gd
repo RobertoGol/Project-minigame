@@ -1,5 +1,7 @@
 extends CanvasLayer
 
+const REG := preload("res://core/Registry.gd")
+
 ## Мобильный HUD: статус, компас, квест, лог, виртуальный стик и кнопки.
 ##
 ## Правила производительности:
@@ -67,6 +69,7 @@ func _ready() -> void:
 	GameState.level_up.connect(func(_lvl: int) -> void: AudioDirector.play("levelup"))
 	GameState.player_died.connect(_on_player_died)
 	QuestManager.quest_updated.connect(_refresh_quest)
+	ProfileManager.settings_changed.connect(_fit_to_viewport)
 
 	_refresh_status()
 	_refresh_quest()
@@ -77,9 +80,15 @@ func _fit_to_viewport() -> void:
 	if controls and vs.x > 10.0:
 		controls.size = vs
 		controls._layout()
+	# Масштаб HUD: на маленьких экранах интерфейс можно увеличить,
+	# на планшетах — уменьшить. Меняется в настройках без перезагрузки.
+	var scale_value := clampf(float(ProfileManager.settings.get("hud_scale", 1.0)), 0.8, 1.4)
+	if root and not is_equal_approx(root.scale.x, scale_value):
+		root.scale = Vector2(scale_value, scale_value)
+		root.pivot_offset = Vector2.ZERO
 
 func _bind_player() -> void:
-	player = get_tree().get_first_node_in_group("player") as Node3D
+	player = REG.node3d(get_tree(), "player")
 	if player:
 		player.set("touch_move_vec", Vector2.ZERO)
 		if player.has_signal("camera_mode_changed"):
@@ -133,8 +142,12 @@ func _bar(parent: Node, title: String, color: Color) -> ProgressBar:
 	return bar
 
 func _set_bar(bar: ProgressBar, value: float, max_value: float) -> void:
-	bar.max_value = maxf(1.0, max_value)
-	bar.value = clampf(value, 0.0, bar.max_value)
+	# Округляем до целых: Label/ProgressBar не перерисовываются на дробях.
+	var rounded := roundf(value)
+	bar.max_value = maxf(1.0, roundf(max_value))
+	if is_equal_approx(bar.value, rounded):
+		return
+	bar.value = clampf(rounded, 0.0, bar.max_value)
 	var l: Label = bar.get_meta("value_label")
 	if l:
 		l.text = "%d/%d" % [int(value), int(max_value)]
@@ -400,6 +413,8 @@ func _on_player_died() -> void:
 	_on_log("Возрождение у лагеря...")
 
 func _flash_damage() -> void:
+	if bool(ProfileManager.settings.get("vibration", true)) and OS.has_feature("mobile"):
+		Input.vibrate_handheld(90)
 	var flash := ColorRect.new()
 	flash.color = Color(0.7, 0.0, 0.0, 0.30)
 	flash.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -439,7 +454,7 @@ func _update_gps() -> void:
 	var dirs := ["С", "СВ", "В", "ЮВ", "Ю", "ЮЗ", "З", "СЗ"]
 	var idx := int(round(fposmod(yaw, 360.0) / 45.0)) % 8
 	var night := ""
-	var director := get_tree().get_first_node_in_group("camp_defense")
+	var director := REG.node(get_tree(), "camp_defense")
 	if director and director.has_method("is_night") and director.is_night():
 		night = "  • НОЧЬ"
 	gps_label.text = "КОМПАС %s (%d°)  •  ПОЗИЦИЯ %d,%d%s" % [dirs[idx], int(yaw),
@@ -807,7 +822,7 @@ func _screen_perks() -> void:
 
 func _screen_trader() -> void:
 	var body := _open_modal("ТОРГОВЕЦ КАРАВАННОГО СОЮЗА")
-	var trader := get_tree().get_first_node_in_group("trader")
+	var trader := REG.node(get_tree(), "trader")
 	if trader == null:
 		body.add_child(UiKit.make_wrapped(
 			"Торговец ждёт у машины-каравана в лагере. Вернитесь в лагерь по карте.",
@@ -936,7 +951,7 @@ func _screen_quests() -> void:
 
 func open_build() -> void:
 	var body := _open_modal("СТРОИТЕЛЬСТВО C.A.M.P.")
-	var builder := get_tree().get_first_node_in_group("camp_builder")
+	var builder := REG.node(get_tree(), "camp_builder")
 	if builder == null:
 		body.add_child(UiKit.make_wrapped(
 			"Строительство доступно только в лагере. Вернитесь в лагерь по карте.",
@@ -979,7 +994,7 @@ func open_build() -> void:
 	var repair := UiKit.make_button("ПОЧИНИТЬ C.A.M.P. (5 хлама)", Vector2(360, 54))
 	repair.pressed.connect(func() -> void:
 		if GameState.take_item("scrap", 5):
-			var core := get_tree().get_first_node_in_group("camp_core")
+			var core := REG.node(get_tree(), "camp_core")
 			if core:
 				core.integrity = 100.0
 			GameState.log_msg("C.A.M.P. отремонтирован.")
@@ -988,7 +1003,7 @@ func open_build() -> void:
 
 func _screen_companion() -> void:
 	var body := _open_modal("НАПАРНИК")
-	var companion := get_tree().get_first_node_in_group("companion")
+	var companion := REG.node(get_tree(), "companion")
 	if companion == null:
 		body.add_child(UiKit.make_wrapped(
 			"Напарник есть только в лагере. Он сражается рядом, а в руинах ждёт вас.",
@@ -1155,6 +1170,10 @@ func _screen_settings() -> void:
 	_add_check(body, "Показывать FPS", "show_fps")
 	_add_check(body, "Стик слева/снизу: левша", "lefty")
 	_add_check(body, "Автонаведение огня", "auto_aim")
+	_add_check(body, "Вибрация при уроне", "vibration")
+	_add_check(body, "LOD теней (экономия GPU)", "shadow_lod")
+	_add_option(body, "Графика", "quality", ["АВТО", "ВЫСОКАЯ", "СРЕДНЯЯ", "НИЗКАЯ"])
+	_add_slider(body, "Масштаб HUD", "hud_scale", 0.8, 1.4, 0.1)
 	body.add_child(UiKit.make_hint("Дата и время сохранения: %s" % Time.get_datetime_string_from_system()))
 	var row := UiKit.make_hbox(10)
 	body.add_child(row)
@@ -1208,6 +1227,22 @@ func _add_slider(parent: Node, title: String, key: String, min_v: float, max_v: 
 	slider.value_changed.connect(func(value: float) -> void:
 		ProfileManager.set_setting(key, value))
 	row.add_child(slider)
+
+## Кнопка-переключатель для списка значений (как дискретный слайдер).
+func _add_option(parent: Node, title: String, key: String, values: Array) -> void:
+	var row := UiKit.make_hbox(12)
+	parent.add_child(row)
+	var label := UiKit.make_label(title, 14, UiKit.TEXT_MAIN)
+	label.custom_minimum_size.x = 320
+	row.add_child(label)
+	var btn := UiKit.make_button(String(values[clampi(int(ProfileManager.settings.get(key, 0)),
+		0, values.size() - 1)]), Vector2(240, 46))
+	btn.pressed.connect(func() -> void:
+		var next := (int(ProfileManager.settings.get(key, 0)) + 1) % values.size()
+		ProfileManager.set_setting(key, next)
+		btn.text = String(values[next]))
+	row.add_child(btn)
+	row.add_child(UiKit.make_label("нажмите, чтобы сменить", 11, UiKit.TEXT_DIM))
 
 func _add_check(parent: Node, title: String, key: String) -> void:
 	var check := UiKit.make_check(title, bool(ProfileManager.settings.get(key, false)))

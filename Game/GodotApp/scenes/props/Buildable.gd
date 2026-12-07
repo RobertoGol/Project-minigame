@@ -1,5 +1,7 @@
 extends StaticBody3D
 
+const REG := preload("res://core/Registry.gd")
+
 ## Постройка C.A.M.P. (Fallout 76): баррикада, турель, очиститель воды, прожектор.
 ##
 ## Каждый объект занимает клетку сетки 2×2 м (поле grid_x/grid_z), поэтому
@@ -174,7 +176,7 @@ func _shoot() -> void:
 		best.take_damage(dmg, "torso", 25.0)
 
 func interact(player: Node3D) -> void:
-	var hud := get_tree().get_first_node_in_group("hud")
+	var hud := REG.node(get_tree(), "hud")
 	if hud and hud.has_method("open_build"):
 		hud.open_build()
 	elif player:

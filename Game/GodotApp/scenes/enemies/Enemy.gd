@@ -1,5 +1,7 @@
 extends CharacterBody3D
 
+const REG := preload("res://core/Registry.gd")
+
 ## Мутант-враг с простым преследованием (Log Horizon «enmity»-стиль).
 ## Типы: scorched, hound, supermutant, behemoth.
 ## Кэш игрока: 1 поиск в _ready и повторно раз в 2 секунды, а не каждый кадр.
@@ -21,6 +23,8 @@ var gravity: float = 22.0
 var _player: Node3D = null
 var _retry: float = 0.0
 var _attack_cd: float = 0.0
+var _comp_check: float = 0.0
+var _companion: Node3D = null
 var _anim_t: float = 0.0
 var _body: Node3D
 var _hp_label: Label3D
@@ -38,7 +42,7 @@ func _ready() -> void:
 func _find_player() -> void:
 	if is_instance_valid(_player):
 		return
-	_player = get_tree().get_first_node_in_group("player") as Node3D
+	_player = REG.node3d(get_tree(), "player")
 
 func _build_body() -> void:
 	_body = Node3D.new()
@@ -167,9 +171,14 @@ func _physics_process(delta: float) -> void:
 		aggro = maxf(aggro, 8.0)
 
 	var target_node := _player
+	# Ссылку на напарника обновляем 4 раза/сек, а не каждый физический кадр.
+	_comp_check -= delta
+	if _comp_check <= 0.0:
+		_comp_check = 0.25
+		_companion = REG.node3d(get_tree(), "companion")
 	if aggro > 0.0 and not hidden:
 		# Напарник перехватывает агро, если он ближе и жив.
-		var companion := get_tree().get_first_node_in_group("companion") as Node3D
+		var companion := _companion
 		if companion and is_instance_valid(companion) and not bool(companion.get("down")):
 			var cd := global_position.distance_to(companion.global_position)
 			if cd < dist * 0.7 and cd < 6.0:

@@ -63,7 +63,7 @@ func _restore_camp() -> void:
 	var tree := Engine.get_main_loop() as SceneTree
 	if tree == null:
 		return
-	var builder := tree.get_first_node_in_group("camp_builder")
+	var builder := tree.get_first_node_in_group("camp_builder") if tree else null
 	if builder and builder.has_method("restore"):
 		builder.restore()
 	emit_signal("load_finished", slot, true)

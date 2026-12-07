@@ -12,6 +12,8 @@ extends Node
 var quality_step: int = 0  # 0 = максимум, 1 = без теней, 2 = минимум
 var _accum: float = 0.0
 var supports_mobile: bool = false
+## Настройка «Графика»: 0 — авто (адаптив), 1/2/3 — фиксированный шаг.
+var manual_mode: int = 0
 
 func _ready() -> void:
 	supports_mobile = OS.has_feature("mobile") or OS.get_name() in ["Android", "iOS"]
@@ -25,10 +27,22 @@ func _process(delta: float) -> void:
 	var fps := Engine.get_frames_per_second()
 	if fps <= 0.0:
 		return
+	if manual_mode != 0:
+		# Пользователь выбрал качество вручную — авто-подстройка выключена.
+		return
 	if fps < low_fps and quality_step < 2:
 		_set_step(quality_step + 1)
 	elif fps > high_fps and quality_step > 0:
 		_set_step(quality_step - 1)
+
+## Принудительно выставить качество (из настроек).
+func force_step(step: int) -> void:
+	manual_mode = 0 if step < 0 else 1
+	if step < 0:
+		_set_step(0)
+		return
+	quality_step = clampi(step, 0, 2)
+	_apply_step(quality_step, false)
 
 func _set_step(step: int) -> void:
 	quality_step = clampi(step, 0, 2)
