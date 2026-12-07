@@ -60,7 +60,6 @@ const REQUIRED_SCRIPTS := [
 	"res://scenes/ui/MainMenu.gd",
 	"res://scenes/ui/MenuBackground.gd",
 	"res://scenes/ui/CharacterCreate.gd",
-	"res://scenes/ui/WorldMap.gd",
 	"res://scenes/ui/PaperMap.gd",
 ]
 

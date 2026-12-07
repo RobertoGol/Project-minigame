@@ -12,7 +12,6 @@ const PaperMapScript := preload("res://scenes/ui/PaperMap.gd")
 
 const UiKit := preload("res://core/UiKit.gd")
 const ControlsScript := preload("res://core/MobileControls.gd")
-const WorldMapScript := preload("res://scenes/ui/WorldMap.gd")
 const WB := preload("res://core/WorldBuilder.gd")
 const WorkbenchScript := preload("res://scenes/props/Workbench.gd")
 const BuildableScript := preload("res://scenes/props/Buildable.gd")

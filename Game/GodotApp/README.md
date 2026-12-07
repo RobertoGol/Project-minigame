@@ -221,7 +221,7 @@ Game/GodotApp/
 │   ├── vehicles/          VehicleBase.gd, Heli.gd
 │   ├── world/             WorldDirector.gd + Camp.tscn, Ruins.tscn
 │   └── ui/                MainMenu, CharacterCreate, PaperMap (бумажная карта),
-│                          RaidController (рейд «Оборона Акибы»), WorldMap
+│                          RaidController (рейд «Оборона Акибы»)
 └── tools/                 SetupProject, GameplayTest, UiFlowTest, WalkthroughTest,
                            SurvivalSystemsTest, FullSystemTest, build_android.sh
 ```
