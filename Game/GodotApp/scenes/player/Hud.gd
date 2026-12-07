@@ -446,6 +446,7 @@ func _process(delta: float) -> void:
 	_update_prompt()
 	_update_vats()
 	_update_crosshair_visibility()
+	_check_progress_notice()
 
 func _update_gps() -> void:
 	if player == null or not is_instance_valid(player):
@@ -617,6 +618,8 @@ func open_screen(screen_id: String) -> void:
 		"dailies": _screen_dailies()
 		"guild": _screen_guild()
 		"chronicle": _screen_chronicle()
+		"weapons": _screen_weapons()
+		"progress": _screen_progress()
 		"rep_help": _screen_reputation_help()
 		"build": open_build()
 		"companion": _screen_companion()
@@ -1165,6 +1168,105 @@ func _screen_factions() -> void:
 
 ## Ежедневные поручения фракций — отдельная вкладка, чтобы не перегружать
 ## экран репутации.
+## Проверка свободных очков развития при открытии HUD (без спама).
+var _progress_notice_level: int = -1
+
+func _check_progress_notice() -> void:
+	if ProgressManager.points_left() <= 0:
+		return
+	if GameState.level == _progress_notice_level:
+		return
+	_progress_notice_level = GameState.level
+	GameState.log_msg("Есть очки развития — экран РАЗВИТИЕ в паузе.")
+
+func _screen_weapons() -> void:
+	var body := _open_modal("ОРУЖИЕ")
+	body.add_child(UiKit.make_label("В руках: %s" % WeaponManager.current_name(), 18,
+		UiKit.BORDER_GOLD))
+	body.add_child(UiKit.make_wrapped(
+		"Оружие меняет урон, скорость атаки и ресурс: карабин тратит патроны, "
+		+ "посох — ману, клинки бьют без расхода. Родное оружие класса даёт +20%.",
+		14, UiKit.TEXT_DIM))
+	var grid := UiKit.make_grid(2, 10, 8)
+	body.add_child(grid)
+	for id in WeaponManager.WEAPONS.keys():
+		var data: Dictionary = WeaponManager.WEAPONS[id]
+		var owned := WeaponManager.has_weapon(String(id))
+		var equipped := String(id) == WeaponManager.current
+		var card := UiKit.make_panel(Color(0.06, 0.07, 0.05, 0.94) if equipped
+			else Color(0.045, 0.05, 0.045, 0.9))
+		card.custom_minimum_size = Vector2(430, 150)
+		grid.add_child(card)
+		var box := UiKit.make_vbox(3)
+		card.add_child(box)
+		box.add_child(UiKit.make_label(("▸ " if equipped else "") + String(data["name"]), 15,
+			UiKit.BORDER_GOLD if equipped else UiKit.TEXT_MAIN))
+		box.add_child(UiKit.make_wrapped(String(data["desc"]), 12, UiKit.TEXT_DIM))
+		box.add_child(UiKit.make_label("Урон %d · скорость %.2f · дальность %d м" % [
+			int(WeaponManager.damage() if equipped else float(data["dmg"])),
+			float(data["rate"]), int(data["range"])], 12, UiKit.TEXT_BLUE))
+		if equipped:
+			box.add_child(UiKit.make_label("в руках", 12, UiKit.TEXT_GREEN))
+		elif owned:
+			var btn := UiKit.make_button("ВЗЯТЬ", Vector2(180, 44))
+			var id_copy: String = String(id)
+			btn.pressed.connect(func() -> void:
+				WeaponManager.equip(id_copy)
+				open_screen("weapons"))
+			box.add_child(btn)
+		else:
+			var costs: Array[String] = []
+			for cid in (data["cost"] as Dictionary).keys():
+				costs.append("%s x%d" % [_item_name(String(cid)), int(data["cost"][cid])])
+			box.add_child(UiKit.make_label("Изготовить: " + ", ".join(PackedStringArray(costs)),
+				12, UiKit.TEXT_MAIN))
+			var craft_btn := UiKit.make_button("ИЗГОТОВИТЬ", Vector2(200, 44))
+			craft_btn.disabled = not GameState.has_items(data["cost"])
+			var id_copy2: String = String(id)
+			craft_btn.pressed.connect(func() -> void:
+				WeaponManager.buy(id_copy2)
+				open_screen("weapons"))
+			box.add_child(craft_btn)
+
+## Древо развития: очки уровня вкладываются в постоянные бонусы.
+## Опыт и очки не тратятся автоматически — решение всегда за игроком.
+func _screen_progress() -> void:
+	var body := _open_modal("РАЗВИТИЕ")
+	body.add_child(UiKit.make_label("Очки развития: %d из %d" % [
+		ProgressManager.points_left(), ProgressManager.points_total()], 18,
+		UiKit.BORDER_GOLD if ProgressManager.points_left() > 0 else UiKit.TEXT_DIM))
+	body.add_child(UiKit.make_wrapped(
+		"Каждый новый уровень даёт очко. Вложите его в живучесть, урон, "
+		+ "выносливость или удачу на добыче — бонусы постоянные и не сгорают.",
+		14, UiKit.TEXT_DIM))
+	var grid := UiKit.make_grid(2, 10, 8)
+	body.add_child(grid)
+	for id in ProgressManager.NODES.keys():
+		var data: Dictionary = ProgressManager.NODES[id]
+		var lvl := ProgressManager.level_of(String(id))
+		var maxlvl := int(data["max"])
+		var card := UiKit.make_panel(Color(0.045, 0.05, 0.045, 0.9))
+		card.custom_minimum_size = Vector2(430, 132)
+		grid.add_child(card)
+		var box := UiKit.make_vbox(4)
+		card.add_child(box)
+		var pips := ""
+		for i in range(maxlvl):
+			pips += "■" if i < lvl else "□"
+		box.add_child(UiKit.make_label("%s  %s" % [String(data["name"]), pips], 15,
+			UiKit.TEXT_GREEN if lvl >= maxlvl else UiKit.TEXT_MAIN))
+		box.add_child(UiKit.make_wrapped(String(data["desc"]), 12, UiKit.TEXT_DIM))
+		if lvl < maxlvl:
+			var btn := UiKit.make_button("ВЛОЖИТЬ ОЧКО", Vector2(220, 44))
+			btn.disabled = not ProgressManager.can_upgrade(String(id))
+			var id_copy: String = String(id)
+			btn.pressed.connect(func() -> void:
+				ProgressManager.upgrade(id_copy)
+				open_screen("progress"))
+			box.add_child(btn)
+		else:
+			box.add_child(UiKit.make_label("максимум", 12, UiKit.BORDER_GOLD))
+
 func _screen_chronicle() -> void:
 	var body := _open_modal("ЖУРНАЛ ПРИКЛЮЧЕНИЙ")
 	body.add_child(UiKit.make_label(ChronicleManager.chapter_progress(), 17, UiKit.BORDER_GOLD))
@@ -1455,6 +1557,7 @@ func _screen_settings() -> void:
 	var body := _open_modal("НАСТРОЙКИ")
 	_add_slider(body, "Общая громкость", "master", 0.0, 1.0, 0.05)
 	_add_slider(body, "Музыка", "music", 0.0, 1.0, 0.05)
+	_add_check(body, "Процедурная музыка включена", "music_on")
 	_add_slider(body, "Звуки", "sfx", 0.0, 1.0, 0.05)
 	_add_slider(body, "Чувствительность", "sensitivity", 0.3, 3.0, 0.1)
 	_add_check(body, "Показывать FPS", "show_fps")
@@ -1589,6 +1692,8 @@ func _toggle_pause() -> void:
 		["ПЕРКИ", func() -> void: _from_pause("perks")],
 		["ТОРГОВЕЦ", func() -> void: _from_pause("trader")],
 		["ГИЛЬДИЯ", func() -> void: _from_pause("guild")],
+		["ОРУЖИЕ", func() -> void: _from_pause("weapons")],
+		["РАЗВИТИЕ", func() -> void: _from_pause("progress")],
 		["ЖУРНАЛ", func() -> void: _from_pause("chronicle")],
 		["СТАТИСТИКА", func() -> void: _from_pause("stats")],
 		["ПОРУЧЕНИЯ", func() -> void: _from_pause("dailies")],

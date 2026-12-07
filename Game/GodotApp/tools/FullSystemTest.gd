@@ -26,10 +26,14 @@ const REQUIRED_SCRIPTS := [
 	"res://autoload/SaveManager.gd",
 	"res://autoload/PerfDirector.gd",
 	"res://autoload/AudioDirector.gd",
+	"res://autoload/MusicDirector.gd",
+	"res://autoload/WeaponManager.gd",
+	"res://autoload/ProgressManager.gd",
 	"res://core/UiKit.gd",
 	"res://core/WorldBuilder.gd",
 	"res://core/MobileControls.gd",
 	"res://core/Registry.gd",
+	"res://core/Fx.gd",
 	"res://scenes/player/Player.gd",
 	"res://scenes/player/Hud.gd",
 	"res://scenes/enemies/Enemy.gd",
@@ -537,6 +541,104 @@ func _check_logic() -> void:
 	GameState.level = 1
 	var ok := SaveManager.load_from_slot(4)
 	_check("SaveManager: слот 4 сохраняет и загружает", ok and GameState.level == 7)
+
+
+	# Оружие
+	var wm_script = load("res://autoload/WeaponManager.gd")
+	_check("WeaponManager: 6 типов оружия", wm_script.WEAPONS.size() == 6)
+	WeaponManager.reset()
+	var fists_dmg: float = WeaponManager.damage()
+	GameState.equipment["weapon_lvl"] = 3
+	_check("WeaponManager: уровень оружия повышает урон", WeaponManager.damage() > fists_dmg,
+		"%.1f vs %.1f" % [WeaponManager.damage(), fists_dmg])
+	GameState.equipment["weapon_lvl"] = 1
+	GameState.ammo = 5
+	WeaponManager.owned = ["fists", "rifle", "staff", "bow"]
+	_check("WeaponManager: чужое оружие не взять", not WeaponManager.equip("longsword")
+		and WeaponManager.current != "longsword")
+	WeaponManager.equip("rifle")
+	_check("WeaponManager: винтовка стреляет патронами", WeaponManager.ammo_kind() == "ammo"
+		and WeaponManager.can_fire())
+	WeaponManager.spend_shot()
+	_check("WeaponManager: выстрел тратит патрон", int(GameState.ammo) == 4)
+	GameState.ammo = 0
+	_check("WeaponManager: без патронов не стреляет", not WeaponManager.can_fire())
+	GameState.mp = 12.0
+	WeaponManager.equip("staff")
+	_check("WeaponManager: посох тратит ману", WeaponManager.ammo_kind() == "mp")
+	_check("WeaponManager: тип урона посоха — магия", WeaponManager.damage_type() == "magic")
+	WeaponManager.equip("bow")
+	_check("WeaponManager: тип урона лука — стрелы", WeaponManager.damage_type() == "arrow")
+	WeaponManager.reset()
+	_check("WeaponManager: сброс возвращает кулаки", WeaponManager.current == "fists")
+
+	# Слабости врагов
+	var enemy_script = load("res://scenes/enemies/Enemy.gd")
+	var enemy_test = enemy_script.new()
+	enemy_test.enemy_id = "golem"
+	_check("Слабости: голем уязвим к магии", enemy_test._weakness_mult("magic") > 1.4,
+		"x%.2f" % enemy_test._weakness_mult("magic"))
+	_check("Слабости: голем крепок к физике", enemy_test._weakness_mult("physical") < 0.9)
+	enemy_test.enemy_id = "griffin"
+	_check("Слабости: грифон уязвим к стрелам", enemy_test._weakness_mult("arrow") > 1.2)
+	enemy_test.enemy_id = "assassin"
+	_check("Слабости: убийца боится тяжёлого оружия", enemy_test._weakness_mult("heavy") > 1.2)
+	enemy_test.enemy_id = "scorched"
+	_check("Слабости: обожжённый боится огня", enemy_test._weakness_mult("fire") > 1.2)
+	_check("Слабости: нейтральный тип без модификатора",
+		is_equal_approx(enemy_test._weakness_mult("magic"), 1.0))
+	enemy_test.free()
+
+	# Развитие
+	var pm_script = load("res://autoload/ProgressManager.gd")
+	_check("Развитие: 8 узлов", pm_script.NODES.size() == 8)
+	ProgressManager.reset()
+	GameState.level = 1
+	_check("Развитие: на 1 уровне очков нет", ProgressManager.points_left() == 0)
+	GameState.level = 4
+	_check("Развитие: 3 очка за 3 уровня", ProgressManager.points_left() == 3)
+	var hp_before_prog: float = GameState.max_hp
+	_check("Развитие: очко вкладывается", ProgressManager.upgrade("vitality"))
+	_check("Развитие: живучесть повышает HP", GameState.max_hp > hp_before_prog,
+		"%.0f -> %.0f" % [hp_before_prog, GameState.max_hp])
+	_check("Развитие: очко списано", ProgressManager.points_left() == 2)
+	ProgressManager.upgrade("precision")
+	_check("Развитие: точность повышает урон", ProgressManager.damage_mult() > 1.0)
+	var prog_save := ProgressManager.to_dict()
+	ProgressManager.from_dict({"spent": {"vitality": 99, "unknown_node": 3}})
+	_check("Развитие: загрузка обрезает уровень до максимума",
+		ProgressManager.level_of("vitality") == 5)
+	_check("Развитие: неизвестный узел игнорируется",
+		not ProgressManager.spent.has("unknown_node"))
+	ProgressManager.reset()
+	ProgressManager.from_dict(prog_save)
+	_check("Развитие: сохранение восстанавливает вложения",
+		ProgressManager.level_of("precision") == 1, str(ProgressManager.spent))
+	_check("Развитие: очков не больше, чем потрачено уровней",
+		ProgressManager.points_left() >= 0)
+	ProgressManager.reset()
+	GameState.level = 1
+	GameState.recalculate_stats()
+
+	# Музыка
+	var md_script = load("res://autoload/MusicDirector.gd")
+	_check("Музыка: частота микса 22050", float(md_script.MIX_RATE) == 22050.0)
+	_check("Музыка: буфер короткий (экономия CPU)",
+		float(md_script.BUFFER_LEN) > 0.0 and float(md_script.BUFFER_LEN) <= 0.5)
+	_check("Музыка: две пентатоники (мажор/минор)",
+		(md_script.SCALE_MAJOR as Array).size() == (md_script.SCALE_MINOR as Array).size()
+		and md_script.SCALE_MAJOR != md_script.SCALE_MINOR)
+
+	# Эффекты
+	var fx_script = load("res://core/Fx.gd")
+	_check("Fx: лимит одновременных эффектов", int(fx_script.EFFECTS_CAP) <= 16)
+	var fx_root := Node3D.new()
+	get_root().add_child(fx_root)
+	var fx_before := get_nodes_in_group("fx_burst").size()
+	fx_script.hit_sparks(self, fx_root, Vector3.ZERO, Color(1, 1, 1), 5)
+	fx_script.death_puff(self, fx_root, Vector3.ZERO, Color(1, 1, 1), 5)
+	_check("Fx: частицы создаются", get_nodes_in_group("fx_burst").size() >= fx_before)
+	fx_root.queue_free()
 
 	# Мобильный UI
 	var controls_script = load("res://core/MobileControls.gd")

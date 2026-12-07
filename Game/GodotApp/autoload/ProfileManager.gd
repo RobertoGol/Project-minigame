@@ -17,6 +17,7 @@ var character: Dictionary = {}
 var settings := {
 	"master": 0.8,
 	"music": 0.55,
+	"music_on": true,
 	"sfx": 0.8,
 	"sensitivity": 1.0,
 	"show_fps": false,

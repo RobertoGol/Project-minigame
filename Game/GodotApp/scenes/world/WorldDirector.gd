@@ -276,7 +276,22 @@ func _spawn_anomalies() -> void:
 		anomaly.radius = 5.0 if profile == "camp" else 6.0
 		add_child(anomaly)
 
+## Пул врагов расширен: в руинах появляются големы и «убийцы», в лагере —
+## грифоны. Тип выбирается по индексу, чтобы состав волн был предсказуем.
 func _pick_enemy_type(index: int) -> String:
+	# В лагере — полегче, в руинах — элитные: големы и «убийцы».
+	if profile == "ruins":
+		match index % 6:
+			3:
+				return "golem"
+			4:
+				return "assassin"
+			5:
+				return "supermutant"
+			1:
+				return "hound"
+	elif index % 5 == 2:
+		return "griffin"
 	if index % 4 == 3:
 		return "supermutant"
 	if index % 3 == 1:
@@ -330,6 +345,8 @@ func _process(delta: float) -> void:
 		return
 	_time_accum = 0.0
 	_set_day_time(day_time)
+	# Музыка следует за миром: ночь — тихая, бой — быстрая.
+	_update_music()
 	if _weather_timer <= 0.0:
 		_weather_timer = rng.randf_range(45.0, 80.0)
 		_roll_weather()
@@ -366,6 +383,17 @@ func _collect_recursive(node: Node) -> void:
 				!= GeometryInstance3D.SHADOW_CASTING_SETTING_OFF:
 			_shadow_casters.append(child as Node3D)
 		_collect_recursive(child)
+
+func _update_music() -> void:
+	var director_music := MusicDirector
+	if director_music == null:
+		return
+	if _defense_active:
+		director_music.set_mood("combat")
+	elif is_night():
+		director_music.set_mood("night")
+	else:
+		director_music.set_mood("road")
 
 func _set_day_time(t: float) -> void:
 	if sun == null:

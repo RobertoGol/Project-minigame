@@ -58,6 +58,7 @@ func start(director_node: Node3D = null) -> bool:
 	GuildManager.mark_defense_started()
 	GameState.log_msg("РЕЙД «ОБОРОНА АКИБЫ»: %d волны, последняя — босс. 4 минуты!" % TOTAL_WAVES)
 	AudioDirector.play("levelup")
+	MusicDirector.set_mood("combat")
 	raid_started.emit()
 	_next_wave()
 	return true
@@ -78,8 +79,14 @@ func _next_wave() -> void:
 		var ang := TAU * float(i) / float(count) + rng.randf_range(-0.3, 0.3)
 		var dist := rng.randf_range(16.0, 22.0)
 		var enemy = enemy_script.new()
-		var kinds := ["scorched", "hound", "supermutant"]
-		enemy.set("enemy_id", kinds[(wave + i) % kinds.size()])
+		# 1-я волна — разведка, 2-я вводит грифонов и големов, 3-я — убийц.
+		var kinds: Array = ["scorched", "hound", "supermutant"]
+		if wave >= 2:
+			kinds.append("griffin")
+		if wave >= 3:
+			kinds.append("assassin")
+			kinds.append("golem")
+		enemy.set("enemy_id", kinds[(wave * 2 + i) % kinds.size()])
 		enemy.position = origin + Vector3(cos(ang) * dist, 0.3, sin(ang) * dist)
 		director.add_child(enemy)
 		enemy.died.connect(_on_enemy_died)
@@ -138,6 +145,7 @@ func _finish(success: bool) -> void:
 	else:
 		GuildManager.add_xp(60)
 		GameState.log_msg("Рейд провален — но гильдия получила опыт за бой.")
+	MusicDirector.set_mood("road")
 	raid_finished.emit(success)
 	cleanup()
 

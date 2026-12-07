@@ -33,7 +33,8 @@ func interact(_player: Node3D) -> void:
 	var scrap_extra := int(PerkManager.bonus("scrap_loot"))
 	var ammo_extra := int(PerkManager.bonus("ammo_loot"))
 	if scrap_amount > 0 or scrap_extra > 0:
-		GameState.add_item("scrap", scrap_amount + scrap_extra)
+		scrap_amount = int(round(float(scrap_amount) * ProgressManager.loot_mult()))
+	GameState.add_item("scrap", scrap_amount + scrap_extra)
 	if ammo_amount > 0 or ammo_extra > 0:
 		GameState.add_item("ammo", ammo_amount + ammo_extra)
 	var scrap_mult := 1.0 + FactionManager.bonus("scrap_mult")

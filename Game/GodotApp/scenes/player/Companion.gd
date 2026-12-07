@@ -134,7 +134,7 @@ func _cast_spell(target: Node3D) -> void:
 	if ProfessionManager.has_spec_bonus("weapon_dmg"):
 		dmg *= 1.1
 	if target.has_method("take_damage"):
-		target.take_damage(dmg, "torso", 12.0)
+		target.take_damage(dmg, "torso", 12.0, "magic")
 	AudioDirector.play("shot")
 
 func take_damage(amount: float) -> void:

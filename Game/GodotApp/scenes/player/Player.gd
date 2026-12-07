@@ -323,11 +323,12 @@ func _physics_process(delta: float) -> void:
 	if wants_run and GameState.is_crouching:
 		_set_crouch(false)
 
-	var current_speed := walk_speed
+	var walk_speed_adj := walk_speed * ProgressManager.speed_mult()
+	var current_speed := walk_speed_adj
 	if GameState.is_crouching:
 		current_speed = crouch_speed
 	elif wants_run:
-		current_speed = run_speed
+		current_speed = run_speed * ProgressManager.speed_mult()
 		GameState.ap = maxf(0.0, GameState.ap - 16.0 * delta)
 	elif not VatsManager.is_active:
 		GameState.ap = minf(GameState.max_ap, GameState.ap + 11.0 * delta)
@@ -453,29 +454,47 @@ func attack() -> void:
 		return
 	if attack_cd > 0.0:
 		return
-	attack_cd = 0.45 if int(GameState.inventory.get("ammo", 0)) > 0 else 0.7
+	# Ресурс и скорость атаки зависят от оружия (карабин — патроны, посох — MP).
+	if not WeaponManager.can_fire():
+		GameState.log_msg("Нет ресурса для %s." % WeaponManager.current_name())
+		return
+	attack_cd = WeaponManager.attack_rate()
 	attack_anim = 1.0
 	flash_timer = 0.08
-	var has_ammo := int(GameState.inventory.get("ammo", 0)) > 0
+	var has_ammo := WeaponManager.ammo_kind() != ""
 	if has_ammo:
-		GameState.inventory["ammo"] = int(GameState.inventory["ammo"]) - 1
+		WeaponManager.spend_shot()
 		AudioDirector.play("shot")
 	else:
 		AudioDirector.play("punch")
 
 	var target := _find_target()
 	var weapon_lvl := float(GameState.equipment.get("weapon_lvl", 1))
-	var base_dmg := 8.0 + float(GameState.special["S"]) * 1.4 + weapon_lvl * 3.0
+	var base_dmg := WeaponManager.damage() + float(GameState.special["S"]) * 1.2 + weapon_lvl * 1.5
 	if ProfessionManager.has_spec_bonus("weapon_dmg"):
 		base_dmg *= 1.15
-	base_dmg *= PerkManager.damage_mult(has_ammo)
+	base_dmg *= PerkManager.damage_mult(has_ammo) * ProgressManager.damage_mult()
 	if CodexManager.has_bonus("dmg_vs_mutant") and target and is_instance_valid(target):
 		base_dmg *= 1.1
+	# Кодекс: знание слабостей даёт бонус против конкретных типов.
 	if target and is_instance_valid(target):
-		var dmg := base_dmg * (2.0 if has_ammo else 0.8)
+		var target_id := String(target.get("enemy_id")) if target.get("enemy_id") else ""
+		if target_id == "scorched" and CodexManager.has_bonus("dmg_vs_scorched"):
+			base_dmg *= 1.1
+		if target_id == "griffin" and CodexManager.has_bonus("dmg_vs_griffin"):
+			base_dmg *= 1.15
+		if target_id == "golem" and WeaponManager.damage_type() == "magic" \
+				and CodexManager.has_bonus("magic_vs_golem"):
+			base_dmg *= 1.15
+	if target and is_instance_valid(target):
+		var dmg := base_dmg * (1.35 if has_ammo else 1.0)
+		# Урон падает с дистанцией только у дальнобойного оружия.
+		if WeaponManager.range() > 6.0:
+			var dist := global_position.distance_to(target.global_position)
+			dmg *= clampf(1.0 - (dist / WeaponManager.range()) * 0.45, 0.55, 1.0)
 		if target.has_method("take_damage"):
-			target.take_damage(dmg, "torso", 18.0)
-		GameState.log_msg(("Выстрел: %d урона." if has_ammo else "Удар: %d урона.") % int(dmg))
+			target.take_damage(dmg, "torso", 18.0, WeaponManager.damage_type())
+		GameState.log_msg("%s: %d урона." % [WeaponManager.current_name(), int(dmg)])
 	else:
 		GameState.log_msg("Промах — цель вне радиуса.")
 
@@ -503,7 +522,8 @@ func _use_skill(idx: int) -> void:
 			if target and global_position.distance_to(target.global_position) <= skill_range:
 				var dmg := (14.0 + float(GameState.special["I"]) * 2.0
 					+ float(GameState.level) * 2.0) * power
-				target.take_damage(dmg, "torso", 40.0)
+				# Навыки классов в Log Horizon — магия: бьют голема сильнее.
+				target.take_damage(dmg, "torso", 40.0, "magic")
 				GameState.log_msg("«%s»: %d урона." % [label, int(dmg)])
 			else:
 				GameState.log_msg("«%s»: цель вне радиуса." % label)
@@ -513,7 +533,7 @@ func _use_skill(idx: int) -> void:
 				if is_instance_valid(e) and global_position.distance_to(e.global_position) <= skill_range:
 					var dmg := (12.0 + float(GameState.special["I"]) * 1.5
 						+ float(GameState.level) * 2.0) * power
-					e.take_damage(dmg, "torso", 30.0)
+					e.take_damage(dmg, "torso", 30.0, "magic")
 					hit += 1
 			GameState.log_msg("«%s»: задето врагов — %d." % [label, hit])
 		"heal":
@@ -554,7 +574,7 @@ func _use_overskill() -> void:
 	var hit := 0
 	for e in get_tree().get_nodes_in_group("enemies"):
 		if is_instance_valid(e) and global_position.distance_to(e.global_position) <= 12.0:
-			e.take_damage(60.0 + float(GameState.level) * 6.0, "torso", 60.0)
+			e.take_damage(60.0 + float(GameState.level) * 6.0, "torso", 60.0, "magic")
 			hit += 1
 	AudioDirector.play("levelup")
 	GameState.log_msg("СВЕРХНАВЫК: «Аврора Исцеления» — +80 HP, -30 RAD, урон по %d врагам!" % hit)
@@ -570,7 +590,7 @@ func _find_target() -> Node3D:
 		var to := (e as Node3D).global_position - global_position
 		to.y = 0.0
 		var dist := to.length()
-		if dist > 26.0:
+		if dist > maxf(26.0, WeaponManager.range()):
 			continue
 		var e_hp = (e as Node3D).get("hp")
 		if e_hp != null and float(e_hp) <= 0.0:

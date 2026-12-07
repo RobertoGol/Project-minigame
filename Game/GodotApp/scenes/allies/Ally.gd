@@ -196,7 +196,9 @@ func _attack(target: Node3D) -> void:
 	if GuildManager.has_member("shiroe"):
 		dmg *= 1.10
 	if target.has_method("take_damage"):
-		target.take_damage(dmg, "torso", 20.0)
+		# Лекари гильдии бьют магией, бойцы — сталью.
+		var dtype := "magic" if role == "healer" else "heavy"
+		target.take_damage(dmg, "torso", 20.0, dtype)
 	AudioDirector.play("shot")
 
 func _pick_target() -> Node3D:

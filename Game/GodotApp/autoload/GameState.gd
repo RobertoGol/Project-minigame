@@ -265,15 +265,17 @@ func reset_progress() -> void:
 	var tree := Engine.get_main_loop() as SceneTree
 	if tree:
 		for name in ["FactionManager", "CodexManager", "QuestManager", "PerkManager",
-				"StatsManager", "GuildManager", "ChronicleManager"]:
+				"StatsManager", "GuildManager", "ChronicleManager", "WeaponManager",
+				"ProgressManager"]:
 			var node := tree.root.get_node_or_null(name)
 			if node and node.has_method("reset"):
 				node.reset()
 
 func recalculate_stats() -> void:
 	max_hp = 80.0 + float(special["E"]) * 10.0 + float(level - 1) * 5.0 \
-		+ _perk_bonus("max_hp") + _guild_bonus("hp")
-	max_ap = 70.0 + float(special["A"]) * 10.0 + float(level - 1) * 3.0
+		+ _perk_bonus("max_hp") + _guild_bonus("hp") + _progress_bonus("hp")
+	max_ap = 70.0 + float(special["A"]) * 10.0 + float(level - 1) * 3.0 \
+		+ _progress_bonus("ap")
 	max_mp = 50.0 + float(special["I"]) * 10.0 + float(level - 1) * 3.0
 	hp = minf(hp, max_hp)
 	ap = minf(ap, max_ap)
@@ -385,7 +387,7 @@ func add_gold(amount: int) -> void:
 func add_xp(amount: int) -> void:
 	# Перк «Наука» даёт +10% опыта, ранг Убежища 76 — ещё +10%.
 	xp += int(round(float(amount) * (1.0 + _perk_bonus("xp") + _faction_bonus("xp_mult")
-		+ _guild_bonus("xp"))))
+		+ _guild_bonus("xp") + _progress_bonus("xp"))))
 	var leveled := false
 	while xp >= xp_to_next:
 		xp -= xp_to_next
@@ -581,11 +583,29 @@ func _guild_bonus(kind: String) -> float:
 		return guild.building_bonus(kind)
 	return 0.0
 
+func _progress_bonus(kind: String) -> float:
+	var tree := Engine.get_main_loop() as SceneTree
+	if tree == null or tree.root == null:
+		return 0.0
+	var prog := tree.root.get_node_or_null("ProgressManager")
+	match kind:
+		"hp":
+			return prog.bonus_hp() if prog else 0.0
+		"ap":
+			return prog.bonus_ap() if prog else 0.0
+		"armor":
+			return prog.armor_mult() if prog else 1.0
+		"rad":
+			return prog.rad_mult() if prog else 1.0
+		"xp":
+			return prog.xp_mult() - 1.0 if prog else 0.0
+	return 0.0
+
 func _perk_armor_mult() -> float:
-	return clampf(1.0 - _perk_bonus("armor"), 0.5, 1.0)
+	return clampf(_progress_bonus("armor") * (1.0 - _perk_bonus("armor")), 0.4, 1.0)
 
 func _perk_rad_mult() -> float:
-	return clampf(1.0 - _perk_bonus("rad_resist"), 0.1, 1.0)
+	return clampf(_progress_bonus("rad") * (1.0 - _perk_bonus("rad_resist")), 0.1, 1.0)
 
 # ---------------------------------------------------------------- мета-прогресс
 
@@ -599,7 +619,8 @@ func _meta_data() -> Dictionary:
 		return {}
 	var out := {}
 	for name in ["FactionManager", "CodexManager", "ProfessionManager", "QuestManager",
-			"PerkManager", "StatsManager", "GuildManager", "ChronicleManager"]:
+			"PerkManager", "StatsManager", "GuildManager", "ChronicleManager",
+			"WeaponManager", "ProgressManager"]:
 		var node := tree.root.get_node_or_null(name)
 		if node and node.has_method("to_dict"):
 			out[name] = node.to_dict()
