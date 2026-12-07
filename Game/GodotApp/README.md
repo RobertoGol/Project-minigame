@@ -65,6 +65,16 @@ godot --path Game/GodotApp
 
 ## Сборка .aab / .apk для Android 16
 
+Самый короткий путь — скрипт (он сам прогоняет тесты и правит `targetSdk`):
+
+```bash
+GODOT=/путь/к/godot ./tools/build_android.sh apk   # .apk для теста на телефоне
+GODOT=/путь/к/godot ./tools/build_android.sh aab   # .aab для Google Play / RuStore
+./tools/build_android.sh test                      # только FullSystemTest
+```
+
+Вручную:
+
 1. `Project → Install Android Build Template…` (для Godot 4.7.2).
 2. Настройки экспорта уже в `export_presets.cfg`: `target_sdk=36`, `min_sdk=24`,
    только `arm64-v8a`, пакет `com.appalachia.ashfall`, landscape.
@@ -96,6 +106,7 @@ F5/F9 — быстрые сохранение/загрузка, Esc — пауз
 godot --headless --path . --script res://tools/FullSystemTest.gd   # всё: настройки, компиляция, логика
 godot --headless --path . --script res://tools/GameplayTest.gd     # бой, лут, крафт, V.A.T.S., транспорт, оборона, сейвы
 godot --headless --path . --script res://tools/UiFlowTest.gd       # меню → персонаж → лагерь → все экраны HUD
+godot --headless --path . --script res://tools/WalkthroughTest.gd  # ходьба, прыжок, бой, V.A.T.S., оборона, руины с боссом
 godot --headless --path . --script res://tools/SetupProject.gd     # перезаписать project.godot
 ```
 
@@ -123,7 +134,8 @@ Game/GodotApp/
 │   ├── vehicles/          VehicleBase.gd, Heli.gd
 │   ├── world/             WorldDirector.gd + Camp.tscn, Ruins.tscn
 │   └── ui/                MainMenu, CharacterCreate, WorldMap, MenuBackground
-└── tools/                 SetupProject, GameplayTest, UiFlowTest, FullSystemTest
+└── tools/                 SetupProject, GameplayTest, UiFlowTest, WalkthroughTest,
+                           FullSystemTest, build_android.sh
 ```
 
 ## Чем можно заменить процедурные ассеты
