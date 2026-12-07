@@ -182,7 +182,7 @@ Game/GodotApp/
 │   ├── WorldBuilder.gd    процедурные локации, кэш материалов/мешей, MultiMesh
 │   └── MobileControls.gd  стик + свайп камеры
 ├── scenes/
-│   ├── player/            Player.tscn/.gd (1/3 лицо), Hud.tscn/.gd (стик, кнопки, 16 экранов),
+│   ├── player/            Player.tscn/.gd (1/3 лицо), Hud.tscn/.gd (стик, кнопки, 21 экран),
 │   │                      Companion.gd (напарник)
 │   ├── enemies/           Enemy.gd (7 типов + слабости), RaidBoss.gd (телеграф удара)
 │   ├── props/             LootItem, Workbench (крафт), CampCore (оборона), CampRestSpot,
