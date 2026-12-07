@@ -377,6 +377,14 @@ func _set_crouch(state: bool) -> void:
 	if pivot:
 		pivot.position.y = 0.98 if state else 1.52
 
+## Поиск ближайшего интерактивного объекта.
+## Луч из камеры проверяется каждый кадр (это один raycast), а перебор группы
+## «interactable» — только 10 раз в секунду: раньше это был полный обход всех
+## ящиков/столбов/стел 30 раз в секунду даже когда игрок стоял на месте.
+const INTERACT_SCAN_INTERVAL := 0.1
+var _interact_scan_cd: float = 0.0
+var _interact_cache: Node3D = null
+
 func _update_interact_target() -> void:
 	if interact_ray == null:
 		return
@@ -385,15 +393,28 @@ func _update_interact_target() -> void:
 		var col := interact_ray.get_collider()
 		if col and col.has_method("interact"):
 			interact_target = col as Node3D
-	if interact_target == null:
-		var best := 3.0
-		for node in get_tree().get_nodes_in_group("interactable"):
-			if not is_instance_valid(node) or not node.has_method("interact"):
-				continue
-			var d := global_position.distance_to((node as Node3D).global_position)
-			if d < best:
-				best = d
-				interact_target = node as Node3D
+	if interact_target != null:
+		return
+	_interact_scan_cd -= get_physics_process_delta_time()
+	if _interact_scan_cd <= 0.0:
+		_interact_scan_cd = INTERACT_SCAN_INTERVAL
+		_interact_cache = _find_nearest_interactable()
+	var cached := _interact_cache
+	if cached != null and is_instance_valid(cached) \
+			and global_position.distance_to(cached.global_position) < 3.0:
+		interact_target = cached
+
+func _find_nearest_interactable() -> Node3D:
+	var best: Node3D = null
+	var best_d := 3.0
+	for node in get_tree().get_nodes_in_group("interactable"):
+		if not is_instance_valid(node) or not node.has_method("interact"):
+			continue
+		var d := global_position.distance_to((node as Node3D).global_position)
+		if d < best_d:
+			best_d = d
+			best = node as Node3D
+	return best
 
 func handle_interact() -> void:
 	var builder := REG.node(get_tree(), "camp_builder")

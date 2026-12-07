@@ -463,25 +463,43 @@ func _update_gps() -> void:
 	if director and director.has_method("is_night") and director.is_night():
 		night = "  • НОЧЬ"
 	# Мини-карты нет: только строка-компас, как в F76 (карта — лист в руках).
-	gps_label.text = "КОМПАС %s (%d°)  •  %d,%d м%s  •  гильдия ур.%d  •  M — карта" % [
+	# Строку пересобираем, только если изменилось хоть одно поле — иначе
+	# Label перерисовывался бы 10 раз в секунду на одном и том же тексте.
+	var text := "КОМПАС %s (%d°)  •  %d,%d м%s  •  гильдия ур.%d  •  M — карта" % [
 		dirs[idx], int(yaw), int(player.global_position.x), int(player.global_position.z),
 		night, GuildManager.level]
+	if text != gps_label.text:
+		gps_label.text = text
+
+## Подсказка [ДЕЙСТВИЕ]. Метка обновляется (и пересчитывается строка) только
+## когда цель или её состояние реально изменились — иначе Label не трогаем,
+## чтобы не дёргать перерисовку Control 10 раз в секунду.
+var _prompt_target: Node = null
+var _prompt_text: String = ""
 
 func _update_prompt() -> void:
 	if player == null or not is_instance_valid(player):
 		return
 	var target = player.get("interact_target")
 	if GameState.active_vehicle != null:
-		prompt_label.text = "[ДЕЙСТВИЕ] Выйти из транспорта"
-		prompt_label.visible = true
+		_set_prompt("[ДЕЙСТВИЕ] Выйти из транспорта", null)
 		return
 	if target and is_instance_valid(target):
 		var dist: float = player.global_position.distance_to(target.global_position)
 		if dist <= 3.6:
-			prompt_label.text = "[ДЕЙСТВИЕ] " + _interact_label(target)
+			if target != _prompt_target:
+				_set_prompt("[ДЕЙСТВИЕ] " + _interact_label(target), target)
 			prompt_label.visible = true
 			return
-	prompt_label.visible = false
+	_set_prompt("", null)
+
+func _set_prompt(text: String, target: Variant) -> void:
+	if text == _prompt_text and target == _prompt_target:
+		return
+	_prompt_text = text
+	_prompt_target = target
+	prompt_label.text = text
+	prompt_label.visible = text != ""
 
 func _interact_label(node: Node) -> String:
 	var script = node.get_script()
