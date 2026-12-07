@@ -1,2 +1,2 @@
-# H-Project-minigame
+# Project-minigame
 Test
