@@ -337,7 +337,11 @@ func _on_fire() -> void:
 
 func _on_vats() -> void:
 	if VatsManager.is_active:
-		VatsManager.toggle_vats(null)
+		# Второе нажатие переключает часть тела, на «ногах» — выключает V.A.T.S.
+		if VatsManager.selected_part != "legs":
+			VatsManager.cycle_part()
+		else:
+			VatsManager.toggle_vats(null)
 		return
 	var target: Node3D = null
 	if player and player.has_method("_find_target"):

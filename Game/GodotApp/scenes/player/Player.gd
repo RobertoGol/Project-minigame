@@ -361,6 +361,7 @@ func _exit_vehicle() -> void:
 
 func attack() -> void:
 	if in_vehicle:
+		GameState.log_msg("Из транспорта стрелять нельзя — выйдите из машины.")
 		return
 	if VatsManager.is_active:
 		VatsManager.execute_shot(global_position)
