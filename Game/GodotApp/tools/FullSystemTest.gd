@@ -125,6 +125,13 @@ func _check_settings() -> void:
 	_check("Сброс настроек возвращает лимит 60", Engine.max_fps == 60)
 	ProfileManager.set_setting("fps_limit", old_limit)
 	ProfileManager.set_setting("render_scale", old_scale)
+	# Иконка приложения и фильтры экспорта (вес сборки).
+	_check("Иконка 192 есть", ResourceLoader.exists("res://assets/icons/icon_192.png")
+		or FileAccess.file_exists("res://assets/icons/icon_192.png"))
+	_check("Иконка 432 есть", FileAccess.file_exists("res://assets/icons/icon_432.png"))
+	var icon_192 := FileAccess.get_file_as_bytes("res://assets/icons/icon_192.png")
+	_check("Иконка лёгкая (<40 КБ)", icon_192.size() > 0 and icon_192.size() < 40960,
+		"%d байт" % icon_192.size())
 	_check("Эмуляция касаний мышью (для отладки на ПК)",
 		bool(ProjectSettings.get_setting("input_devices/pointing/emulate_touch_from_mouse", false)))
 
