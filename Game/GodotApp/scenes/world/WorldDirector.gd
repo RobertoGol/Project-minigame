@@ -248,6 +248,9 @@ func _spawn_events() -> void:
 	else:
 		_spawn_event("caravan_ambush", Vector3(-14.0, 0.0, 14.0))
 		_spawn_event("supply_cache", Vector3(12.0, 0.0, -16.0))
+		# Руины — место рейдов: портал Древнего Знания и караван ПвП-гильдии.
+		_spawn_event("raid_portal", Vector3(-22.0, 0.0, -12.0))
+		_spawn_event("pvp_caravan", Vector3(24.0, 0.0, 18.0))
 
 func _spawn_event(id: String, pos: Vector3) -> void:
 	var site := EventSiteScript.new()

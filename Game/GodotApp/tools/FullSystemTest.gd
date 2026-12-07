@@ -445,7 +445,7 @@ func _check_logic() -> void:
 	StatsManager.register_craft()
 	_check("StatsManager: счётчики растут", StatsManager.kills == kills_before + 1
 		and StatsManager.buildings_placed >= 1 and StatsManager.items_crafted >= 1)
-	_check("StatsManager: 9 достижений", StatsManager.achievements().size() == 9)
+	_check("StatsManager: 12 достижений", StatsManager.achievements().size() == 12)
 	_check("StatsManager: «Первая кровь» получена", StatsManager.kills >= 1
 		and bool(StatsManager.achievements()[0]["done"]))
 	PerkManager.reset()
@@ -648,6 +648,15 @@ func _check_logic() -> void:
 	_check("Сложность: на 1 уровне давления нет", DifficultyManager.pressure() == 0)
 	DifficultyManager.reset()
 	_check("Сложность: сброс — «Приключенец»", DifficultyManager.level_id == "adventurer")
+
+	# События мира
+	var event_script = load("res://scenes/props/WorldEventSite.gd")
+	for eid in ["caravan_ambush", "supply_cache", "raid_portal", "pvp_caravan"]:
+		var site = event_script.new()
+		site.event_id = eid
+		var title: String = site._event_title()
+		_check("Событие %s: есть название" % eid, title.length() > 3, title)
+		site.free()
 
 	# Эффекты
 	var fx_script = load("res://core/Fx.gd")

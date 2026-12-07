@@ -105,7 +105,31 @@ func achievements() -> Array:
 			"done": distance_walked >= 5000.0},
 		{"id": "centurion", "name": "Центурион", "desc": "Убить 200 врагов",
 			"done": kills >= 200},
+		# Достижения новых систем: оружие, развитие, рейды, сложность.
+		{"id": "armory", "name": "Арсенал", "desc": "Изготовить 4 вида оружия",
+			"done": _weapons_owned() >= 4},
+		{"id": "enlightened", "name": "Просветлённый", "desc": "Вложить 8 очков развития",
+			"done": _progress_spent() >= 8},
+		{"id": "tale_keeper", "name": "Хранитель сказаний", "desc": "Открыть 3 главы журнала",
+			"done": _chapters_open() >= 3},
 	]
+
+## Данные из автозагрузок берём через дерево, чтобы StatsManager не зависел
+## от порядка загрузки.
+func _node(name: String) -> Node:
+	return get_tree().root.get_node_or_null(name) if is_inside_tree() else null
+
+func _weapons_owned() -> int:
+	var wm := _node("WeaponManager")
+	return (wm.owned as Array).size() if wm else 0
+
+func _progress_spent() -> int:
+	var pm := _node("ProgressManager")
+	return pm.points_spent() if pm else 0
+
+func _chapters_open() -> int:
+	var cm := _node("ChronicleManager")
+	return (cm.chapters as Array).size() if cm else 0
 
 func completed_achievements() -> int:
 	var out := 0
