@@ -119,8 +119,20 @@ static func make_section_header(text: String) -> Label:
 static func make_hint(text: String) -> Label:
 	return make_label(text, 12, TEXT_DIM)
 
+## Единый звук интерфейса: подключаем один раз на кнопку, а не в каждом экране.
+## Звук идёт через AudioDirector (пул плееров), поэтому UI не создаёт узлов.
+static func _wire_sfx(button: Button) -> void:
+	button.pressed.connect(func() -> void:
+		var tree := Engine.get_main_loop() as SceneTree
+		if tree == null or tree.root == null:
+			return
+		var audio := tree.root.get_node_or_null("AudioDirector")
+		if audio and audio.has_method("play"):
+			audio.play("ui"))
+
 static func make_button(text: String, min_size: Vector2 = Vector2(280, 54)) -> Button:
 	var button := Button.new()
+	_wire_sfx(button)
 	button.text = text
 	button.custom_minimum_size = min_size
 	button.add_theme_font_size_override("font_size", fs(16))
@@ -137,6 +149,7 @@ static func make_button(text: String, min_size: Vector2 = Vector2(280, 54)) -> B
 
 static func make_round_button(text: String, diameter: float = 84.0) -> Button:
 	var button := Button.new()
+	_wire_sfx(button)
 	button.text = text
 	button.custom_minimum_size = Vector2(diameter, diameter)
 	button.size = Vector2(diameter, diameter)

@@ -109,6 +109,22 @@ func _check_settings() -> void:
 	_check("Ориентация landscape",
 		int(ProjectSettings.get_setting("display/window/handheld/orientation", 0)) == 4
 		or String(ProjectSettings.get_setting("display/window/handheld/orientation", "")) == "landscape")
+	# Бюджет производительности: лимит FPS и внутреннее разрешение 3D.
+	_check("Настройки: есть лимит FPS", ProfileManager.settings.has("fps_limit"))
+	_check("Настройки: есть разрешение 3D", ProfileManager.settings.has("render_scale"))
+	_check("Настройки: есть эталон для сброса", ProfileManager.DEFAULT_SETTINGS.size() >= 14)
+	var old_limit: int = int(ProfileManager.settings.get("fps_limit", 60))
+	var old_scale: int = int(ProfileManager.settings.get("render_scale", 100))
+	ProfileManager.set_setting("fps_limit", 30)
+	_check("Лимит FPS применяется к движку", Engine.max_fps == 30, "max_fps=%d" % Engine.max_fps)
+	ProfileManager.set_setting("render_scale", 50)
+	var vp := root.get_viewport()
+	_check("Разрешение 3D применяется", is_equal_approx(vp.scaling_3d_scale, 0.5),
+		"%.2f" % vp.scaling_3d_scale)
+	ProfileManager.reset_settings()
+	_check("Сброс настроек возвращает лимит 60", Engine.max_fps == 60)
+	ProfileManager.set_setting("fps_limit", old_limit)
+	ProfileManager.set_setting("render_scale", old_scale)
 	_check("Эмуляция касаний мышью (для отладки на ПК)",
 		bool(ProjectSettings.get_setting("input_devices/pointing/emulate_touch_from_mouse", false)))
 

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Сборка Android-пакета «Пепел Аппалачии» (Android 16, API 36, arm64-v8a).
+# Сборка Android-пакета «Акиба: Край Земли» (Android 16, API 36, arm64-v8a).
 #
 # Что делает скрипт:
 #   1. проверяет Godot 4.7.2 и экспортный шаблон Android;
@@ -24,7 +24,7 @@ cd "$HERE"
 GODOT="${GODOT:-godot}"
 TARGET="${1:-aab}"
 BUILD_DIR="build"
-PACKAGE_PATH="com/appalachia/ashfall"
+PACKAGE_PATH="com/akiba/edgeofland"
 GRADLE_GRADLE=""
 
 info() { printf '\033[1;33m[build]\033[0m %s\n' "$*"; }

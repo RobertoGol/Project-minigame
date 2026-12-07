@@ -27,6 +27,14 @@ func _initialize() -> void:
 		await process_frame
 	_check("Главное меню открылось", menu.get_child_count() > 0)
 	_check("Кнопка «Продолжить» существует", menu.get("continue_button") != null)
+	_check("Меню: счётчик FPS создан", menu.get("_fps_label") != null)
+	# Настройки и «Об игре» открываются модальными окнами и не падают.
+	menu._show_settings()
+	await process_frame
+	_check("Меню: окно настроек открылось", menu.get("overlay") != null)
+	menu._show_credits()
+	await process_frame
+	_check("Меню: окно «Об игре» открылось", menu.get("overlay") != null)
 	menu.queue_free()
 	await process_frame
 

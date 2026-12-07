@@ -1628,6 +1628,10 @@ func _screen_settings() -> void:
 	_add_check(body, "Вибрация при уроне", "vibration")
 	_add_check(body, "LOD теней (экономия GPU)", "shadow_lod")
 	_add_option(body, "Графика", "quality", ["АВТО", "ВЫСОКАЯ", "СРЕДНЯЯ", "НИЗКАЯ"])
+	_add_option(body, "Потолок FPS", "fps_limit", ["60 (плавно)", "30 (батарея)", "БЕЗ ПРЕДЕЛА"],
+		[60, 30, 0])
+	_add_option(body, "Разрешение 3D", "render_scale", ["100%", "85%", "70%", "50%"],
+		[100, 85, 70, 50])
 	_add_slider(body, "Масштаб HUD", "hud_scale", 0.8, 1.4, 0.1)
 	var diff_row := UiKit.make_hbox(12)
 	body.add_child(diff_row)
@@ -1696,17 +1700,27 @@ func _add_slider(parent: Node, title: String, key: String, min_v: float, max_v: 
 	row.add_child(slider)
 
 ## Кнопка-переключатель для списка значений (как дискретный слайдер).
-func _add_option(parent: Node, title: String, key: String, values: Array) -> void:
+## Если передан raw_values — в настройку пишется именно значение из него,
+## а подпись берётся из values (например «30 (батарея)» -> 30).
+func _add_option(parent: Node, title: String, key: String, values: Array,
+		raw_values: Array = []) -> void:
 	var row := UiKit.make_hbox(12)
 	parent.add_child(row)
 	var label := UiKit.make_label(title, 14, UiKit.TEXT_MAIN)
 	label.custom_minimum_size.x = 320
 	row.add_child(label)
-	var btn := UiKit.make_button(String(values[clampi(int(ProfileManager.settings.get(key, 0)),
-		0, values.size() - 1)]), Vector2(240, 46))
+	var raw: Array = raw_values if raw_values.size() == values.size() else []
+	var current: int = int(ProfileManager.settings.get(key, 0))
+	var idx := 0
+	if raw.is_empty():
+		idx = clampi(current, 0, values.size() - 1)
+	else:
+		idx = maxi(0, raw.find(current))
+	var btn := UiKit.make_button(String(values[idx]), Vector2(240, 46))
 	btn.pressed.connect(func() -> void:
-		var next := (int(ProfileManager.settings.get(key, 0)) + 1) % values.size()
-		ProfileManager.set_setting(key, next)
+		var next := (idx + 1) % values.size()
+		idx = next
+		ProfileManager.set_setting(key, int(raw[next]) if not raw.is_empty() else next)
 		btn.text = String(values[next]))
 	row.add_child(btn)
 	row.add_child(UiKit.make_label("нажмите, чтобы сменить", 11, UiKit.TEXT_DIM))

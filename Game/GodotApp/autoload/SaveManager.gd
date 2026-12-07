@@ -70,6 +70,16 @@ func _restore_camp() -> void:
 	GameState.log_msg("Загружен слот %d." % slot)
 	return true
 
+## Удалить слот (используется кнопкой «Удалить все сохранения» в меню).
+func delete_slot(slot: int) -> bool:
+	if not has_slot(slot):
+		return false
+	var path := slot_path(slot)
+	if DirAccess.remove_absolute(path) != OK:
+		return false
+	GameState.log_msg("Слот %d удалён." % slot)
+	return true
+
 func slot_meta(slot: int) -> Dictionary:
 	var path := slot_path(slot)
 	if not FileAccess.file_exists(path):

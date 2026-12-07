@@ -27,7 +27,25 @@ var settings := {
 	"shadow_lod": true,    # LOD теней по дистанции (экономия GPU)
 	"vibration": true,     # вибро на попадании
 	"hud_scale": 1.0,      # масштаб HUD на маленьких экранах
+	"fps_limit": 60,       # потолок кадров: 0 = без предела, 30/60 — экономия батареи
+	"render_scale": 100,   # внутреннее разрешение 3D в процентах (50–100)
+	"fps_30": 0,           # служебный счётчик для авто-замера
 }
+
+## Эталон настроек для «СБРОСИТЬ НАСТРОЙКИ» в меню и HUD.
+const DEFAULT_SETTINGS := {
+	"master": 0.8, "music": 0.55, "music_on": true, "sfx": 0.8,
+	"sensitivity": 1.0, "show_fps": false, "lefty": false, "auto_aim": true,
+	"quality": 0, "shadow_lod": true, "vibration": true, "hud_scale": 1.0,
+	"fps_limit": 60, "render_scale": 100, "fps_30": 0,
+}
+
+func reset_settings() -> void:
+	for key in DEFAULT_SETTINGS.keys():
+		settings[key] = DEFAULT_SETTINGS[key]
+	apply_settings()
+	save_settings()
+	emit_signal("settings_changed")
 
 func _ready() -> void:
 	_ensure_buses()
@@ -163,6 +181,7 @@ func set_setting(key: String, value) -> void:
 
 func apply_settings() -> void:
 	_ensure_buses()
+	apply_display_budget()
 	var master: float = clampf(float(settings.get("master", 0.8)), 0.0001, 1.0)
 	AudioServer.set_bus_volume_db(0, linear_to_db(master))
 	var music_idx := AudioServer.get_bus_index("Music")
@@ -190,6 +209,28 @@ func _apply_quality() -> void:
 		return
 	perf.set("manual_mode", 1)
 	perf.call("force_step", mode - 1)
+	# На «низкой» графике вдобавок режем внутреннее разрешение и частицы.
+	if mode >= 3:
+		var tree2 := Engine.get_main_loop() as SceneTree
+		var vp2 := tree2.root.get_viewport() if tree2 else null
+		if vp2:
+			vp2.scaling_3d_scale = 0.7
+
+## Потолок FPS и внутреннее разрешение 3D — два главных рычага батареи
+## на устройствах нижне-среднего сегмента. Меняются без перезапуска.
+func apply_display_budget() -> void:
+	var limit := int(settings.get("fps_limit", 60))
+	if limit > 0:
+		Engine.max_fps = limit
+	else:
+		Engine.max_fps = 0
+	var scale_pct := clampi(int(settings.get("render_scale", 100)), 50, 100)
+	var tree := Engine.get_main_loop() as SceneTree
+	if tree == null or tree.root == null:
+		return
+	var vp := tree.root.get_viewport()
+	if vp:
+		vp.scaling_3d_scale = float(scale_pct) / 100.0
 
 func save_settings() -> void:
 	_write_json(SETTINGS_PATH, settings)

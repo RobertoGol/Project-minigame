@@ -24,6 +24,10 @@ func _ready() -> void:
 	_streams["ui"] = _make_tone(0.06, 1400.0, "sine")
 	_streams["levelup"] = _make_tone(0.45, 520.0, "sine_up")
 	_streams["hurt"] = _make_tone(0.18, 220.0, "saw_down")
+	# Дополнительные звуки интерфейса: наведение/нажатие и «голос» портала.
+	_streams["hover"] = _make_tone(0.04, 1800.0, "sine")
+	_streams["confirm"] = _make_tone(0.22, 660.0, "sine_up")
+	_streams["deny"] = _make_tone(0.14, 160.0, "saw_down")
 
 func play(name: String) -> void:
 	if not _streams.has(name) or _players.is_empty():
