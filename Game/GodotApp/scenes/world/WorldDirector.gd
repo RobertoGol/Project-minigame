@@ -139,11 +139,6 @@ func _spawn_interactables() -> void:
 		if i % 3 == 0:
 			loot.bonus_item = "water" if i % 2 == 0 else "food"
 			loot.bonus_amount = 1
-		var cs2 := CollisionShape3D.new()
-		var box := BoxShape3D.new()
-		box.size = Vector3(0.9, 0.9, 0.9)
-		cs2.shape = box
-		loot.add_child(cs2)
 		add_child(loot)
 		_stand_visual(loot, p + Vector3(0, 0.35, 0), Color(0.55, 0.45, 0.25))
 

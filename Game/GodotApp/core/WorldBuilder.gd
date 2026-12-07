@@ -36,6 +36,14 @@ static func mat(color: Color, metallic: float = 0.0, roughness: float = 0.85,
 static func unshaded(color: Color) -> StandardMaterial3D:
 	return mat(color, 0.0, 1.0, color, 1.6)
 
+static func ghost(color: Color, alpha: float = 0.25) -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	m.albedo_color = Color(color.r, color.g, color.b, alpha)
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	return m
+
 # ---------------------------------------------------------------- примитивы
 
 static func box_mesh(size: Vector3) -> BoxMesh:

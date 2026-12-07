@@ -14,8 +14,41 @@ const RECIPES := {
 	"circuits": {"name": "Электроника", "cost": {"scrap": 4}, "give": {"circuits": 1}},
 }
 
+const WB := preload("res://core/WorldBuilder.gd")
+
 func _ready() -> void:
 	add_to_group("interactable")
+	# Навесной фонарь на стойке: виден издалека и подсвечивает зону крафта.
+	var bulb := MeshInstance3D.new()
+	var mesh := SphereMesh.new()
+	mesh.radius = 0.14
+	mesh.height = 0.28
+	bulb.mesh = mesh
+	bulb.position = Vector3(0.6, 1.9, 0)
+	bulb.material_override = WB.mat(Color(1.0, 0.9, 0.6), 0.0, 1.0, Color(1.0, 0.8, 0.4), 2.2)
+	bulb.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(bulb)
+	var glow := OmniLight3D.new()
+	glow.light_color = Color(1.0, 0.82, 0.5)
+	glow.light_energy = 1.3
+	glow.omni_range = 6.0
+	glow.position = Vector3(0.6, 1.9, 0)
+	add_child(glow)
+	var stand := MeshInstance3D.new()
+	var post := BoxMesh.new()
+	post.size = Vector3(0.08, 2.0, 0.08)
+	stand.mesh = post
+	stand.position = Vector3(0.6, 1.0, 0)
+	stand.material_override = WB.mat(Color(0.24, 0.24, 0.24), 0.5, 0.5)
+	add_child(stand)
+	if get_node_or_null("CollisionShape3D") == null:
+		var cs := CollisionShape3D.new()
+		cs.name = "CollisionShape3D"
+		var shape := BoxShape3D.new()
+		shape.size = Vector3(2.4, 1.6, 1.2)
+		cs.shape = shape
+		cs.position = Vector3(0, 0.8, 0)
+		add_child(cs)
 
 func interact(_player: Node3D) -> void:
 	emit_signal("craft_requested", "")
