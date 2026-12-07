@@ -22,6 +22,7 @@ const REQUIRED_SCRIPTS := [
 	"res://autoload/PerkManager.gd",
 	"res://autoload/StatsManager.gd",
 	"res://autoload/GuildManager.gd",
+	"res://autoload/ChronicleManager.gd",
 	"res://autoload/SaveManager.gd",
 	"res://autoload/PerfDirector.gd",
 	"res://autoload/AudioDirector.gd",
@@ -44,6 +45,8 @@ const REQUIRED_SCRIPTS := [
 	"res://scenes/props/WorldEventSite.gd",
 	"res://scenes/props/GuildHall.gd",
 	"res://scenes/ui/RaidController.gd",
+	"res://scenes/allies/Ally.gd",
+	"res://scenes/props/QuestGiver.gd",
 	"res://scenes/player/Companion.gd",
 	"res://scenes/vehicles/VehicleBase.gd",
 	"res://scenes/vehicles/Heli.gd",
@@ -106,8 +109,8 @@ func _check_settings() -> void:
 func _check_autoloads() -> void:
 	for auto_name in ["GameState", "SurvivalManager", "VatsManager", "ProfileManager",
 			"FactionManager", "CodexManager", "ProfessionManager", "QuestManager",
-			"PerkManager", "StatsManager", "GuildManager", "SaveManager",
-			"PerfDirector", "AudioDirector"]:
+			"PerkManager", "StatsManager", "GuildManager", "ChronicleManager",
+			"SaveManager", "PerfDirector", "AudioDirector"]:
 		_check("Автозагрузка %s подключена" % auto_name,
 			root.get_node_or_null(auto_name) != null)
 
@@ -217,6 +220,46 @@ func _check_logic() -> void:
 	GuildManager.from_dict(guild_snapshot)
 	_check("Гильдия: состояние восстановлено", GuildManager.level == guild_snapshot["level"]
 		and GuildManager.has_building("kitchen"))
+
+	# Отряд: союзники по ролям
+	GuildManager.reset()
+	GuildManager.add_xp(300)
+	GuildManager.add_xp(900)
+	var party := GuildManager.party_member_ids()
+	_check("Отряд: Сироэ командует, а не бежит в бой",
+		not party.has("shiroe") and party.size() >= 2)
+	_check("Отряд: у Наоцугу роль танка", GuildManager.member_role("naotsugu") == "tank")
+	_check("Отряд: Минори лекарь", GuildManager.member_role("minori") == "healer")
+	var ally_script = load("res://scenes/allies/Ally.gd")
+	var ally = ally_script.new()
+	ally.setup("naotsugu", "tank")
+	root.add_child(ally)
+	await process_frame
+	_check("Союзник: танк получает меньше урона", ally.max_hp >= 150.0)
+	var ally_hp := float(ally.hp)
+	ally.take_damage(100.0)
+	_check("Союзник: урон снижен бронёй танка",
+		float(ally.hp) > ally_hp - 80.0, "%.0f" % (ally_hp - float(ally.hp)))
+	GameState.inventory["stimpak"] = 2
+	ally.take_damage(9999.0)
+	_check("Союзник: падает при нуле HP", ally.down)
+	_check("Союзник: поднимается стимпаком", ally.revive_with_stimpak() and not ally.down)
+	ally.queue_free()
+
+	# Журнал приключений
+	ChronicleManager.reset()
+	ChronicleManager.log_event("first_kill", "Первая победа в бою.")
+	_check("Журнал: запись добавлена и глава открыта",
+		ChronicleManager.entries.size() == 1
+		and ChronicleManager.chapters.has("ch1_awakening"))
+	ChronicleManager.log_event("first_kill", "Первая победа в бою.")
+	_check("Журнал: одинаковые записи подряд не дублируются",
+		ChronicleManager.entries.size() == 1)
+	ChronicleManager.log_event("first_build", "Постройка.")
+	ChronicleManager.log_event("first_craft", "Крафт.")
+	_check("Журнал: вторая глава открылась", ChronicleManager.chapters.has("ch2_round_table"))
+	_check("Журнал: счётчик глав", ChronicleManager.chapter_progress().length() > 5)
+	ChronicleManager.reset()
 
 	# Рейд — редкое событие с гейтом по прогрессу и кулдауном
 	GuildManager.reset()

@@ -25,6 +25,8 @@ var _retry: float = 0.0
 var _attack_cd: float = 0.0
 var _comp_check: float = 0.0
 var _companion: Node3D = null
+var slow_timer: float = 0.0
+var slow_factor: float = 1.0
 var _anim_t: float = 0.0
 var _body: Node3D
 var _hp_label: Label3D
@@ -122,6 +124,8 @@ func _die() -> void:
 	QuestManager.register_kill(is_boss)
 	StatsManager.register_kill(is_boss)
 	FactionManager.register_daily("kills")
+	ChronicleManager.log_event("first_boss" if is_boss else "first_kill",
+		"Победа над боссом." if is_boss else "Первая победа в бою.")
 	FactionManager.add_rep("vault76", 6 if not is_boss else 45)
 	var scrap := randi_range(4, 8)
 	if CodexManager.has_bonus("boss_loot") and is_boss:
@@ -175,10 +179,15 @@ func _physics_process(delta: float) -> void:
 
 	var target_node := _player
 	# Ссылку на напарника обновляем 4 раза/сек, а не каждый физический кадр.
+	slow_timer = maxf(0.0, slow_timer - delta)
 	_comp_check -= delta
 	if _comp_check <= 0.0:
 		_comp_check = 0.25
 		_companion = REG.node3d(get_tree(), "companion")
+		# Союзники-танки перетягивают агро не хуже напарника.
+		var ally := _closest_ally()
+		if ally != null and (_companion == null or not is_instance_valid(_companion)):
+			_companion = ally
 	if aggro > 0.0 and not hidden:
 		# Напарник перехватывает агро, если он ближе и жив.
 		var companion := _companion
@@ -193,7 +202,8 @@ func _physics_process(delta: float) -> void:
 		_body.rotation.y = lerp_angle(_body.rotation.y, atan2(dir.x, dir.z), 8.0 * delta)
 		var stop_dist := 2.0 * scale_mult
 		if dist > stop_dist:
-			var spd := move_speed * (0.35 if stagger > 0.0 else 1.0)
+			var slow := slow_factor if slow_timer > 0.0 else 1.0
+			var spd := move_speed * (0.35 if stagger > 0.0 else 1.0) * slow
 			velocity.x = dir.x * spd
 			velocity.z = dir.z * spd
 		else:
@@ -212,6 +222,24 @@ func _physics_process(delta: float) -> void:
 
 	_animate(delta)
 	move_and_slide()
+
+## Замедление от союзника-саппорта (Сироэ/Тэтора).
+func apply_slow(factor: float, duration: float) -> void:
+	slow_factor = clampf(factor, 0.2, 1.0)
+	slow_timer = maxf(slow_timer, duration)
+
+## Ближайший живой союзник из отряда в радиусе 7 м.
+func _closest_ally() -> Node3D:
+	var best: Node3D = null
+	var best_d := 7.0
+	for a in get_tree().get_nodes_in_group("ally"):
+		if not is_instance_valid(a) or bool(a.get("down")):
+			continue
+		var d := global_position.distance_to((a as Node3D).global_position)
+		if d < best_d:
+			best_d = d
+			best = a as Node3D
+	return best
 
 func _strike() -> void:
 	var dmg := attack_damage

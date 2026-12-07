@@ -88,6 +88,7 @@ func craft(recipe_id: String) -> bool:
 	QuestManager.register_craft(recipe_id)
 	StatsManager.register_craft()
 	FactionManager.register_daily("crafts")
+	ChronicleManager.log_event("first_craft", "Создано на верстаке: %s." % String(recipe["name"]))
 	GameState.log_msg("Создано: %s." % recipe["name"])
 	AudioDirector.play("ui")
 	return true

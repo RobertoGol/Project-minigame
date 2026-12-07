@@ -150,4 +150,5 @@ func _finish() -> void:
 		_label.text = "ЗАВЕРШЕНО"
 		_label.modulate = Color(0.6, 1.0, 0.6)
 	FactionManager.register_daily("events")
+	ChronicleManager.log_event("first_event", "Событие мира завершено: %s." % _event_title())
 	event_finished.emit(event_id)

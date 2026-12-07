@@ -133,6 +133,7 @@ func _finish(success: bool) -> void:
 		QuestManager.register_wave()
 		StatsManager.register_kill(true)
 		GameState.log_msg("РЕЙД ПРОЙДЕН: «Оборона Акибы»! Гильдия получила %d опыта." % xp_gain)
+		ChronicleManager.log_event("first_raid", "Отбита «Оборона Акибы».")
 		AudioDirector.play("levelup")
 	else:
 		GuildManager.add_xp(60)

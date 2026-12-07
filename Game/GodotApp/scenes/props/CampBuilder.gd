@@ -152,6 +152,7 @@ func try_place() -> bool:
 	QuestManager.register_build(current_kind)
 	StatsManager.register_build()
 	FactionManager.register_daily("builds")
+	ChronicleManager.log_event("first_build", "Построено: %s." % String(data["name"]))
 	GameState.log_msg("Построено: %s." % String(data["name"]))
 	AudioDirector.play("ui")
 	return true

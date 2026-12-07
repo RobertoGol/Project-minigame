@@ -142,6 +142,7 @@ func interact(player: Node3D) -> void:
 	QuestManager.register_artifact()
 	StatsManager.register_artifact()
 	FactionManager.register_daily("artifacts")
+	ChronicleManager.log_event("first_artifact", "Артефакт «%s» добыт." % artifact_name)
 	if PerkManager.has("circuits"):
 		GameState.add_item("circuits", 1)
 	FactionManager.add_rep("free_stalkers", 15)

@@ -26,6 +26,8 @@ const TraderScript := preload("res://scenes/props/Trader.gd")
 const EventSiteScript := preload("res://scenes/props/WorldEventSite.gd")
 const GuildHallScript := preload("res://scenes/props/GuildHall.gd")
 const RaidScript := preload("res://scenes/ui/RaidController.gd")
+const AllyScript := preload("res://scenes/allies/Ally.gd")
+const QuestGiverScript := preload("res://scenes/props/QuestGiver.gd")
 
 @export_enum("camp", "ruins") var profile: String = "camp"
 @export var enemy_count: int = 5
@@ -73,6 +75,8 @@ func _ready() -> void:
 	_spawn_anomalies()
 	_spawn_events()
 	_spawn_guild_hall()
+	_spawn_allies()
+	_spawn_quest_givers()
 	if spawn_boss:
 		_spawn_boss()
 	_set_day_time(day_time)
@@ -186,6 +190,44 @@ func _spawn_builder() -> void:
 	add_child(builder)
 	builder.bind_player(get_tree().get_first_node_in_group("player") as Node3D)
 	builder.restore()
+
+## Союзники-со-партийцы: гильдия выставляет в отряд всех, кроме Сироэ.
+## В лагере — полный отряд, в руинах — только танк и лекарь (мобильная сцена
+## не должна тянуть 5 NPC одновременно).
+## NPC-квестодатели: в лагере трое, в руинах один (страж у входа).
+func _spawn_quest_givers() -> void:
+	var spots: Array = []
+	if profile == "camp":
+		spots = [["innkeeper", Vector3(6.5, 0.0, 8.0)],
+			["blacksmith", Vector3(-2.0, 0.0, -9.0)],
+			["architect", Vector3(-16.0, 0.0, 6.0)]]
+	else:
+		spots = [["guard", Vector3(3.0, 0.0, 20.0)]]
+	for entry in spots:
+		var npc := QuestGiverScript.new()
+		npc.name = "NPC_" + String(entry[0])
+		npc.npc_id = String(entry[0])
+		npc.position = entry[1]
+		add_child(npc)
+
+func _spawn_allies() -> void:
+	var ids := GuildManager.party_member_ids()
+	if profile != "camp":
+		var filtered: Array[String] = []
+		for id in ids:
+			var role := GuildManager.member_role(String(id))
+			if role == "tank" or role == "healer":
+				filtered.append(String(id))
+		ids = filtered
+	var idx := 0
+	for id in ids:
+		var ally := AllyScript.new()
+		ally.name = "Ally_" + String(id)
+		var ang := TAU * float(idx) / 5.0
+		ally.position = Vector3(cos(ang) * 3.4, 0.4, sin(ang) * 3.4 + 2.0)
+		ally.setup(String(id), GuildManager.member_role(String(id)))
+		add_child(ally)
+		idx += 1
 
 func _spawn_guild_hall() -> void:
 	if profile != "camp":

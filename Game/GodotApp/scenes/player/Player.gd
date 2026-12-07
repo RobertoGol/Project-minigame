@@ -400,6 +400,13 @@ func handle_interact() -> void:
 	if GameState.active_vehicle != null:
 		_exit_vehicle()
 		return
+	# Лежащий союзник из отряда — приоритет выше обычных объектов.
+	for a in get_tree().get_nodes_in_group("ally"):
+		if not is_instance_valid(a) or not bool(a.get("down")):
+			continue
+		if global_position.distance_to((a as Node3D).global_position) < 3.0:
+			a.revive_with_stimpak()
+			return
 	# Напарник в отряде приоритетнее прочих объектов.
 	var companion := REG.node(get_tree(), "companion")
 	if companion and is_instance_valid(companion) and bool(companion.get("down")):

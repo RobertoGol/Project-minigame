@@ -265,7 +265,7 @@ func reset_progress() -> void:
 	var tree := Engine.get_main_loop() as SceneTree
 	if tree:
 		for name in ["FactionManager", "CodexManager", "QuestManager", "PerkManager",
-				"StatsManager", "GuildManager"]:
+				"StatsManager", "GuildManager", "ChronicleManager"]:
 			var node := tree.root.get_node_or_null(name)
 			if node and node.has_method("reset"):
 				node.reset()
@@ -599,7 +599,7 @@ func _meta_data() -> Dictionary:
 		return {}
 	var out := {}
 	for name in ["FactionManager", "CodexManager", "ProfessionManager", "QuestManager",
-			"PerkManager", "StatsManager", "GuildManager"]:
+			"PerkManager", "StatsManager", "GuildManager", "ChronicleManager"]:
 		var node := tree.root.get_node_or_null(name)
 		if node and node.has_method("to_dict"):
 			out[name] = node.to_dict()

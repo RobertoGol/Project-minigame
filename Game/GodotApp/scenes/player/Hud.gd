@@ -616,6 +616,7 @@ func open_screen(screen_id: String) -> void:
 		"stats": _screen_stats()
 		"dailies": _screen_dailies()
 		"guild": _screen_guild()
+		"chronicle": _screen_chronicle()
 		"rep_help": _screen_reputation_help()
 		"build": open_build()
 		"companion": _screen_companion()
@@ -1164,6 +1165,37 @@ func _screen_factions() -> void:
 
 ## Ежедневные поручения фракций — отдельная вкладка, чтобы не перегружать
 ## экран репутации.
+func _screen_chronicle() -> void:
+	var body := _open_modal("ЖУРНАЛ ПРИКЛЮЧЕНИЙ")
+	body.add_child(UiKit.make_label(ChronicleManager.chapter_progress(), 17, UiKit.BORDER_GOLD))
+	body.add_child(UiKit.make_wrapped(
+		"Каждое важное событие записывается сюда. Главы открываются, когда "
+		+ "собраны все их вехи, и дают опыт гильдии и награды.", 14, UiKit.TEXT_DIM))
+	body.add_child(UiKit.make_label("ГЛАВЫ", 16, UiKit.TEXT_BLUE))
+	for id in ChronicleManager.CHAPTERS.keys():
+		var chapter: Dictionary = ChronicleManager.CHAPTERS[id]
+		var opened: bool = ChronicleManager.chapters.has(String(id))
+		var row := UiKit.make_hbox(10)
+		body.add_child(row)
+		var mark := "✔ " if opened else "· "
+		var title := UiKit.make_label(mark + String(chapter["title"]), 15,
+			UiKit.TEXT_GREEN if opened else UiKit.TEXT_DIM)
+		title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		row.add_child(title)
+		if not opened:
+			var need: Array = chapter["needs"]
+			row.add_child(UiKit.make_label("нужно: %d вех" % need.size(), 12, UiKit.TEXT_DIM))
+	var scroll_body := UiKit.make_vbox(4)
+	body.add_child(scroll_body)
+	scroll_body.add_child(UiKit.make_label("ПОСЛЕДНИЕ ЗАПИСИ", 16, UiKit.BORDER_AMBER))
+	var recent: Array = ChronicleManager.recent(14)
+	if recent.is_empty():
+		scroll_body.add_child(UiKit.make_label("Журнал пока пуст — начните с первого боя.",
+			13, UiKit.TEXT_DIM))
+	for entry in recent:
+		scroll_body.add_child(UiKit.make_label("%s  ·  %s" % [String(entry.get("day", "")),
+			String(entry.get("text", ""))], 13, UiKit.TEXT_MAIN))
+
 func _screen_guild() -> void:
 	var body := _open_modal("ГИЛЬДИЯ «%s»" % GuildManager.guild_name.to_upper())
 	body.add_child(UiKit.make_label(GuildManager.summary_line(), 17, UiKit.BORDER_GOLD))
@@ -1557,6 +1589,7 @@ func _toggle_pause() -> void:
 		["ПЕРКИ", func() -> void: _from_pause("perks")],
 		["ТОРГОВЕЦ", func() -> void: _from_pause("trader")],
 		["ГИЛЬДИЯ", func() -> void: _from_pause("guild")],
+		["ЖУРНАЛ", func() -> void: _from_pause("chronicle")],
 		["СТАТИСТИКА", func() -> void: _from_pause("stats")],
 		["ПОРУЧЕНИЯ", func() -> void: _from_pause("dailies")],
 		["КРАФТ", func() -> void: _from_pause("craft")],

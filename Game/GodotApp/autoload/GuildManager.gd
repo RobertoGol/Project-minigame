@@ -186,6 +186,29 @@ func building_bonus(kind: String) -> float:
 			return 0.10 if has_member("shiroe") else 0.0
 	return 0.0
 
+## Роль участника в отряде: tank / healer / dd / support.
+## Используется союзниками-со-партийцами (см. scenes/allies/Ally.gd).
+func member_role(member_id: String) -> String:
+	match member_id:
+		"naotsugu":
+			return "tank"
+		"minori", "tetora":
+			return "healer"
+		"nyanta", "akatsuki":
+			return "dd"
+		"shiroe":
+			return "support"
+	return "dd"
+
+## Союзники, которых гильдия выставляет в отряд: все, кроме напарника-писца.
+func party_member_ids() -> Array[String]:
+	var out: Array[String] = []
+	for id in members:
+		if String(id) == "shiroe":
+			continue  # Сироэ командует с холма, а не бежит в бой
+		out.append(String(id))
+	return out
+
 func has_member(member_id: String) -> bool:
 	return members.has(member_id)
 
