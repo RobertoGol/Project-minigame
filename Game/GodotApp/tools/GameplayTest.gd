@@ -127,14 +127,18 @@ func _initialize() -> void:
 		player.handle_interact()
 		_check("Игрок вышел из транспорта", GameState.active_vehicle == null)
 
-	# --- оборона базы
+	# --- оборона базы (редкое событие: запускается вручную, не с ядра)
 	var core = get_first_node_in_group("camp_core")
 	_check("Ядро C.A.M.P. существует", core != null)
-	if core:
-		GameState.inventory["scrap"] = 10
-		core.interact(player)
-		var director = get_first_node_in_group("camp_defense")
-		_check("Оборона лагеря запущена", director != null and director.is_defense_active())
+	var director = get_first_node_in_group("camp_defense")
+	_check("Директор лагеря существует", director != null)
+	if director:
+		# В начале игры оборона закрыта — это проверяем отдельно.
+		_check("Оборона в начале игры закрыта", GuildManager.defense_locked())
+		GuildManager.unlock_defense()
+		director.start_defense(player)
+		_check("Оборона лагеря запущена вручную",
+			director != null and director.is_defense_active())
 
 	# --- сохранение / загрузка
 	GameState.level = 4

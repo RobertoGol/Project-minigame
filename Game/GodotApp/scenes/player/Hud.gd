@@ -1243,15 +1243,27 @@ func _screen_guild() -> void:
 				GuildManager.build(bid_copy)
 				open_screen("guild"))
 			box.add_child(btn)
-	var raid_btn := UiKit.make_button("НАЧАТЬ РЕЙД «ОБОРОНА АКИБЫ»", Vector2(520, 56))
+	# Рейд — редкое событие. В начале кампании он закрыт, потом — раз в 30 минут.
+	var raid_ready := GuildManager.defense_ready()
+	var raid_label := "НАЧАТЬ РЕЙД «ОБОРОНА АКИБЫ»" if raid_ready \
+		else "РЕЙД: " + GuildManager.cooldown_text().to_upper()
+	var raid_btn := UiKit.make_button(raid_label, Vector2(560, 56))
+	raid_btn.disabled = not raid_ready
 	raid_btn.pressed.connect(func() -> void:
 		var raid := get_tree().get_first_node_in_group("raid")
 		if raid and raid.has_method("start"):
 			if raid.start():
 				close_modal()
+				open_screen("stats")
 		else:
 			GameState.log_msg("Рейд проводится в лагере гильдии."))
 	body.add_child(raid_btn)
+	if not raid_ready:
+		body.add_child(UiKit.make_wrapped(
+			"Оборона — редкое событие: она открывается по сюжету (2-й уровень "
+			+ "гильдии или контракт «Держать строй»), а между рейдами проходит "
+			+ "не меньше 30 минут. Автоматически она не начинается.", 13,
+			UiKit.TEXT_DIM))
 
 func _screen_dailies() -> void:
 	var body := _open_modal("ЕЖЕДНЕВНЫЕ ПОРУЧЕНИЯ")

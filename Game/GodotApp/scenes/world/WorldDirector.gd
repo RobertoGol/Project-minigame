@@ -132,7 +132,7 @@ func _spawn_interactables() -> void:
 		_core = CampCoreScript.new()
 		_core.name = "CampCore"
 		_core.position = Vector3(-6.5, 0.0, -5.5)
-		_core.defense_started.connect(_on_defense_started)
+		# Оборона больше не висит на ядре: единственный вход — рейд гильдии.
 		add_child(_core)
 
 		# Транспорт
@@ -368,10 +368,7 @@ func weather() -> String:
 
 # ---------------------------------------------------------------- оборона лагеря
 
-func _on_defense_started() -> void:
-	var player := get_tree().get_first_node_in_group("player") as Node3D
-	start_defense(player)
-
+## Совместимость с тестами: ручной запуск обороны (та же логика волн).
 func start_defense(player: Node3D = null) -> void:
 	if _defense_active:
 		return
@@ -410,8 +407,7 @@ func _on_wave_enemy_died(_enemy: Node3D) -> void:
 
 func _finish_defense() -> void:
 	_defense_active = false
-	QuestManager.register_wave()
-	QuestManager.register_wave()
+	# Один рейд = один зачёт в контракт (не три), чтобы не фармилось.
 	QuestManager.register_wave()
 	if _core and _core.has_method("on_wave_cleared"):
 		_core.on_wave_cleared()

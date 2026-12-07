@@ -70,6 +70,11 @@ const MEMBERS := [
 		"perk": "карта открывает ориентиры точнее", "join_level": 6},
 ]
 
+## Оборона — редкое событие: между рейдами минимум DEFENSE_COOLDOWN секунд
+## внутриигрового времени, и первый рейд доступен только по сюжету.
+const DEFENSE_COOLDOWN := 1800.0   # 30 минут
+const DEFENSE_UNLOCK_LEVEL := 2    # гильдия должна дорасти до 2 уровня
+
 var guild_name: String = "Акиба"
 var level: int = 1
 var xp: int = 0
@@ -77,12 +82,51 @@ var buildings: Array = ["guild_hall"]
 var members: Array = []
 var gold: int = 0
 
+## Время последнего рейда и признак «кампания пройдена до рейда».
+var last_defense_time: float = -99999.0
+var defense_unlocked: bool = false
+
 func _ready() -> void:
 	guild_name = GameState.guild_name
 	level = clampi(GameState.guild_level, 1, MAX_LEVEL)
 	_sync_members()
 
 # ---------------------------------------------------------------- опыт/уровень
+
+## Рейд ещё закрыт? В начале игры оборона не запускается вообще:
+## нужен 2-й уровень гильдии (или принудительная разблокировка сюжетом).
+func defense_locked() -> bool:
+	return not defense_unlocked and level < DEFENSE_UNLOCK_LEVEL
+
+func defense_cooldown_left() -> float:
+	if last_defense_time < 0.0:
+		return 0.0
+	var elapsed := Time.get_ticks_msec() / 1000.0 - last_defense_time
+	return maxf(0.0, DEFENSE_COOLDOWN - elapsed)
+
+func defense_ready() -> bool:
+	return not defense_locked() and defense_cooldown_left() <= 0.0
+
+## Вызывается контроллером рейда при успешном старте.
+func mark_defense_started() -> void:
+	last_defense_time = Time.get_ticks_msec() / 1000.0
+	guild_changed.emit()
+
+## Сюжетный триггер: после нужного контракта рейд открывается вручную.
+func unlock_defense() -> void:
+	if defense_unlocked:
+		return
+	defense_unlocked = true
+	GameState.log_msg("Гильдия готова к обороне: рейд можно начать у гилд-холла.")
+	guild_changed.emit()
+
+func cooldown_text() -> String:
+	if defense_locked():
+		return "рейд откроется на %d уровне гильдии" % DEFENSE_UNLOCK_LEVEL
+	var left := defense_cooldown_left()
+	if left <= 0.0:
+		return "рейд доступен"
+	return "следующий рейд через %d:%02d" % [int(left) / 60, int(left) % 60]
 
 func xp_to_next() -> int:
 	if level >= MAX_LEVEL:
@@ -203,6 +247,8 @@ func to_dict() -> Dictionary:
 	return {
 		"name": guild_name, "level": level, "xp": xp,
 		"buildings": buildings.duplicate(), "gold": gold,
+		"last_defense_time": last_defense_time,
+		"defense_unlocked": defense_unlocked,
 	}
 
 func from_dict(data: Dictionary) -> void:
@@ -210,6 +256,8 @@ func from_dict(data: Dictionary) -> void:
 	level = clampi(int(float(data.get("level", 1))), 1, MAX_LEVEL)
 	xp = int(float(data.get("xp", 0)))
 	gold = int(float(data.get("gold", 0)))
+	last_defense_time = float(data.get("last_defense_time", -99999.0))
+	defense_unlocked = bool(data.get("defense_unlocked", false))
 	var b = data.get("buildings", [])
 	if b is Array:
 		buildings.clear()
@@ -227,6 +275,8 @@ func reset() -> void:
 	xp = 0
 	buildings = ["guild_hall"]
 	gold = 0
+	last_defense_time = -99999.0
+	defense_unlocked = false
 	_sync_members()
 	guild_changed.emit()
 

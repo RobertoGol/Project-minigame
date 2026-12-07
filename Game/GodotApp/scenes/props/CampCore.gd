@@ -1,6 +1,7 @@
 extends StaticBody3D
 
-## Ядро C.A.M.P.: чинит базу и запускает событие «Оборона лагеря».
+## Ядро C.A.M.P.: чинит базу и показывает состояние обороны.
+## Сама оборона — редкое событие, запускается только вручную из гильдии.
 
 signal defense_started
 signal repaired
@@ -52,18 +53,10 @@ func _build_visual() -> void:
 	light.position = Vector3(0, 1.8, 0)
 	add_child(light)
 
-func interact(player: Node3D) -> void:
-	if _defense_active:
-		GameState.log_msg("Оборона уже идёт!")
-		return
-	if int(GameState.inventory.get("scrap", 0)) < 3:
-		GameState.log_msg("Для запуска обороны нужно 3 хлама.")
-		return
-	GameState.take_item("scrap", 3)
-	integrity = 100.0
-	_defense_active = true
-	GameState.log_msg("Оборона C.A.M.P. запущена: 3 волны мутантов!")
-	emit_signal("defense_started")
+func interact(_player: Node3D) -> void:
+	# Никакого автозапуска: оборона — событие гильдии, а не кнопка у ядра.
+	GameState.log_msg("Ядро C.A.M.P. (прочность %d%%). Оборона: %s" % [
+		int(integrity), GuildManager.cooldown_text()])
 
 func on_wave_cleared() -> void:
 	_defense_active = false

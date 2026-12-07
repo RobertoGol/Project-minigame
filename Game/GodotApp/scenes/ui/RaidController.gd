@@ -34,6 +34,15 @@ func _ready() -> void:
 func start(director_node: Node3D = null) -> bool:
 	if active:
 		return false
+	# Оборона — редкое событие: в начале игры закрыта, потом — не чаще
+	# чем раз в 30 минут внутриигрового времени.
+	if GuildManager.defense_locked():
+		GameState.log_msg("Оборона ещё закрыта: %s." % GuildManager.cooldown_text())
+		return false
+	var cooldown_left := GuildManager.defense_cooldown_left()
+	if cooldown_left > 0.0:
+		GameState.log_msg("Оборона недавно была. %s." % GuildManager.cooldown_text())
+		return false
 	if director_node:
 		director = director_node
 	if director == null:
@@ -46,6 +55,7 @@ func start(director_node: Node3D = null) -> bool:
 	time_left = 240.0
 	_spawned.clear()
 	_timer.start()
+	GuildManager.mark_defense_started()
 	GameState.log_msg("РЕЙД «ОБОРОНА АКИБЫ»: %d волны, последняя — босс. 4 минуты!" % TOTAL_WAVES)
 	AudioDirector.play("levelup")
 	raid_started.emit()

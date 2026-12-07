@@ -218,13 +218,26 @@ func _check_logic() -> void:
 	_check("Гильдия: состояние восстановлено", GuildManager.level == guild_snapshot["level"]
 		and GuildManager.has_building("kitchen"))
 
-	# Рейд
+	# Рейд — редкое событие с гейтом по прогрессу и кулдауном
+	GuildManager.reset()
+	_check("Рейд: в начале игры закрыт", GuildManager.defense_locked()
+		and not GuildManager.defense_ready())
+	_check("Рейд: кулдаун 30 минут", is_equal_approx(GuildManager.DEFENSE_COOLDOWN, 1800.0))
 	var raid = load("res://scenes/ui/RaidController.gd").new()
 	root.add_child(raid)
 	await process_frame
 	_check("Рейд: 3 волны", int(raid.TOTAL_WAVES) == 3)
-	_check("Рейд: вне лагеря не стартует", not raid.start(null)
-		or raid.get_tree().get_first_node_in_group("camp_defense") != null)
+	_check("Рейд: заблокированный рейд не стартует", not raid.start(null))
+	# Сюжетная разблокировка
+	GuildManager.unlock_defense()
+	_check("Рейд: сюжет открывает оборону", GuildManager.defense_ready())
+	GuildManager.mark_defense_started()
+	_check("Рейд: после старта включается кулдаун",
+		GuildManager.defense_cooldown_left() > 1700.0)
+	_check("Рейд: во время кулдауна не стартует", not raid.start(null))
+	GuildManager.last_defense_time = Time.get_ticks_msec() / 1000.0 - 1900.0
+	_check("Рейд: кулдаун истекает и рейд снова доступен", GuildManager.defense_ready())
+	_check("Рейд: текст кулдауна понятный", GuildManager.cooldown_text().length() > 3)
 	raid.queue_free()
 	GuildManager.reset()
 

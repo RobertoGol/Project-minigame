@@ -127,6 +127,12 @@ func _complete(id: String) -> void:
 	if rep is Array and rep.size() == 2:
 		FactionManager.add_rep(String(rep[0]), int(rep[1]))
 	GameState.log_msg("ЗАДАНИЕ ВЫПОЛНЕНО: «%s»" % String(quest["title"]))
+	# Сюжетный триггер: после контракта «Держать строй» гильдия готова
+	# к рейду «Оборона Акибы».
+	if id == "hold_the_line":
+		var guild := get_node_or_null("/root/GuildManager")
+		if guild and guild.has_method("unlock_defense"):
+			guild.unlock_defense()
 	# Контракты — основной источник опыта гильдии (Log Horizon).
 	var guild_xp := 60 + int(quest["goal"]) * 10
 	var guild := get_node_or_null("/root/GuildManager")

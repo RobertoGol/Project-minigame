@@ -83,11 +83,14 @@ func _initialize() -> void:
 		VatsManager.toggle_vats(null)
 		_check("V.A.T.S. выстрел выполнен", true)
 
-	# Оборона базы: 3 волны
+	# Оборона базы: 3 волны (запуск вручную — событие редкое)
 	var core = get_first_node_in_group("camp_core")
 	if core:
 		GameState.inventory["scrap"] = 10
-		core.interact(player)
+		GuildManager.unlock_defense()
+		var director_node = get_first_node_in_group("camp_defense")
+		if director_node and director_node.has_method("start_defense"):
+			director_node.start_defense(player)
 		await process_frame
 		var director = get_first_node_in_group("camp_defense")
 		_check("Волны обороны запущены", director != null and director.is_defense_active())
