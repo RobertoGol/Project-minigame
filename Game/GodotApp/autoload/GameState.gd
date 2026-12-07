@@ -294,7 +294,8 @@ func set_crouch(state: bool) -> void:
 	emit_signal("stealth_changed", is_crouching)
 
 func add_rads(amount: float) -> void:
-	rads = clampf(rads + amount * _perk_rad_mult(), 0.0, max_hp - 10.0)
+	rads = clampf(rads + amount * _perk_rad_mult()
+		* (1.0 - ProfessionManager.spec_value("rad_resist")), 0.0, max_hp - 10.0)
 	if hp > effective_max_hp():
 		hp = effective_max_hp()
 	emit_signal("stats_updated")
@@ -314,6 +315,7 @@ func damage_player(amount: float) -> void:
 	var armor := _perk_armor_mult()
 	if CodexManager.has_bonus("armor_bonus"):
 		armor *= 0.95
+	armor *= 1.0 - ProfessionManager.spec_value("armor")
 	hp = maxf(0.0, hp - amount * armor)
 	emit_signal("stats_updated")
 	emit_signal("player_hit")
@@ -400,6 +402,9 @@ func drink_water() -> bool:
 # ---------------------------------------------------------------- опыт
 
 func add_gold(amount: int) -> void:
+	# «Коммерсант» даёт +20% крышек с любых наград (не с продаж — там скидка).
+	if amount > 0:
+		amount = int(round(float(amount) * (1.0 + ProfessionManager.spec_value("gold_gain"))))
 	gold += amount
 	var tree := Engine.get_main_loop() as SceneTree
 	var stats := tree.root.get_node_or_null("StatsManager") if tree and tree.root else null

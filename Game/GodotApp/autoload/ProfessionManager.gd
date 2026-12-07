@@ -61,6 +61,26 @@ func get_spec_bonus() -> String:
 		return ""
 	return String(TREE[profession]["specs"][spec]["bonus"])
 
+## Числовое значение пассивного бонуса специализации (0.0 — если нет).
+## Раньше специализации существовали только текстом в меню.
+func spec_value(bonus: String) -> float:
+	match bonus:
+		"armor":
+			return 0.15 if has_spec_bonus("armor") else 0.0
+		"heal_boost":
+			return 0.25 if has_spec_bonus("heal_boost") else 0.0
+		"rad_resist":
+			return 0.20 if has_spec_bonus("rad_resist") else 0.0
+		"gold_gain":
+			return 0.20 if has_spec_bonus("gold_gain") else 0.0
+		"loot":
+			return 0.10 if has_spec_bonus("loot") else 0.0
+		"stealth":
+			return 4.0 if has_spec_bonus("stealth") else 0.0
+		"weapon_dmg":
+			return 0.15 if has_spec_bonus("weapon_dmg") else 0.0
+	return 0.0
+
 func has_spec_bonus(bonus: String) -> bool:
 	return get_spec_bonus() == bonus
 

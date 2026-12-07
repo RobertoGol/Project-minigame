@@ -674,6 +674,39 @@ func _check_logic() -> void:
 		_check("Событие %s: есть название" % eid, title.length() > 3, title)
 		site.free()
 
+	# Специализации профессий: текстовые бонусы стали числовыми
+	var prof_before: String = ProfessionManager.profession
+	var spec_before: String = ProfessionManager.spec
+	ProfessionManager.set_profession("alchemist", "medic")
+	_check("Специализация «Медик»: +25% лечения",
+		is_equal_approx(ProfessionManager.spec_value("heal_boost"), 0.25))
+	ProfessionManager.set_profession("blacksmith", "armorer")
+	_check("Специализация «Бронник»: +15% брони",
+		is_equal_approx(ProfessionManager.spec_value("armor"), 0.15))
+	# Без бонусов брони: 20 урона = -20 HP; с «Бронником» — меньше.
+	var perks_keep_armor: Array = GameState.equipped_perks.duplicate()
+	GameState.equipped_perks.clear()
+	ProfessionManager.set_profession("alchemist", "chemist")
+	GameState.hp = GameState.effective_max_hp()
+	var hp_no_armor_bonus: float = GameState.hp
+	GameState.damage_player(20.0)
+	var dmg_plain: float = hp_no_armor_bonus - GameState.hp
+	ProfessionManager.set_profession("blacksmith", "armorer")
+	GameState.hp = GameState.effective_max_hp()
+	var hp_with_armor: float = GameState.hp
+	GameState.damage_player(20.0)
+	var dmg_armored: float = hp_with_armor - GameState.hp
+	_check("Броня специализации снижает урон", dmg_armored < dmg_plain - 0.5,
+		"%.1f vs %.1f" % [dmg_armored, dmg_plain])
+	GameState.equipped_perks = perks_keep_armor
+	ProfessionManager.set_profession("trader", "merchant")
+	var gold_before_prof: int = GameState.gold
+	GameState.add_gold(100)
+	_check("«Коммерсант»: +20% крышек", GameState.gold - gold_before_prof == 120,
+		"+%d" % (GameState.gold - gold_before_prof))
+	ProfessionManager.set_profession(prof_before, spec_before)
+	GameState.hp = GameState.effective_max_hp()
+
 	# Грузоподъёмность и перки, которые раньше ничего не делали
 	var special_keep: Dictionary = GameState.special.duplicate()
 	var perks_keep: Array = GameState.equipped_perks.duplicate()
@@ -696,6 +729,8 @@ func _check_logic() -> void:
 	GameState.equipped_perks = perks_keep
 	GameState.special = special_keep
 	GameState.inventory = {"scrap": 20}
+	GameState.hp = GameState.effective_max_hp()
+	GameState.recalculate_stats()
 
 	# Осколки Древнего Знания
 	var lore_script = load("res://scenes/props/KnowledgeStone.gd")
