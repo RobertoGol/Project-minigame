@@ -1,6 +1,6 @@
 extends RefCounted
 
-## Процедурная low-poly сборка локаций «Пепел Аппалачии».
+## Процедурная low-poly сборка локаций «Акиба: Край Земли» (Log Horizon).
 ##
 ## Всё строится из примитивов (BoxMesh / CylinderMesh / SphereMesh) с
 ## StandardMaterial3D и кэшем материалов: на Android это дешевле, чем

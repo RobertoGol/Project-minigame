@@ -21,6 +21,7 @@ const REQUIRED_SCRIPTS := [
 	"res://autoload/QuestManager.gd",
 	"res://autoload/PerkManager.gd",
 	"res://autoload/StatsManager.gd",
+	"res://autoload/GuildManager.gd",
 	"res://autoload/SaveManager.gd",
 	"res://autoload/PerfDirector.gd",
 	"res://autoload/AudioDirector.gd",
@@ -41,6 +42,8 @@ const REQUIRED_SCRIPTS := [
 	"res://scenes/props/RadiationAnomaly.gd",
 	"res://scenes/props/Trader.gd",
 	"res://scenes/props/WorldEventSite.gd",
+	"res://scenes/props/GuildHall.gd",
+	"res://scenes/ui/RaidController.gd",
 	"res://scenes/player/Companion.gd",
 	"res://scenes/vehicles/VehicleBase.gd",
 	"res://scenes/vehicles/Heli.gd",
@@ -103,7 +106,8 @@ func _check_settings() -> void:
 func _check_autoloads() -> void:
 	for auto_name in ["GameState", "SurvivalManager", "VatsManager", "ProfileManager",
 			"FactionManager", "CodexManager", "ProfessionManager", "QuestManager",
-			"PerkManager", "StatsManager", "SaveManager", "PerfDirector", "AudioDirector"]:
+			"PerkManager", "StatsManager", "GuildManager", "SaveManager",
+			"PerfDirector", "AudioDirector"]:
 		_check("Автозагрузка %s подключена" % auto_name,
 			root.get_node_or_null(auto_name) != null)
 
@@ -182,6 +186,47 @@ func _check_logic() -> void:
 	_check("Workbench: крафт стимпака", bench.craft("stimpak")
 		and int(GameState.inventory["stimpak"]) == stim + 1)
 	bench.free()
+
+	# Гильдия (Log Horizon)
+	GuildManager.reset()
+	_check("Гильдия: стартовый уровень и холл", GuildManager.level == 1
+		and GuildManager.has_building("guild_hall"))
+	_check("Гильдия: на 1 уровне только Нянта", GuildManager.members.size() == 1
+		and GuildManager.has_member("nyanta"))
+	GuildManager.add_xp(300)
+	_check("Гильдия: уровень растёт от опыта", GuildManager.level == 2,
+		"lvl=%d" % GuildManager.level)
+	_check("Гильдия: на 2 уровне Наоцугу даёт +10 HP",
+		GuildManager.has_member("naotsugu")
+		and is_equal_approx(GuildManager.building_bonus("hp"), 10.0))
+	GameState.inventory["scrap"] = 200
+	GameState.inventory["circuits"] = 60
+	GameState.inventory["food"] = 20
+	_check("Гильдия: здание строится", GuildManager.build("kitchen")
+		and GuildManager.has_building("kitchen"))
+	_check("Гильдия: кухня экономит провизию",
+		is_equal_approx(GuildManager.building_bonus("food_save"), 0.15))
+	_check("Гильдия: библиотека даёт опыт позже", not GuildManager.has_building("library"))
+	var g_before := GuildManager.gold
+	_check("Гильдия: казна принимает крышки", GuildManager.deposit(50)
+		and GuildManager.gold == g_before + 50)
+	_check("Гильдия: доход собирается", GuildManager.collect_income() > 0)
+	_check("Гильдия: сохранение и загрузка", GuildManager.to_dict().has("buildings"))
+	var guild_snapshot := GuildManager.to_dict()
+	GuildManager.reset()
+	GuildManager.from_dict(guild_snapshot)
+	_check("Гильдия: состояние восстановлено", GuildManager.level == guild_snapshot["level"]
+		and GuildManager.has_building("kitchen"))
+
+	# Рейд
+	var raid = load("res://scenes/ui/RaidController.gd").new()
+	root.add_child(raid)
+	await process_frame
+	_check("Рейд: 3 волны", int(raid.TOTAL_WAVES) == 3)
+	_check("Рейд: вне лагеря не стартует", not raid.start(null)
+		or raid.get_tree().get_first_node_in_group("camp_defense") != null)
+	raid.queue_free()
+	GuildManager.reset()
 
 	# Бумажная карта в руках
 	var paper_script = load("res://scenes/ui/PaperMap.gd")

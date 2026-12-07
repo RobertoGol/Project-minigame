@@ -86,8 +86,10 @@ func _physics_process(delta: float) -> void:
 
 	rotate_y(steer * turn_speed * delta)
 	var forward := -transform.basis.z
-	velocity.x = forward.x * throttle * max_speed
-	velocity.z = forward.z * throttle * max_speed
+	# Стойла гильдии: транспорт на 20% быстрее.
+	var speed := max_speed * (1.0 + GuildManager.building_bonus("vehicle"))
+	velocity.x = forward.x * throttle * speed
+	velocity.z = forward.z * throttle * speed
 	if is_flying and not touch.is_zero_approx():
 		rotation.z = lerp_angle(rotation.z, -steer * 0.22, 4.0 * delta)
 	else:

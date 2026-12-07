@@ -28,7 +28,7 @@ const ACTIONS := {
 }
 
 func _initialize() -> void:
-	ProjectSettings.set_setting("application/config/name", "Пепел Аппалачии (F76 x Log Horizon)")
+	ProjectSettings.set_setting("application/config/name", "Акиба: Край Земли (Log Horizon)")
 	ProjectSettings.set_setting("application/run/main_scene", "res://scenes/ui/MainMenu.tscn")
 
 	# --- Android 16: только мобильный рендер, MSAA выкл., 30 Гц физика.
@@ -62,6 +62,7 @@ func _initialize() -> void:
 		["QuestManager", "*res://autoload/QuestManager.gd"],
 		["PerkManager", "*res://autoload/PerkManager.gd"],
 		["StatsManager", "*res://autoload/StatsManager.gd"],
+		["GuildManager", "*res://autoload/GuildManager.gd"],
 		["SaveManager", "*res://autoload/SaveManager.gd"],
 		["PerfDirector", "*res://autoload/PerfDirector.gd"],
 		["AudioDirector", "*res://autoload/AudioDirector.gd"],

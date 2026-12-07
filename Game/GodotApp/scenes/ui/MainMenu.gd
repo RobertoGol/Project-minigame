@@ -40,7 +40,7 @@ func _build() -> void:
 	var sub := UiKit.make_label("×  LOG HORIZON", 28, Color(0.86, 0.93, 0.84))
 	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	box.add_child(sub)
-	var tagline := UiKit.make_label("Пепел Аппалачии · Выживание · Древнее Знание", 13,
+	var tagline := UiKit.make_label("Акиба · Древнее Знание · Гильдия", 13,
 		UiKit.TEXT_DIM)
 	tagline.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	box.add_child(tagline)
@@ -216,9 +216,10 @@ func _show_settings() -> void:
 func _show_credits() -> void:
 	var body := _modal("ОБ ИГРЕ")
 	body.add_child(UiKit.make_wrapped(
-		"«Пепел Аппалачии» — мобильная выживалка, вдохновлённая Fallout 76 "
-		+ "(выживание, C.A.M.P., V.A.T.S., радиация) и Log Horizon (классы, гильдия, "
-		+ "репутация фракций, Кодекс).\n\n"
+		"«Акиба: Край Земли» — мобильная RPG по мотивам Log Horizon: гильдия, "
+		+ "классы и Сверхнавыки, рейды, Древнее Знание, репутация фракций. "
+		+ "Механики выживания (C.A.M.P., радиация, V.A.T.S.) остались как "
+		+ "«система мира», но сеттинг, имена и сюжет — аниме и манга Log Horizon.\n\n"
 		+ "Весь проект собран процедурно из примитивов: никаких ресурсов Fallout 4 "
 		+ "или других игр не используется. Ассеты можно заменить на CC0-паки "
 		+ "Kenney / Quaternius, не меняя код.\n\n"

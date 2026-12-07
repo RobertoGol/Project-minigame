@@ -26,8 +26,13 @@ func _tick() -> void:
 	var tree := get_tree()
 	if tree == null or tree.paused:
 		return
-	GameState.hunger = maxf(0.0, GameState.hunger - hunger_rate)
-	GameState.thirst = maxf(0.0, GameState.thirst - thirst_rate)
+	# Кухня гильдии (Нянта) экономит провизию на 15%.
+	var guild := get_node_or_null("/root/GuildManager")
+	var save := 0.0
+	if guild and guild.has_method("building_bonus"):
+		save = guild.building_bonus("food_save")
+	GameState.hunger = maxf(0.0, GameState.hunger - hunger_rate * (1.0 - save))
+	GameState.thirst = maxf(0.0, GameState.thirst - thirst_rate * (1.0 - save))
 
 	if in_rad_zone:
 		GameState.add_rads(rad_zone_strength)

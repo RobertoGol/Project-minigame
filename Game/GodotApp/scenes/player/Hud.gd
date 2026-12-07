@@ -106,7 +106,7 @@ func _build_status_panel() -> void:
 	root.add_child(panel)
 	var box := UiKit.make_vbox(5)
 	panel.add_child(box)
-	var title := UiKit.make_label("УБЕЖИЩЕ 76 × LOG HORIZON", 14, UiKit.BORDER_GOLD)
+	var title := UiKit.make_label("АКИБА · КРАЙ ЗЕМЛИ", 14, UiKit.BORDER_GOLD)
 	box.add_child(title)
 	hp_bar = _bar(box, "HP", Color(0.92, 0.28, 0.28))
 	mp_bar = _bar(box, "MP", Color(0.25, 0.55, 0.92))
@@ -329,6 +329,7 @@ func _build_top_buttons() -> void:
 			["ЗАДАНИЯ", func() -> void: open_screen("quests")],
 			["СТРОЙКА", func() -> void: open_screen("build")],
 			["ПЕРКИ", func() -> void: open_screen("perks")],
+			["ГИЛЬДИЯ", func() -> void: open_screen("guild")],
 			["НАПАРНИК", func() -> void: open_screen("companion")],
 		],
 		[
@@ -460,8 +461,9 @@ func _update_gps() -> void:
 	if director and director.has_method("is_night") and director.is_night():
 		night = "  • НОЧЬ"
 	# Мини-карты нет: только строка-компас, как в F76 (карта — лист в руках).
-	gps_label.text = "КОМПАС %s (%d°)  •  %d,%d м%s  •  M — карта" % [dirs[idx], int(yaw),
-		int(player.global_position.x), int(player.global_position.z), night]
+	gps_label.text = "КОМПАС %s (%d°)  •  %d,%d м%s  •  гильдия ур.%d  •  M — карта" % [
+		dirs[idx], int(yaw), int(player.global_position.x), int(player.global_position.z),
+		night, GuildManager.level]
 
 func _update_prompt() -> void:
 	if player == null or not is_instance_valid(player):
@@ -613,6 +615,7 @@ func open_screen(screen_id: String) -> void:
 		"trader": _screen_trader()
 		"stats": _screen_stats()
 		"dailies": _screen_dailies()
+		"guild": _screen_guild()
 		"rep_help": _screen_reputation_help()
 		"build": open_build()
 		"companion": _screen_companion()
@@ -701,6 +704,8 @@ func _screen_inventory() -> void:
 		"scrap": "Хлам", "circuits": "Электроника", "water": "Вода",
 		"food": "Консервы", "stimpak": "Стимпак", "radaway": "Радавейн",
 		"ammo": "Патроны", "fusion_core": "Ядерный блок", "artifact": "Артефакт",
+		"guild_stew": "Похлёбка гильдии", "nyanta_tea": "Чай Нянты",
+		"mana_potion": "Зелье маны",
 	}
 	var grid := UiKit.make_grid(4, 12, 10)
 	body.add_child(grid)
@@ -1097,7 +1102,9 @@ func _screen_companion() -> void:
 func _item_name(id: String) -> String:
 	var names := {"scrap": "хлам", "circuits": "электроника", "water": "вода",
 		"food": "еда", "stimpak": "стимпак", "radaway": "радавейн", "ammo": "патроны",
-		"fusion_core": "ядерный блок", "artifact": "артефакт"}
+		"fusion_core": "ядерный блок", "artifact": "артефакт",
+		"guild_stew": "похлёбка гильдии", "nyanta_tea": "чай Нянты",
+		"mana_potion": "зелье маны"}
 	return String(names.get(id, id))
 
 func _screen_codex() -> void:
@@ -1157,6 +1164,95 @@ func _screen_factions() -> void:
 
 ## Ежедневные поручения фракций — отдельная вкладка, чтобы не перегружать
 ## экран репутации.
+func _screen_guild() -> void:
+	var body := _open_modal("ГИЛЬДИЯ «%s»" % GuildManager.guild_name.to_upper())
+	body.add_child(UiKit.make_label(GuildManager.summary_line(), 17, UiKit.BORDER_GOLD))
+	var bar := ProgressBar.new()
+	bar.max_value = maxf(1.0, float(GuildManager.xp_to_next()))
+	bar.value = float(GuildManager.xp)
+	bar.custom_minimum_size = Vector2(500, 20)
+	bar.show_percentage = true
+	body.add_child(bar)
+	body.add_child(UiKit.make_wrapped(
+		"Опыт гильдии дают контракты, рейды и поручения. Уровень открывает "
+		+ "участников и места в отряде; здания дают постоянные бонусы.",
+		14, UiKit.TEXT_DIM))
+	body.add_child(UiKit.make_label("Казна гильдии: %d крышек · доход %d/сбор" % [
+		GuildManager.gold, GuildManager.daily_income()], 14, UiKit.TEXT_BLUE))
+	var gold_row := UiKit.make_hbox(10)
+	body.add_child(gold_row)
+	var dep := UiKit.make_button("ВНЕСТИ 100", Vector2(200, 48))
+	dep.pressed.connect(func() -> void:
+		GuildManager.deposit(100)
+		open_screen("guild"))
+	gold_row.add_child(dep)
+	var wd := UiKit.make_button("СНЯТЬ 100", Vector2(200, 48))
+	wd.pressed.connect(func() -> void:
+		GuildManager.withdraw(100)
+		open_screen("guild"))
+	gold_row.add_child(wd)
+	var inc := UiKit.make_button("СОБРАТЬ ДОХОД", Vector2(240, 48))
+	inc.pressed.connect(func() -> void:
+		GuildManager.collect_income()
+		open_screen("guild"))
+	gold_row.add_child(inc)
+
+	body.add_child(UiKit.make_label("УЧАСТНИКИ  %d / %d" % [GuildManager.members.size(),
+		GuildManager.population_slots()], 16, UiKit.TEXT_GREEN))
+	for m in GuildManager.MEMBERS:
+		var joined := GuildManager.has_member(String(m["id"]))
+		var row := UiKit.make_hbox(10)
+		body.add_child(row)
+		row.add_child(UiKit.make_label(("✔ " if joined else "✖ ") + String(m["name"]), 14,
+			UiKit.TEXT_MAIN if joined else UiKit.TEXT_DIM))
+		row.add_child(UiKit.make_label("%s · %s" % [String(m["role"]), String(m["class"])], 13,
+			UiKit.TEXT_DIM))
+		var perk := UiKit.make_label(String(m["perk"]) if joined
+			else "вступит на уровне %d" % int(m["join_level"]), 13,
+			UiKit.TEXT_GREEN if joined else UiKit.TEXT_DIM)
+		perk.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		row.add_child(perk)
+
+	body.add_child(UiKit.make_label("ЗДАНИЯ ГИЛЬДИИ", 16, UiKit.BORDER_AMBER))
+	var grid := UiKit.make_grid(2, 10, 8)
+	body.add_child(grid)
+	for bid in GuildManager.BUILDINGS.keys():
+		var data: Dictionary = GuildManager.BUILDINGS[bid]
+		var built := GuildManager.has_building(String(bid))
+		var card := UiKit.make_panel(Color(0.05, 0.06, 0.05, 0.92) if built
+			else Color(0.04, 0.04, 0.04, 0.85))
+		card.custom_minimum_size = Vector2(430, 130)
+		grid.add_child(card)
+		var box := UiKit.make_vbox(3)
+		card.add_child(box)
+		box.add_child(UiKit.make_label(("✔ " if built else "") + String(data["name"]), 15,
+			UiKit.TEXT_GREEN if built else UiKit.TEXT_MAIN))
+		box.add_child(UiKit.make_wrapped(String(data["effect"]), 12, UiKit.TEXT_DIM))
+		if built:
+			box.add_child(UiKit.make_label("построено", 12, UiKit.TEXT_GREEN))
+		else:
+			var costs: Array[String] = []
+			for cid in (data["cost"] as Dictionary).keys():
+				costs.append("%s x%d" % [_item_name(String(cid)), int(data["cost"][cid])])
+			box.add_child(UiKit.make_label(", ".join(PackedStringArray(costs)), 12,
+				UiKit.TEXT_MAIN))
+			var btn := UiKit.make_button("ПОСТРОИТЬ", Vector2(200, 44))
+			btn.disabled = not GuildManager.can_build(String(bid))
+			var bid_copy: String = String(bid)
+			btn.pressed.connect(func() -> void:
+				GuildManager.build(bid_copy)
+				open_screen("guild"))
+			box.add_child(btn)
+	var raid_btn := UiKit.make_button("НАЧАТЬ РЕЙД «ОБОРОНА АКИБЫ»", Vector2(520, 56))
+	raid_btn.pressed.connect(func() -> void:
+		var raid := get_tree().get_first_node_in_group("raid")
+		if raid and raid.has_method("start"):
+			if raid.start():
+				close_modal()
+		else:
+			GameState.log_msg("Рейд проводится в лагере гильдии."))
+	body.add_child(raid_btn)
+
 func _screen_dailies() -> void:
 	var body := _open_modal("ЕЖЕДНЕВНЫЕ ПОРУЧЕНИЯ")
 	FactionManager.ensure_daily()
@@ -1448,6 +1544,7 @@ func _toggle_pause() -> void:
 		["НАПАРНИК", func() -> void: _from_pause("companion")],
 		["ПЕРКИ", func() -> void: _from_pause("perks")],
 		["ТОРГОВЕЦ", func() -> void: _from_pause("trader")],
+		["ГИЛЬДИЯ", func() -> void: _from_pause("guild")],
 		["СТАТИСТИКА", func() -> void: _from_pause("stats")],
 		["ПОРУЧЕНИЯ", func() -> void: _from_pause("dailies")],
 		["КРАФТ", func() -> void: _from_pause("craft")],

@@ -1,5 +1,5 @@
 ; Engine configuration file.
-; Игра: «Пепел Аппалачии» — Fallout 76 x Log Horizon, Android 16.
+; Игра: «Акиба: Край Земли» — Log Horizon x Fallout 76, Android 16.
 ; Файл можно перезаписать из Godot: tools/SetupProject.gd (Ctrl+Shift+X).
 ;
 ; Запуск: откройте этот project.godot в Godot 4.7.2 и нажмите F5.
@@ -8,7 +8,7 @@ config_version=5
 
 [application]
 
-config/name="Пепел Аппалачии (F76 x Log Horizon)"
+config/name="Акиба: Край Земли (Log Horizon)"
 config/description="Мобильная выживалка в стиле Fallout 76 и Log Horizon. Android 16, Vulkan Mobile."
 run/main_scene="res://scenes/ui/MainMenu.tscn"
 config/features=PackedStringArray("4.7", "Mobile")
@@ -27,6 +27,7 @@ ProfessionManager="*res://autoload/ProfessionManager.gd"
 QuestManager="*res://autoload/QuestManager.gd"
 PerkManager="*res://autoload/PerkManager.gd"
 StatsManager="*res://autoload/StatsManager.gd"
+GuildManager="*res://autoload/GuildManager.gd"
 SaveManager="*res://autoload/SaveManager.gd"
 PerfDirector="*res://autoload/PerfDirector.gd"
 AudioDirector="*res://autoload/AudioDirector.gd"

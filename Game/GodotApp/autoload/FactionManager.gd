@@ -170,6 +170,9 @@ func claim_daily(task_id: String) -> bool:
 				GameState.add_item(String(key), int(reward[key]))
 		add_rep(String(task["faction"]), 25)
 		GameState.log_msg("Поручение выполнено: «%s»" % String(task["title"]))
+		var guild := get_node_or_null("/root/GuildManager")
+		if guild and guild.has_method("add_xp"):
+			guild.add_xp(40)
 		AudioDirector.play("levelup")
 	return true
 

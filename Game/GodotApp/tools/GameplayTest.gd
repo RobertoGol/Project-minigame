@@ -38,7 +38,7 @@ func _initialize() -> void:
 		elif path.ends_with("VehicleBase.gd") or path.ends_with("Heli.gd"):
 			vehicles.append(n)
 
-	print("=== GAMEPLAY TEST (Пепел Аппалачии) ===")
+	print("=== GAMEPLAY TEST (Акиба: Край земли) ===")
 	_check("Игрок существует", player != null)
 	_check("Враги заспавнены (>=5)", enemies.size() >= 5, "count=%d" % enemies.size())
 	_check("Лут заспавнен", loots.size() >= 5, "count=%d" % loots.size())

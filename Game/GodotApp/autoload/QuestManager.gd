@@ -1,6 +1,6 @@
 extends Node
 
-## Цепочка заданий «Пепел Аппалачии» (Log Horizon: контракты гильдии).
+## Цепочка контрактов гильдии «Акиба» (Log Horizon).
 ##
 ## Каждое задание считает события одного типа:
 ##   kills, builds, crafts, waves, artifacts, boss.
@@ -127,6 +127,12 @@ func _complete(id: String) -> void:
 	if rep is Array and rep.size() == 2:
 		FactionManager.add_rep(String(rep[0]), int(rep[1]))
 	GameState.log_msg("ЗАДАНИЕ ВЫПОЛНЕНО: «%s»" % String(quest["title"]))
+	# Контракты — основной источник опыта гильдии (Log Horizon).
+	var guild_xp := 60 + int(quest["goal"]) * 10
+	var guild := get_node_or_null("/root/GuildManager")
+	if guild and guild.has_method("add_xp"):
+		guild_xp = int(float(guild_xp) * (1.0 + guild.building_bonus("guild_xp")))
+		guild.add_xp(guild_xp)
 	AudioDirector.play("levelup")
 	emit_signal("quest_completed", id)
 	var next_id := String(quest.get("next", ""))

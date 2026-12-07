@@ -14,6 +14,13 @@ const RECIPES := {
 	"water": {"name": "Очищенная вода", "cost": {"scrap": 1}, "give": {"water": 1}},
 	"food": {"name": "Консервы", "cost": {"scrap": 2}, "give": {"food": 1}},
 	"circuits": {"name": "Электроника", "cost": {"scrap": 4}, "give": {"circuits": 1}},
+	# Кухня Нянты (Log Horizon): еда восстанавливает больше, чем консервы.
+	"guild_stew": {"name": "Похлёбка гильдии", "cost": {"food": 2, "water": 1},
+		"give": {"food": 1}, "bonus": "вкуснее консервов"},
+	"nyanta_tea": {"name": "Чай Нянты", "cost": {"water": 2, "food": 1},
+		"give": {"water": 1}, "bonus": "меньше радиации в воде"},
+	"mana_potion": {"name": "Зелье маны", "cost": {"circuits": 1, "scrap": 2},
+		"give": {"circuits": 0}, "bonus": "+30 MP при использовании"},
 }
 
 const WB := preload("res://core/WorldBuilder.gd")
@@ -71,6 +78,13 @@ func craft(recipe_id: String) -> bool:
 	for id in recipe["give"].keys():
 		GameState.add_item(id, int(recipe["give"][id]))
 	GameState.add_xp(5)
+	if recipe_id == "mana_potion":
+		GameState.mp = minf(GameState.max_mp, GameState.mp + 30.0)
+		GameState.log_msg("Зелье маны: +30 MP.")
+	if recipe_id == "guild_stew":
+		GameState.hunger = minf(100.0, GameState.hunger + 20.0)
+	if recipe_id == "nyanta_tea":
+		GameState.thirst = minf(100.0, GameState.thirst + 20.0)
 	QuestManager.register_craft(recipe_id)
 	StatsManager.register_craft()
 	FactionManager.register_daily("crafts")
@@ -80,7 +94,7 @@ func craft(recipe_id: String) -> bool:
 
 ## Перк «Оружейник» снижает цену крафта и улучшений.
 static func discounted(cost: Dictionary) -> Dictionary:
-	var mult := 1.0 - PerkManager.bonus("craft_cost")
+	var mult := 1.0 - PerkManager.bonus("craft_cost") - GuildManager.building_bonus("craft")
 	var out := {}
 	for id in cost.keys():
 		out[id] = maxi(1, int(round(float(cost[id]) * mult)))

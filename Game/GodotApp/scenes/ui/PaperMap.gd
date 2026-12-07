@@ -157,9 +157,9 @@ func _draw_rivers(r: Rect2) -> void:
 		var y := r.position.y + r.size.y * (0.72 - 0.22 * sin(t * PI * 1.6))
 		pts.append(Vector2(x, y))
 	draw_polyline(pts, Color(0.30, 0.42, 0.50, 0.55), 3.0)
-	# Подпись реки «Аппалачия» вдоль линии.
+	# Подпись реки вдоль чернильной линии.
 	_draw_hand_text(Vector2(r.position.x + r.size.x * 0.42, r.position.y + r.size.y * 0.60),
-		"р. Аппалачия", 15, Color(0.26, 0.38, 0.46, 0.75), -0.12)
+		"р. Акиба", 15, Color(0.26, 0.38, 0.46, 0.75), -0.12)
 
 func _draw_landmarks(r: Rect2) -> void:
 	for lm in LANDMARKS:
@@ -170,7 +170,7 @@ func _draw_landmarks(r: Rect2) -> void:
 		_draw_hand_text(gp + Vector2(11, 5), String(lm[2]), 13, INK)
 	# Заголовок листа.
 	_draw_hand_text(Vector2(r.position.x + r.size.x * 0.5, r.position.y + 30.0),
-		"АППАЛАЧИЯ · сектор 76", 22, INK, 0.0)
+		"АКИБА · ЭЛЬДОРЕС", 22, INK, 0.0)
 	draw_line(Vector2(r.position.x + r.size.x * 0.28, r.position.y + 40.0),
 		Vector2(r.position.x + r.size.x * 0.72, r.position.y + 40.0), INK, 2.0)
 	# Масштаб.

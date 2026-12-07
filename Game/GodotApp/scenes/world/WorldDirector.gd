@@ -24,6 +24,8 @@ const AnomalyScript := preload("res://scenes/props/RadiationAnomaly.gd")
 const CompanionScript := preload("res://scenes/player/Companion.gd")
 const TraderScript := preload("res://scenes/props/Trader.gd")
 const EventSiteScript := preload("res://scenes/props/WorldEventSite.gd")
+const GuildHallScript := preload("res://scenes/props/GuildHall.gd")
+const RaidScript := preload("res://scenes/ui/RaidController.gd")
 
 @export_enum("camp", "ruins") var profile: String = "camp"
 @export var enemy_count: int = 5
@@ -70,6 +72,7 @@ func _ready() -> void:
 	_spawn_companion()
 	_spawn_anomalies()
 	_spawn_events()
+	_spawn_guild_hall()
 	if spawn_boss:
 		_spawn_boss()
 	_set_day_time(day_time)
@@ -183,6 +186,18 @@ func _spawn_builder() -> void:
 	add_child(builder)
 	builder.bind_player(get_tree().get_first_node_in_group("player") as Node3D)
 	builder.restore()
+
+func _spawn_guild_hall() -> void:
+	if profile != "camp":
+		return
+	var hall := GuildHallScript.new()
+	hall.name = "GuildHall"
+	hall.position = Vector3(-12.0, 0.0, -1.0)
+	hall.rotation.y = 0.35
+	add_child(hall)
+	var raid := RaidScript.new()
+	raid.name = "RaidController"
+	add_child(raid)
 
 func _spawn_events() -> void:
 	if profile == "camp":
