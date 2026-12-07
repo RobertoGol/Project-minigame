@@ -22,6 +22,7 @@ const HeliScript := preload("res://scenes/vehicles/Heli.gd")
 const BuilderScript := preload("res://scenes/props/CampBuilder.gd")
 const AnomalyScript := preload("res://scenes/props/RadiationAnomaly.gd")
 const CompanionScript := preload("res://scenes/player/Companion.gd")
+const TraderScript := preload("res://scenes/props/Trader.gd")
 
 @export_enum("camp", "ruins") var profile: String = "camp"
 @export var enemy_count: int = 5
@@ -129,6 +130,12 @@ func _spawn_interactables() -> void:
 		car.position = Vector3(-9.0, 0.2, 4.0)
 		car.rotation.y = 1.2
 		add_child(car)
+
+		var trader := TraderScript.new()
+		trader.name = "Trader"
+		trader.position = Vector3(-8.2, 0.0, 6.4)
+		trader.rotation.y = 0.5
+		add_child(trader)
 
 		var heli := HeliScript.new()
 		heli.name = "Вертолёт"

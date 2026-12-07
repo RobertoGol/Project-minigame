@@ -264,13 +264,15 @@ func reset_progress() -> void:
 	# Новая игра начинается с чистого мета-прогресса.
 	var tree := Engine.get_main_loop() as SceneTree
 	if tree:
-		for name in ["FactionManager", "CodexManager", "QuestManager"]:
+		for name in ["FactionManager", "CodexManager", "QuestManager", "PerkManager",
+				"StatsManager"]:
 			var node := tree.root.get_node_or_null(name)
 			if node and node.has_method("reset"):
 				node.reset()
 
 func recalculate_stats() -> void:
-	max_hp = 80.0 + float(special["E"]) * 10.0 + float(level - 1) * 5.0
+	max_hp = 80.0 + float(special["E"]) * 10.0 + float(level - 1) * 5.0 \
+		+ _perk_bonus("max_hp")
 	max_ap = 70.0 + float(special["A"]) * 10.0 + float(level - 1) * 3.0
 	max_mp = 50.0 + float(special["I"]) * 10.0 + float(level - 1) * 3.0
 	hp = minf(hp, max_hp)
@@ -290,7 +292,7 @@ func set_crouch(state: bool) -> void:
 	emit_signal("stealth_changed", is_crouching)
 
 func add_rads(amount: float) -> void:
-	rads = clampf(rads + amount, 0.0, max_hp - 10.0)
+	rads = clampf(rads + amount * _perk_rad_mult(), 0.0, max_hp - 10.0)
 	if hp > effective_max_hp():
 		hp = effective_max_hp()
 	emit_signal("stats_updated")
@@ -306,7 +308,7 @@ func heal(amount: float) -> void:
 	emit_signal("stats_updated")
 
 func damage_player(amount: float) -> void:
-	hp = maxf(0.0, hp - amount)
+	hp = maxf(0.0, hp - amount * _perk_armor_mult())
 	emit_signal("stats_updated")
 	emit_signal("player_hit")
 	if hp <= 0.0:
@@ -314,6 +316,7 @@ func damage_player(amount: float) -> void:
 
 func _on_death() -> void:
 	log_msg("Вы потеряли сознание... Возрождение у костра лагеря.")
+	StatsManager.register_death()
 	hp = maxf(25.0, effective_max_hp() * 0.25)
 	rads = minf(rads, 20.0)
 	hunger = maxf(hunger, 40.0)
@@ -329,8 +332,9 @@ func use_stimpak() -> bool:
 		log_msg("HP уже полны.")
 		return false
 	inventory["stimpak"] = int(inventory["stimpak"]) - 1
-	heal(45.0)
-	log_msg("Стимпак: +45 HP.")
+	var healed := 45.0 * (1.0 + _perk_bonus("stimpak"))
+	heal(healed)
+	log_msg("Стимпак: +%d HP." % int(healed))
 	return true
 
 func use_radaway() -> bool:
@@ -372,10 +376,15 @@ func drink_water() -> bool:
 
 func add_gold(amount: int) -> void:
 	gold += amount
+	var tree := Engine.get_main_loop() as SceneTree
+	var stats := tree.root.get_node_or_null("StatsManager") if tree and tree.root else null
+	if stats and stats.has_method("register_caps"):
+		stats.register_caps(amount)
 	emit_signal("stats_updated")
 
 func add_xp(amount: int) -> void:
-	xp += amount
+	# Перк «Наука» даёт +10% опыта.
+	xp += int(round(float(amount) * (1.0 + _perk_bonus("xp"))))
 	var leveled := false
 	while xp >= xp_to_next:
 		xp -= xp_to_next
@@ -534,6 +543,31 @@ func apply_character_data(data: Dictionary) -> void:
 	emit_signal("stats_updated")
 	emit_signal("quest_updated")
 
+# ---------------------------------------------------------------- перки
+
+## GameState грузится раньше PerkManager, поэтому эффекты читаются через
+## безопасные обёртки: до готовности менеджера эффект просто равен нулю.
+
+func _has_managers() -> bool:
+	var tree := Engine.get_main_loop() as SceneTree
+	return tree != null and tree.root != null \
+		and tree.root.get_node_or_null("PerkManager") != null
+
+func _perk_bonus(effect: String) -> float:
+	var tree := Engine.get_main_loop() as SceneTree
+	if tree == null or tree.root == null:
+		return 0.0
+	var perk := tree.root.get_node_or_null("PerkManager")
+	if perk and perk.has_method("bonus"):
+		return perk.bonus(effect)
+	return 0.0
+
+func _perk_armor_mult() -> float:
+	return clampf(1.0 - _perk_bonus("armor"), 0.5, 1.0)
+
+func _perk_rad_mult() -> float:
+	return clampf(1.0 - _perk_bonus("rad_resist"), 0.1, 1.0)
+
 # ---------------------------------------------------------------- мета-прогресс
 
 ## Фракции, Кодекс, Профессии и Задания живут в своих автозагрузках.
@@ -545,7 +579,8 @@ func _meta_data() -> Dictionary:
 	if tree == null:
 		return {}
 	var out := {}
-	for name in ["FactionManager", "CodexManager", "ProfessionManager", "QuestManager"]:
+	for name in ["FactionManager", "CodexManager", "ProfessionManager", "QuestManager",
+			"PerkManager", "StatsManager"]:
 		var node := tree.root.get_node_or_null(name)
 		if node and node.has_method("to_dict"):
 			out[name] = node.to_dict()

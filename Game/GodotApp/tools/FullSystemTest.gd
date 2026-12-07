@@ -19,6 +19,8 @@ const REQUIRED_SCRIPTS := [
 	"res://autoload/CodexManager.gd",
 	"res://autoload/ProfessionManager.gd",
 	"res://autoload/QuestManager.gd",
+	"res://autoload/PerkManager.gd",
+	"res://autoload/StatsManager.gd",
 	"res://autoload/SaveManager.gd",
 	"res://autoload/PerfDirector.gd",
 	"res://autoload/AudioDirector.gd",
@@ -36,6 +38,7 @@ const REQUIRED_SCRIPTS := [
 	"res://scenes/props/Buildable.gd",
 	"res://scenes/props/CampBuilder.gd",
 	"res://scenes/props/RadiationAnomaly.gd",
+	"res://scenes/props/Trader.gd",
 	"res://scenes/player/Companion.gd",
 	"res://scenes/vehicles/VehicleBase.gd",
 	"res://scenes/vehicles/Heli.gd",
@@ -97,7 +100,7 @@ func _check_settings() -> void:
 func _check_autoloads() -> void:
 	for auto_name in ["GameState", "SurvivalManager", "VatsManager", "ProfileManager",
 			"FactionManager", "CodexManager", "ProfessionManager", "QuestManager",
-			"SaveManager", "PerfDirector", "AudioDirector"]:
+			"PerkManager", "StatsManager", "SaveManager", "PerfDirector", "AudioDirector"]:
 		_check("Автозагрузка %s подключена" % auto_name,
 			root.get_node_or_null(auto_name) != null)
 
@@ -176,6 +179,69 @@ func _check_logic() -> void:
 	_check("Workbench: крафт стимпака", bench.craft("stimpak")
 		and int(GameState.inventory["stimpak"]) == stim + 1)
 	bench.free()
+
+	# Перки
+	GameState.special["S"] = 9
+	GameState.special["E"] = 9
+	GameState.special["C"] = 9
+	GameState.special["I"] = 9
+	PerkManager.reset()
+	GameState.recalculate_stats()
+	var base_hp := GameState.max_hp
+	_check("PerkManager: 20 перков в 5 ветках", PerkManager.PERKS.size() == 20
+		and PerkManager.BRANCHES.size() == 5)
+	GameState.special["I"] = 1
+	_check("PerkManager: не хватает SPECIAL — карта закрыта",
+		not PerkManager.is_available("science") and not PerkManager.equip("science"))
+	GameState.special["I"] = 9
+	_check("PerkManager: карта надевается", PerkManager.equip("lifegiver")
+		and PerkManager.is_equipped("lifegiver"))
+	_check("PerkManager: перк повышает максимум HP", GameState.max_hp > base_hp,
+		"%.0f -> %.0f" % [base_hp, GameState.max_hp])
+	PerkManager.equip("brute")
+	_check("PerkManager: урон вырос от перка", PerkManager.damage_mult(true) > 1.1)
+	PerkManager.equip("ironclad")
+	GameState.hp = 5000.0
+	GameState.damage_player(100.0)
+	_check("PerkManager: броня снижает урон", GameState.hp > 400.0, "hp=%.0f" % GameState.hp)
+	PerkManager.unequip("ironclad")
+	_check("PerkManager: карту можно снять", not PerkManager.is_equipped("ironclad"))
+	_check("PerkManager: лимит ячеек в ветке",
+		PerkManager.branch_slots("S") <= PerkManager.MAX_SLOTS)
+
+	# Торговля
+	var trader_script = load("res://scenes/props/Trader.gd")
+	var trader = trader_script.new()
+	root.add_child(trader)
+	await process_frame
+	GameState.gold = 500
+	GameState.inventory["stimpak"] = 0
+	var price := trader.buy_price("stimpak")
+	_check("Торговец: покупка стимпака", trader.buy("stimpak")
+		and int(GameState.inventory["stimpak"]) >= 1 and GameState.gold <= 500 - price)
+	GameState.special["C"] = 9
+	PerkManager.equip("hard_bargain")
+	var discounted := trader.buy_price("stimpak")
+	_check("Торговец: перк даёт скидку", PerkManager.is_equipped("hard_bargain")
+		and discounted <= price, "%d vs %d" % [discounted, price])
+	PerkManager.unequip("hard_bargain")
+	GameState.inventory["scrap"] = 5
+	var gold_before := GameState.gold
+	_check("Торговец: продажа хлама", trader.sell("scrap") and GameState.gold > gold_before)
+	trader.queue_free()
+
+	# Статистика
+	StatsManager.reset()
+	var kills_before := StatsManager.kills
+	StatsManager.register_kill(false)
+	StatsManager.register_build()
+	StatsManager.register_craft()
+	_check("StatsManager: счётчики растут", StatsManager.kills == kills_before + 1
+		and StatsManager.buildings_placed >= 1 and StatsManager.items_crafted >= 1)
+	_check("StatsManager: 9 достижений", StatsManager.achievements().size() == 9)
+	_check("StatsManager: «Первая кровь» получена", StatsManager.kills >= 1
+		and bool(StatsManager.achievements()[0]["done"]))
+	PerkManager.reset()
 
 	# Квесты
 	QuestManager.reset()

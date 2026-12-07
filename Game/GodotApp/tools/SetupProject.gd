@@ -60,6 +60,8 @@ func _initialize() -> void:
 		["CodexManager", "*res://autoload/CodexManager.gd"],
 		["ProfessionManager", "*res://autoload/ProfessionManager.gd"],
 		["QuestManager", "*res://autoload/QuestManager.gd"],
+		["PerkManager", "*res://autoload/PerkManager.gd"],
+		["StatsManager", "*res://autoload/StatsManager.gd"],
 		["SaveManager", "*res://autoload/SaveManager.gd"],
 		["PerfDirector", "*res://autoload/PerfDirector.gd"],
 		["AudioDirector", "*res://autoload/AudioDirector.gd"],

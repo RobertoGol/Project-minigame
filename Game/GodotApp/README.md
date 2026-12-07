@@ -48,6 +48,9 @@ godot --path Game/GodotApp
 | Задания | цепочка из 6 контрактов гильдии (убийства → стройка → крафт → оборона → артефакт → босс), награды XP/крышки/предметы/репутация |
 | Аномалии | радиационные разломы с уроном по RAD и артефактом в центре (+2 электроники), счётчик Гейгера |
 | Напарник | «Писец»: идёт следом, сам бьёт мутантов, тянет агро, падает и поднимается стимпаком, прячется в транспорте |
+| Перки | 20 карт в 5 ветках SPECIAL (сила/восприятие/выносливость/харизма/интеллект), до 3 надеты; влияют на урон, броню, радиацию, крафт, лут, торговлю, опыт, напарника. «Модуль перка» у торговца открывает карту вне уровня SPECIAL |
+| Торговец | прилавок у каравана: покупка/продажа ресурсов на крышки, скидка от перка «Твёрдый торг», «продать весь хлам» |
+| Статистика | счётчики убийств/боссов/смертей/крафта/строек/артефактов/крышек/метров/времени и 9 достижений рейдера |
 | Мир | процедурные лагерь и руины, MultiMesh-трава и камни, цикл дня/ночи, рад-бури и пепел |
 | Транспорт | машина-караван и вертолёт (летает), управление с того же стика |
 | RPG | SPECIAL, уровни/опыт, профессии → специализации, репутация 3 фракций, Кодекс мутантов |
@@ -132,17 +135,18 @@ Game/GodotApp/
 ├── project.godot          настройки Android 16 (mobile-рендерер, 30 Гц физика)
 ├── export_presets.cfg     пресет Android: API 36, arm64-v8a, landscape
 ├── autoload/              GameState, Survival, Vats, Profile, Faction, Codex,
-│                          Profession, Quest, Save, Perf, Audio (11 автозагрузок)
+│                          Profession, Quest, Perk, Stats, Save, Perf, Audio (13 автозагрузок)
 ├── core/
 │   ├── UiKit.gd           палитра Pip-Boy и фабрика тач-UI
 │   ├── WorldBuilder.gd    процедурные локации, кэш материалов/мешей, MultiMesh
 │   └── MobileControls.gd  стик + свайп камеры
 ├── scenes/
-│   ├── player/            Player.tscn/.gd (1/3 лицо), Hud.tscn/.gd (стик, кнопки, 13 экранов),
+│   ├── player/            Player.tscn/.gd (1/3 лицо), Hud.tscn/.gd (стик, кнопки, 16 экранов),
 │   │                      Companion.gd (напарник)
 │   ├── enemies/           Enemy.gd (4 типа), RaidBoss.gd (телеграф удара)
 │   ├── props/             LootItem, Workbench (крафт), CampCore (оборона), CampRestSpot,
-│   │                      Buildable.gd (4 постройки), CampBuilder.gd (сетка), RadiationAnomaly.gd
+│   │                      Buildable.gd (4 постройки), CampBuilder.gd (сетка), RadiationAnomaly.gd,
+│   │                      Trader.gd (прилавок и экономика)
 │   ├── vehicles/          VehicleBase.gd, Heli.gd
 │   ├── world/             WorldDirector.gd + Camp.tscn, Ruins.tscn
 │   └── ui/                MainMenu, CharacterCreate, WorldMap, MenuBackground

@@ -58,7 +58,7 @@ func _ready() -> void:
 	add_to_group("buildable")
 	add_to_group("interactable")
 	var data: Dictionary = KINDS.get(kind, KINDS["wall"])
-	max_hp = float(data["hp"])
+	max_hp = float(data["hp"]) * (1.0 + PerkManager.bonus("build_hp"))
 	hp = max_hp
 	_build_visual(data)
 	if kind == "turret" or kind == "purifier":
@@ -149,7 +149,7 @@ func _tick() -> void:
 			_turret_timer = 0.0
 			_shoot()
 	elif kind == "purifier":
-		_purifier_timer += 1.0
+		_purifier_timer += 1.0 * maxf(1.0, PerkManager.bonus("purifier"))
 		if _purifier_timer >= 20.0:
 			_purifier_timer = 0.0
 			GameState.add_item("water", 1)

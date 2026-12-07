@@ -29,10 +29,15 @@ func _ready() -> void:
 		add_child(crate)
 
 func interact(_player: Node3D) -> void:
-	if scrap_amount > 0:
-		GameState.add_item("scrap", scrap_amount)
-	if ammo_amount > 0:
-		GameState.add_item("ammo", ammo_amount)
+	# Перки «Разборщик»/«Старатель» добавляют ресурсы в каждый ящик.
+	var scrap_extra := int(PerkManager.bonus("scrap_loot"))
+	var ammo_extra := int(PerkManager.bonus("ammo_loot"))
+	if scrap_amount > 0 or scrap_extra > 0:
+		GameState.add_item("scrap", scrap_amount + scrap_extra)
+	if ammo_amount > 0 or ammo_extra > 0:
+		GameState.add_item("ammo", ammo_amount + ammo_extra)
+	scrap_amount += scrap_extra
+	ammo_amount += ammo_extra
 	if bonus_item != "" and bonus_amount > 0:
 		GameState.add_item(bonus_item, bonus_amount)
 	GameState.log_msg("Лут: +%d хлама, +%d патронов%s" % [scrap_amount, ammo_amount,

@@ -394,6 +394,7 @@ func attack() -> void:
 	var base_dmg := 8.0 + float(GameState.special["S"]) * 1.4 + weapon_lvl * 3.0
 	if ProfessionManager.has_spec_bonus("weapon_dmg"):
 		base_dmg *= 1.15
+	base_dmg *= PerkManager.damage_mult(has_ammo)
 	if CodexManager.has_bonus("dmg_vs_mutant") and target and is_instance_valid(target):
 		base_dmg *= 1.1
 	if target and is_instance_valid(target):

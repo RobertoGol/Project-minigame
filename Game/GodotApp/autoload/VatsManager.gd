@@ -55,7 +55,8 @@ func _process(delta: float) -> void:
 	_drain_accum = 0.0
 
 func calculate_hit_chance(distance: float, part: String) -> int:
-	var base: float = 95.0 - distance * 2.2 + float(GameState.special["P"]) * 3.0
+	var base: float = 95.0 - distance * 2.2 + float(GameState.special["P"]) * 3.0 \
+		+ float(PerkManager.vats_bonus())
 	var mod: float = float(PART_MODIFIERS.get(part, PART_MODIFIERS["torso"])["chance_mod"])
 	return clampi(int(base * mod), 5, 95)
 

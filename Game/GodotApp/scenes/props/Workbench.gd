@@ -62,21 +62,34 @@ func craft(recipe_id: String) -> bool:
 	if not RECIPES.has(recipe_id):
 		return false
 	var recipe: Dictionary = RECIPES[recipe_id]
-	if not GameState.spend_items(recipe["cost"]):
+	var cost := _discounted(recipe["cost"])
+	if not GameState.spend_items(cost):
 		GameState.log_msg("Недостаточно материалов для «%s»." % recipe["name"])
 		return false
 	for id in recipe["give"].keys():
 		GameState.add_item(id, int(recipe["give"][id]))
 	GameState.add_xp(5)
 	QuestManager.register_craft(recipe_id)
+	StatsManager.register_craft()
 	GameState.log_msg("Создано: %s." % recipe["name"])
 	AudioDirector.play("ui")
 	return true
 
+## Перк «Оружейник» снижает цену крафта и улучшений.
+static func discounted(cost: Dictionary) -> Dictionary:
+	var mult := 1.0 - PerkManager.bonus("craft_cost")
+	var out := {}
+	for id in cost.keys():
+		out[id] = maxi(1, int(round(float(cost[id]) * mult)))
+	return out
+
+func _discounted(cost: Dictionary) -> Dictionary:
+	return discounted(cost)
+
 func upgrade_gear(kind: String) -> bool:
 	var key := "weapon_lvl" if kind == "weapon" else "armor_lvl"
 	var lvl := int(GameState.equipment.get(key, 1))
-	var cost := {"scrap": 10 * lvl, "circuits": lvl}
+	var cost: Dictionary = _discounted({"scrap": 10 * lvl, "circuits": lvl})
 	if not GameState.spend_items(cost):
 		GameState.log_msg("Нужно %d хлама и %d электроники." % [10 * lvl, lvl])
 		return false

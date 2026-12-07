@@ -138,6 +138,9 @@ func interact(player: Node3D) -> void:
 	GameState.add_item("circuits", 2)
 	GameState.add_xp(30)
 	QuestManager.register_artifact()
+	StatsManager.register_artifact()
+	if PerkManager.has("circuits"):
+		GameState.add_item("circuits", 1)
 	FactionManager.add_rep("free_stalkers", 15)
 	AudioDirector.play("loot")
 	GameState.log_msg("Артефакт «%s» добыт! (+2 электроники)" % artifact_name)

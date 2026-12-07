@@ -156,7 +156,7 @@ func revive() -> void:
 		GameState.log_msg("Нужен 1 стимпак, чтобы поднять напарника.")
 		return
 	GameState.take_item("stimpak", 1)
-	hp = max_hp * 0.6
+	hp = minf(max_hp, max_hp * (0.6 + PerkManager.bonus("companion")))
 	down = false
 	_body.rotation.z = 0.0
 	if _label:

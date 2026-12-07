@@ -313,6 +313,7 @@ func _build_top_buttons() -> void:
 			["КАРТА", func() -> void: open_screen("map")],
 			["ЗАДАНИЯ", func() -> void: open_screen("quests")],
 			["СТРОЙКА", func() -> void: open_screen("build")],
+			["ПЕРКИ", func() -> void: open_screen("perks")],
 			["НАПАРНИК", func() -> void: open_screen("companion")],
 		],
 		[
@@ -321,6 +322,7 @@ func _build_top_buttons() -> void:
 			["КОДЕКС", func() -> void: open_screen("codex")],
 			["ФРАКЦИИ", func() -> void: open_screen("factions")],
 			["ПРОФЕССИЯ", func() -> void: open_screen("professions")],
+			["ТОРГОВЕЦ", func() -> void: open_screen("trader")],
 		],
 	]
 	for row_items in rows:
@@ -581,6 +583,9 @@ func open_screen(screen_id: String) -> void:
 		"craft": open_craft(null)
 		"save": _screen_save()
 		"quests": _screen_quests()
+		"perks": _screen_perks()
+		"trader": _screen_trader()
+		"stats": _screen_stats()
 		"build": open_build()
 		"companion": _screen_companion()
 
@@ -734,6 +739,167 @@ func _screen_skills() -> void:
 	body.add_child(UiKit.make_label("Заряд Сверхнавыка: %d%%" % int(ProfessionManager.overskill_charge),
 		14, UiKit.TEXT_BLUE))
 	body.add_child(charge)
+	body.add_child(UiKit.make_label(PerkManager.summary_line(), 14, UiKit.TEXT_DIM))
+	var perks_btn := UiKit.make_button("ОТКРЫТЬ ПЕРКИ", Vector2(300, 54))
+	perks_btn.pressed.connect(func() -> void: open_screen("perks"))
+	body.add_child(perks_btn)
+
+func _screen_perks() -> void:
+	var body := _open_modal("ПЕРКИ (СИСТЕМА SPECIAL)")
+	var used := GameState.equipped_perks.size()
+	body.add_child(UiKit.make_wrapped(
+		"Карты открываются уровнем SPECIAL: каждая ветка даёт ячейку за каждые "
+		+ "2 очка. Надеть можно до %d карт, по одной на ветку. Эффекты "
+		+ "складываются: урон, броня, радиация, крафт, лут, торговля." % PerkManager.MAX_SLOTS,
+		14, UiKit.TEXT_DIM))
+	body.add_child(UiKit.make_label("Надето %d / %d" % [used, PerkManager.MAX_SLOTS],
+		16, UiKit.BORDER_GOLD))
+	if used > 0:
+		var equipped_row := UiKit.make_hbox(8)
+		body.add_child(equipped_row)
+		for id in GameState.equipped_perks:
+			var chip := UiKit.make_button(String(PerkManager.PERKS[id]["name"]) + "  ✕",
+				Vector2(240, 44))
+			chip.add_theme_font_size_override("font_size", UiKit.fs(12))
+			var id_copy: String = String(id)
+			chip.pressed.connect(func() -> void:
+				PerkManager.unequip(id_copy)
+				open_screen("perks"))
+			equipped_row.add_child(chip)
+
+	for branch in PerkManager.BRANCHES.keys():
+		var sp := int(GameState.special.get(branch, 1))
+		body.add_child(UiKit.make_label("%s  (%d)  ячеек: %d" % [
+			String(PerkManager.BRANCHES[branch]), sp, PerkManager.branch_slots(String(branch))],
+			17, UiKit.TEXT_BLUE))
+		var grid := UiKit.make_grid(2, 10, 8)
+		body.add_child(grid)
+		for id in PerkManager.perks_by_branch(String(branch)):
+			var data: Dictionary = PerkManager.PERKS[id]
+			var available := PerkManager.is_available(String(id))
+			var equipped := PerkManager.is_equipped(String(id))
+			var card := UiKit.make_panel(Color(0.05, 0.06, 0.05, 0.92) if available
+				else Color(0.03, 0.03, 0.03, 0.7))
+			card.custom_minimum_size = Vector2(430, 150)
+			grid.add_child(card)
+			var box := UiKit.make_vbox(4)
+			card.add_child(box)
+			var state := "НАДЕТ" if equipped else ("НУЖНО %d %s" % [int(data["level"]),
+				String(branch)] if not available else "ДОСТУПЕН")
+			var state_color := UiKit.TEXT_GREEN if equipped else (
+				UiKit.TEXT_DIM if available else UiKit.TEXT_RED)
+			var name_text := String(data["name"])
+			if PerkManager.learned.has(String(id)):
+				name_text += "  (модуль)"
+			box.add_child(UiKit.make_label(name_text, 15,
+				UiKit.TEXT_MAIN if available else UiKit.TEXT_DIM))
+			box.add_child(UiKit.make_label(state, 12, state_color))
+			box.add_child(UiKit.make_wrapped(String(data["desc"]), 12,
+				UiKit.TEXT_DIM if available else UiKit.TEXT_DIM.darkened(0.3)))
+			if available:
+				var btn := UiKit.make_button("СНЯТЬ" if equipped else "НАДЕТЬ", Vector2(180, 44))
+				btn.disabled = not equipped and not PerkManager.can_equip(String(id))
+				var id_copy2: String = String(id)
+				btn.pressed.connect(func() -> void:
+					PerkManager.toggle(id_copy2)
+					open_screen("perks"))
+				box.add_child(btn)
+
+func _screen_trader() -> void:
+	var body := _open_modal("ТОРГОВЕЦ КАРАВАННОГО СОЮЗА")
+	var trader := get_tree().get_first_node_in_group("trader")
+	if trader == null:
+		body.add_child(UiKit.make_wrapped(
+			"Торговец ждёт у машины-каравана в лагере. Вернитесь в лагерь по карте.",
+			15, UiKit.TEXT_DIM))
+		return
+	var discount := int(PerkManager.bonus("trade") * 100.0)
+	body.add_child(UiKit.make_label("Крышек у вас: %d%s" % [GameState.gold,
+		"" if discount == 0 else "   (перк «Твёрдый торг»: -%d%%)" % discount],
+		17, UiKit.BORDER_GOLD))
+	body.add_child(UiKit.make_label("КУПИТЬ", 16, UiKit.TEXT_GREEN))
+	var grid := UiKit.make_grid(2, 10, 8)
+	body.add_child(grid)
+	for id in trader.STOCK.keys():
+		var data: Dictionary = trader.STOCK[id]
+		var price: int = trader.buy_price(String(id))
+		var card := UiKit.make_panel(Color(0.05, 0.06, 0.05, 0.92))
+		card.custom_minimum_size = Vector2(430, 96)
+		grid.add_child(card)
+		var row := UiKit.make_hbox(10)
+		card.add_child(row)
+		var col := UiKit.make_vbox(2)
+		col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		row.add_child(col)
+		col.add_child(UiKit.make_label(String(data["name"]), 15, UiKit.TEXT_MAIN))
+		col.add_child(UiKit.make_label("%d крышек" % price, 13,
+			UiKit.TEXT_GREEN if GameState.gold >= price else UiKit.TEXT_RED))
+		var buy := UiKit.make_button("КУПИТЬ", Vector2(160, 48))
+		buy.disabled = GameState.gold < price
+		var id_copy: String = String(id)
+		buy.pressed.connect(func() -> void:
+			trader.buy(id_copy)
+			open_screen("trader"))
+		row.add_child(buy)
+
+	body.add_child(UiKit.make_label("ПРОДАТЬ", 16, UiKit.BORDER_AMBER))
+	var sell_grid := UiKit.make_grid(2, 10, 8)
+	body.add_child(sell_grid)
+	for id in trader.BUYBACK.keys():
+		var have := int(GameState.inventory.get(String(id), 0))
+		if have <= 0:
+			continue
+		var price: int = trader.sell_price(String(id))
+		var card2 := UiKit.make_panel(Color(0.06, 0.05, 0.05, 0.92))
+		card2.custom_minimum_size = Vector2(430, 88)
+		sell_grid.add_child(card2)
+		var row2 := UiKit.make_hbox(10)
+		card2.add_child(row2)
+		var col2 := UiKit.make_vbox(2)
+		col2.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		row2.add_child(col2)
+		col2.add_child(UiKit.make_label("%s  (есть %d)" % [_item_name(String(id)), have],
+			14, UiKit.TEXT_MAIN))
+		col2.add_child(UiKit.make_label("+%d крышек" % price, 13, UiKit.TEXT_BLUE))
+		var sell := UiKit.make_button("ПРОДАТЬ", Vector2(160, 48))
+		var id_copy2: String = String(id)
+		sell.pressed.connect(func() -> void:
+			trader.sell(id_copy2)
+			open_screen("trader"))
+		row2.add_child(sell)
+	var scrap_btn := UiKit.make_button("ПРОДАТЬ ВЕСЬ ХЛАМ", Vector2(300, 52))
+	scrap_btn.pressed.connect(func() -> void:
+		trader.sell_all_scrap()
+		open_screen("trader"))
+	body.add_child(scrap_btn)
+
+func _screen_stats() -> void:
+	var body := _open_modal("СТАТИСТИКА РЕЙДЕРА")
+	body.add_child(UiKit.make_label("Достижения: %d из %d" % [
+		StatsManager.completed_achievements(), StatsManager.achievements().size()],
+		17, UiKit.BORDER_GOLD))
+	for row in StatsManager.rows():
+		var line := UiKit.make_hbox(10)
+		body.add_child(line)
+		var name_label := UiKit.make_label(String(row[0]), 14, UiKit.TEXT_DIM)
+		name_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		line.add_child(name_label)
+		line.add_child(UiKit.make_label(String(row[1]), 14, UiKit.TEXT_MAIN))
+	body.add_child(UiKit.make_label("ДОСТИЖЕНИЯ", 16, UiKit.TEXT_BLUE))
+	var grid := UiKit.make_grid(2, 10, 8)
+	body.add_child(grid)
+	for a in StatsManager.achievements():
+		var done := bool(a["done"])
+		var card := UiKit.make_panel(Color(0.06, 0.07, 0.05, 0.92) if done
+			else Color(0.03, 0.03, 0.03, 0.7))
+		card.custom_minimum_size = Vector2(430, 74)
+		grid.add_child(card)
+		var box := UiKit.make_vbox(2)
+		card.add_child(box)
+		box.add_child(UiKit.make_label(("✔  " if done else "·  ") + String(a["name"]), 15,
+			UiKit.TEXT_GREEN if done else UiKit.TEXT_DIM))
+		box.add_child(UiKit.make_wrapped(String(a["desc"]), 12,
+			UiKit.TEXT_MAIN if done else UiKit.TEXT_DIM))
 
 func _screen_quests() -> void:
 	var body := _open_modal("КОНТРАКТЫ ГИЛЬДИИ")
@@ -1095,6 +1261,9 @@ func _toggle_pause() -> void:
 		["ЗАДАНИЯ", func() -> void: _from_pause("quests")],
 		["СТРОЙКА C.A.M.P.", func() -> void: _from_pause("build")],
 		["НАПАРНИК", func() -> void: _from_pause("companion")],
+		["ПЕРКИ", func() -> void: _from_pause("perks")],
+		["ТОРГОВЕЦ", func() -> void: _from_pause("trader")],
+		["СТАТИСТИКА", func() -> void: _from_pause("stats")],
 		["КРАФТ", func() -> void: _from_pause("craft")],
 		["СОХРАНЕНИЯ", func() -> void: _from_pause("save")],
 		["НАСТРОЙКИ", func() -> void: _from_pause("settings")],
