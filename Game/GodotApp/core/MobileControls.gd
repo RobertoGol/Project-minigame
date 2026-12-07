@@ -38,10 +38,14 @@ func _ready() -> void:
 	resized.connect(_layout)
 	_layout()
 
+func viewport_size() -> Vector2:
+	var vp := get_viewport_rect().size
+	if vp.x < 10.0 or vp.y < 10.0:
+		return Vector2(1280, 720)
+	return vp
+
 func _layout() -> void:
-	var size_now := size
-	if size_now.x < 10.0:
-		size_now = get_viewport_rect().size
+	var size_now := viewport_size()
 	var margin := 34.0
 	var left_x := margin + STICK_RADIUS
 	if _invert_sticks:
@@ -70,7 +74,7 @@ func _draw() -> void:
 	draw_circle(_knob, KNOB_RADIUS, Color(0.95, 0.85, 0.55, 0.55))
 	draw_arc(_knob, KNOB_RADIUS, 0.0, TAU, 28, Color(1.0, 0.92, 0.70, 0.9), 2.5, true)
 	# Подсказка «куда смотреть»
-	var center := Vector2(size.x * 0.5, size.y * 0.5) if size.x > 10.0 else Vector2(640, 360)
+	var center := viewport_size() * 0.5
 	draw_line(center + Vector2(-16, 0), center + Vector2(16, 0), Color(1, 1, 1, 0.10), 2.0)
 	draw_line(center + Vector2(0, -16), center + Vector2(0, 16), Color(1, 1, 1, 0.10), 2.0)
 
@@ -84,8 +88,9 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func _handle_touch(t: InputEventScreenTouch) -> void:
 	var pos := t.position
-	var is_left_zone := pos.x < size.x * 0.5
-	var is_lower_zone := pos.y > size.y * 0.30
+	var vs := viewport_size()
+	var is_left_zone := pos.x < vs.x * 0.5
+	var is_lower_zone := pos.y > vs.y * 0.30
 	if _invert_sticks:
 		is_left_zone = not is_left_zone
 	if t.pressed:

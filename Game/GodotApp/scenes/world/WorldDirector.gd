@@ -38,9 +38,11 @@ var _core: Node3D
 var _defense_active: bool = false
 var _spawned: Array[Node] = []
 var _time_accum: float = 0.0
+var _wave_alive: int = 0
 
 func _ready() -> void:
 	add_to_group("camp_defense")
+	_detect_player()
 	rng.seed = 7601 if profile == "camp" else 7619
 	_build_environment()
 	WB.build_ground(self, 62.0, profile == "camp")
@@ -69,6 +71,14 @@ func _build_player_start() -> void:
 	marker.name = "Spawn"
 	marker.position = Vector3(0, 0.2, 8.0)
 	add_child(marker)
+
+func _detect_player() -> void:
+	var player := get_node_or_null("Player") as Node3D
+	if player:
+		player.add_to_group("player")
+		if profile != "camp":
+			# В руинах игрок появляется у входа, а не в центре арены.
+			player.global_position = Vector3(0, 0.6, 24)
 
 func spawn_point() -> Vector3:
 	if profile == "ruins":
@@ -265,13 +275,15 @@ func _next_wave(_player: Node3D) -> void:
 		var enemy := _spawn_enemy(pos, "supermutant" if _wave_index >= 3 else "scorched")
 		enemy.aggro = 30.0
 		enemy.died.connect(_on_wave_enemy_died)
+	_wave_alive += count
 	wave_started.emit(_wave_index)
 	GameState.log_msg("Волна %d/3: защитите ядро C.A.M.P.!" % _wave_index)
 
 func _on_wave_enemy_died(_enemy: Node3D) -> void:
 	if not _defense_active:
 		return
-	if get_tree().get_nodes_in_group("enemies").size() <= 1:
+	_wave_alive = maxi(0, _wave_alive - 1)
+	if _wave_alive <= 0:
 		wave_cleared.emit(_wave_index)
 		await get_tree().create_timer(1.6).timeout
 		if not is_inside_tree():

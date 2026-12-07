@@ -41,6 +41,7 @@ var _screens_visible: bool = false
 func _ready() -> void:
 	layer = 10
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	add_to_group("hud")
 	root = Control.new()
 	root.name = "HudRoot"
 	root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -55,6 +56,8 @@ func _ready() -> void:
 	_build_touch_controls()
 	_build_top_buttons()
 	_build_fps()
+	_fit_to_viewport()
+	get_viewport().size_changed.connect(_fit_to_viewport)
 
 	GameState.stats_updated.connect(_refresh_status)
 	GameState.message_logged.connect(_on_log)
@@ -66,6 +69,12 @@ func _ready() -> void:
 	_refresh_status()
 	_refresh_quest()
 	call_deferred("_bind_player")
+
+func _fit_to_viewport() -> void:
+	var vs := get_viewport().get_visible_rect().size
+	if controls and vs.x > 10.0:
+		controls.size = vs
+		controls._layout()
 
 func _bind_player() -> void:
 	player = get_tree().get_first_node_in_group("player") as Node3D

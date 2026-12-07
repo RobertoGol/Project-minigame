@@ -42,9 +42,6 @@ func interact(player: Node3D) -> void:
 	_defense_active = true
 	GameState.log_msg("Оборона C.A.M.P. запущена: 3 волны мутантов!")
 	emit_signal("defense_started")
-	var director := get_tree().get_first_node_in_group("camp_defense")
-	if director and director.has_method("start_defense"):
-		director.start_defense(player)
 
 func on_wave_cleared() -> void:
 	_defense_active = false

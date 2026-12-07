@@ -99,7 +99,7 @@ func add_aggro(amount: float) -> void:
 	aggro = maxf(0.0, aggro + amount)
 
 func take_damage(amount: float, part: String = "torso", aggro_gain: float = 20.0) -> void:
-	if hp <= 0.0:
+	if hp <= 0.0 or is_queued_for_deletion():
 		return
 	var dmg := amount
 	if part == "head":

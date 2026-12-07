@@ -528,6 +528,9 @@ func _on_hit() -> void:
 		tween.tween_property(camera, "h_offset", 0.0, 0.18)
 		tween.parallel().tween_property(camera, "v_offset", 0.0, 0.18)
 
+var invulnerable_time: float = 0.0
+
 func _on_died() -> void:
+	invulnerable_time = 2.0
 	global_position = Vector3(0, 0.6, 0)
 	velocity = Vector3.ZERO
