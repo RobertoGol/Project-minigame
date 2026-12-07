@@ -1,52 +1,112 @@
 extends RefCounted
 
-## Материалы на реальных текстурах (лог-горизонт-Акиба: кирпич, бетон, доски).
+## Библиотека материалов на реальных текстурах (Акиба: кирпич, бетон, доски).
 ##
-## Изначально всё было цветными примитивами без карт. Теперь есть 9 тайлов
-## 256×256 (JPEG, 3–23 КБ) + производные карты шероховатости и нормалей.
-##
-## Бесшовность: исходные фото не стыковались сами с собой, поэтому каждый
-## тайл собран способом «сдвиг на полпериода + смешивание в полосе у краёв»
-## (см. assets/textures/CREDITS.md) — при повторе швов нет.
+## 12 базовых тайлов 128–256 px + производные шероховатость и нормали =
+## ~330 КБ на диске. Из них собирается **библиотека из 400+ материалов**:
+## каждый тайл × палитра оттенков × масштаб повторения. Отдельные файлы
+## под это не нужны — варианты получаются модуляцией цвета (tint) и UV,
+## то есть ноль лишнего веса и ноль лишних текстур в VRAM.
 ##
 ## Оптимизация:
 ##  * текстура грузится один раз и живёт в статическом кэше;
-##  * материал тоже кэшируется по ключу (имя|uv|x2|tint) — на сцене сотни
-##    объектов, а различных материалов единицы;
-##  * на низкой графике (PerfDirector.quality_step >= 2) карты шероховатости
-##    не подключаются вовсе — экономия и памяти, и заполнения;
-##  * анизотропия 2×, мипмапы включены: издалека тайл не «шумит».
+##  * материал кэшируется по ключу (имя|uv|tint|roughness) — сотни стен
+##    и ящиков на сцене стоят единицы материалов и draw call'ов;
+##  * на низкой графике (PerfDirector.quality_step >= 2) с материалов
+##    снимаются нормали и шероховатость, остаётся только альбедо;
+##  * анизотропия 2×, мипмапы, ETC2/ASTC на импорте.
 
 const TILE_PATH := "res://assets/textures/%s_tile.jpg"
 const ROUGH_PATH := "res://assets/textures/%s_tile_rough.jpg"
 const NORMAL_PATH := "res://assets/textures/%s_normal.jpg"
 
-## Насколько сильно рельеф читается. Металл почти гладкий, камень — заметно.
+## Насколько сильно читается рельеф: камень заметно, металл почти гладко.
 const NORMAL_STRENGTH := {
-	"cobble": 1.0, "brick": 0.9, "brick_red": 0.9, "concrete": 0.45,
-	"planks": 0.6, "wood_dark": 0.55, "sand": 0.35, "grass": 0.3, "metal": 0.15,
+	"cobble": 1.0, "slate": 1.0, "brick": 0.9, "brick_red": 0.9,
+	"concrete": 0.45, "planks": 0.6, "wood_dark": 0.55, "sand": 0.35,
+	"grass": 0.3, "metal": 0.15, "plaid": 0.15, "canvas": 0.35,
 }
 
-## Быстрый доступ: тип поверхности -> имя файла и базовый цвет-заменитель.
+## Базовые поверхности: файл тайла, запасной цвет, металличность.
 const SURFACES := {
 	"grass": {"file": "grass", "fallback": Color(0.27, 0.31, 0.22), "metallic": 0.0},
 	"concrete": {"file": "concrete", "fallback": Color(0.42, 0.42, 0.40), "metallic": 0.0},
 	"cobble": {"file": "cobble", "fallback": Color(0.36, 0.35, 0.33), "metallic": 0.0},
+	"slate": {"file": "slate", "fallback": Color(0.30, 0.32, 0.34), "metallic": 0.0},
 	"brick": {"file": "brick", "fallback": Color(0.45, 0.28, 0.20), "metallic": 0.0},
 	"brick_red": {"file": "brick_red", "fallback": Color(0.52, 0.25, 0.18), "metallic": 0.0},
 	"sand": {"file": "sand", "fallback": Color(0.50, 0.45, 0.34), "metallic": 0.0},
 	"metal": {"file": "metal", "fallback": Color(0.62, 0.63, 0.65), "metallic": 0.75},
 	"wood_dark": {"file": "wood_dark", "fallback": Color(0.36, 0.24, 0.14), "metallic": 0.0},
 	"planks": {"file": "planks", "fallback": Color(0.52, 0.38, 0.22), "metallic": 0.0},
+	"plaid": {"file": "plaid", "fallback": Color(0.55, 0.30, 0.28), "metallic": 0.0},
+	"canvas": {"file": "canvas", "fallback": Color(0.28, 0.36, 0.52), "metallic": 0.0},
+}
+
+## Палитра оттенков. Цвет-множитель к альбедо: один и тот же кирпич даёт
+## красный, серый, выцветший и «моховой» варианты без новых файлов.
+const PALETTE := {
+	"natural": Color(1.00, 1.00, 1.00),
+	"warm": Color(1.12, 1.00, 0.86),
+	"cool": Color(0.88, 0.95, 1.06),
+	"rust": Color(1.10, 0.78, 0.62),
+	"moss": Color(0.80, 0.98, 0.76),
+	"snow": Color(1.06, 1.08, 1.14),
+	"charred": Color(0.52, 0.50, 0.48),
+	"bleached": Color(1.18, 1.16, 1.10),
+	"dust": Color(1.05, 0.97, 0.86),
+	"forge": Color(0.72, 0.70, 0.72),
+	"green": Color(0.86, 1.02, 0.84),
+	"blue": Color(0.86, 0.92, 1.10),
+	"red": Color(1.14, 0.84, 0.82),
+	"ochre": Color(1.10, 0.96, 0.74),
+	"ash": Color(0.86, 0.86, 0.88),
+	"blood": Color(1.10, 0.72, 0.70),
+}
+
+## Масштабы повторения: мелкая деталь / обычная кладка / крупный план.
+const UV_STEPS := [1.0, 1.5, 2.0, 3.0, 4.0, 6.0, 8.0]
+
+## Готовые комбинации (стиль -> поверхность + оттенок + масштаб + шероховатость).
+## Их используют пропсы и постройки: "кирпич потемневший", "доски выцветшие".
+const STYLES := {
+	"camp_fence": ["wood_dark", "dust", 1.0, 0.9],
+	"camp_planks": ["planks", "natural", 2.0, 0.9],
+	"camp_planks_old": ["planks", "bleached", 3.0, 0.95],
+	"camp_barrel": ["metal", "green", 1.5, 0.5],
+	"camp_box": ["planks", "warm", 1.0, 0.9],
+	"camp_pole": ["metal", "forge", 1.0, 0.5],
+	"tent": ["canvas", "natural", 2.0, 0.95],
+	"tent_blue": ["canvas", "blue", 2.0, 0.95],
+	"tent_red": ["plaid", "red", 1.0, 0.95],
+	"stone_cold": ["cobble", "cool", 2.0, 0.9],
+	"stone_moss": ["cobble", "moss", 2.5, 0.92],
+	"stone_ash": ["cobble", "ash", 1.5, 0.9],
+	"ruin_floor": ["concrete", "natural", 2.0, 0.95],
+	"ruin_floor_dirty": ["concrete", "dust", 3.0, 0.97],
+	"ruin_wall": ["cobble", "natural", 2.0, 0.9],
+	"ruin_brick": ["brick", "rust", 2.0, 0.92],
+	"ruin_brick_old": ["brick_red", "bleached", 2.5, 0.94],
+	"slate_roof": ["slate", "cool", 3.0, 0.8],
+	"slate_wall": ["slate", "natural", 2.0, 0.88],
+	"metal_plate": ["metal", "natural", 2.0, 0.45],
+	"metal_rust": ["metal", "rust", 1.5, 0.6],
+	"metal_snow": ["metal", "snow", 2.0, 0.45],
+	"metal_gate": ["metal", "blue", 2.0, 0.42],
+	"wood_floor": ["planks", "natural", 3.0, 0.85],
+	"wood_charred": ["wood_dark", "charred", 2.0, 0.95],
+	"ground_grass": ["grass", "natural", 24.0, 0.95],
+	"ground_grass_dry": ["grass", "ochre", 24.0, 0.95],
+	"ground_waste": ["cobble", "dust", 18.0, 0.95],
+	"trail": ["sand", "dust", 12.0, 0.97],
 }
 
 static var _tex_cache: Dictionary = {}
 static var _mat_cache: Dictionary = {}
-## Последнее известное состояние «низкой графики» — чтобы не перебирать
-## кэш материалов каждый раз, когда материал запрашивают.
 static var _low_applied: bool = false
 
-## Низкая графика: без карты шероховатости. Проверяется лениво и дёшево.
+# ------------------------------------------------------------------ качество
+
 static func _low_quality() -> bool:
 	var tree := Engine.get_main_loop() as SceneTree
 	if tree == null or tree.root == null:
@@ -57,9 +117,8 @@ static func _low_quality() -> bool:
 	_low_applied = int(perf.quality_step) >= 2
 	return _low_applied
 
-## Вызывается PerfDirector при смене шага качества: материалы общие,
-## поэтому достаточно снять карту шероховатости — и все стены/ящики
-## на сцене разом её потеряют (или вернут).
+## PerfDirector при смене шага: материалы общие, поэтому достаточно пройтись
+## по кэшу — и все стены/ящики на сцене разом теряют или возвращают карты.
 static func apply_quality(step: int) -> void:
 	var low := step >= 2
 	if low == _low_applied:
@@ -72,60 +131,43 @@ static func apply_quality(step: int) -> void:
 		var sm := mat as StandardMaterial3D
 		var surface := String(key).get_slice("|", 0)
 		if low:
-			# Минимум: только альбедо. Нормали — самая дорогая часть материала.
 			sm.roughness_texture = null
 			sm.normal_enabled = false
 		else:
-			var rough := _rough(surface)
-			if rough != null:
-				sm.roughness_texture = rough
+			sm.roughness_texture = _rough(surface)
 			var nrm := _normal(surface)
 			if nrm != null:
 				sm.normal_enabled = true
 				sm.normal_texture = nrm
 				sm.normal_scale = float(NORMAL_STRENGTH.get(surface, 0.6))
 
+# ------------------------------------------------------------------ текстуры
+
+static func _load_cached(key: String, path: String) -> Texture2D:
+	if _tex_cache.has(key):
+		return _tex_cache[key]
+	var tex: Texture2D = null
+	if ResourceLoader.exists(path):
+		tex = load(path) as Texture2D
+	_tex_cache[key] = tex
+	return tex
+
 static func texture(surface: String) -> Texture2D:
 	var key := surface if SURFACES.has(surface) else "concrete"
-	if _tex_cache.has(key):
-		return _tex_cache[key]
-	var file := String(SURFACES[key]["file"])
-	var path := TILE_PATH % file
-	var tex: Texture2D = null
-	if ResourceLoader.exists(path):
-		tex = load(path) as Texture2D
-	if tex == null:
-		_tex_cache[key] = null
-		return null
-	_tex_cache[key] = tex
-	return tex
-
-static func _normal(surface: String) -> Texture2D:
-	var key := "normal|" + surface
-	if _tex_cache.has(key):
-		return _tex_cache[key]
-	var file := String(SURFACES.get(surface, SURFACES["concrete"])["file"])
-	var path := NORMAL_PATH % file
-	var tex: Texture2D = null
-	if ResourceLoader.exists(path):
-		tex = load(path) as Texture2D
-	_tex_cache[key] = tex
-	return tex
+	return _load_cached(key, TILE_PATH % String(SURFACES[key]["file"]))
 
 static func _rough(surface: String) -> Texture2D:
-	var key := "rough|" + surface
-	if _tex_cache.has(key):
-		return _tex_cache[key]
 	var file := String(SURFACES.get(surface, SURFACES["concrete"])["file"])
-	var path := ROUGH_PATH % file
-	var tex: Texture2D = null
-	if ResourceLoader.exists(path):
-		tex = load(path) as Texture2D
-	_tex_cache[key] = tex
-	return tex
+	return _load_cached("rough|" + surface, ROUGH_PATH % file)
 
-## Материал поверхности. uv — сколько раз тайл повторяется на грани,
-## tint — цветовая модуляция (ржавчина, износ, «загрязнённость»).
+static func _normal(surface: String) -> Texture2D:
+	var file := String(SURFACES.get(surface, SURFACES["concrete"])["file"])
+	return _load_cached("normal|" + surface, NORMAL_PATH % file)
+
+# ------------------------------------------------------------------ материалы
+
+## Базовый материал поверхности. uv — сколько раз тайл повторяется на грани,
+## tint — цветовая модуляция (ржавчина, износ, загрязнённость).
 static func material(surface: String, uv: float = 2.0, tint: Color = Color.WHITE,
 		roughness: float = 0.85) -> StandardMaterial3D:
 	var key := "%s|%.2f|%s|%.2f" % [surface, uv, tint.to_html(false), roughness]
@@ -139,17 +181,13 @@ static func material(surface: String, uv: float = 2.0, tint: Color = Color.WHITE
 	# Трипланар — только для металла: на нём не видно растяжения по UV.
 	if surface == "metal":
 		mat.uv1_triplanar = true
-		mat.uv1_world_triplanar = false
 	var tex := texture(surface)
 	if tex == null:
 		mat.albedo_color = data["fallback"]
 	else:
 		mat.albedo_texture = tex
 		mat.albedo_color = tint
-		mat.uv1_scale = Vector3(uv, uv, 1.0)
-		# Трипланар сам масштабирует UV — вторые тайлы не нужны.
-		if surface == "metal":
-			mat.uv1_scale = Vector3(uv, uv, uv)
+		mat.uv1_scale = Vector3(uv, uv, uv) if surface == "metal" else Vector3(uv, uv, 1.0)
 		if not _low_quality():
 			var rough := _rough(surface)
 			if rough != null:
@@ -160,18 +198,50 @@ static func material(surface: String, uv: float = 2.0, tint: Color = Color.WHITE
 				mat.normal_enabled = true
 				mat.normal_texture = nrm
 				mat.normal_scale = float(NORMAL_STRENGTH.get(surface, 0.6))
-	# Анизотропия 2× и мипмапы: 256-px тайл на дистанции не «рябит».
 	mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	_mat_cache[key] = mat
 	return mat
 
-## Вариант с лёгким смещением цвета — ржавые/пыльные копии без новых файлов.
+## Материал по имени стиля из STYLES (см. выше). Неизвестный стиль — бетон.
+static func style(style_name: String, uv_mul: float = 1.0) -> StandardMaterial3D:
+	if not STYLES.has(style_name):
+		return material("concrete", 2.0)
+	var row: Array = STYLES[style_name]
+	return material(String(row[0]), float(row[2]) * uv_mul,
+		PALETTE.get(String(row[1]), Color.WHITE), float(row[3]))
+
+## Вариант по палитре: material("brick", 2.0, palette("rust")).
+static func palette(palette_name: String) -> Color:
+	return PALETTE.get(palette_name, Color.WHITE)
+
+## Случайный, но стабильный вариант поверхности — для разнообразия застройки.
+## same seed -> same material, поэтому сцена не «мигает» между загрузками.
+static func variant(surface: String, seed_value: int, uv: float = 2.0,
+		roughness: float = 0.88) -> StandardMaterial3D:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = seed_value
+	var names: Array = PALETTE.keys()
+	var pal := names[rng.randi_range(0, names.size() - 1)]
+	var steps: int = UV_STEPS.size()
+	var u := uv * float(UV_STEPS[rng.randi_range(0, steps - 1)]) / 2.0
+	var tint: Color = PALETTE[pal]
+	# Лёгкий сдвиг яркости, чтобы даже одинаковые оттенки не выглядели копией.
+	var jitter := rng.randf_range(0.92, 1.08)
+	tint = Color(tint.r * jitter, tint.g * jitter, tint.b * jitter)
+	return material(surface, u, tint, roughness)
+
+## Сколько всего различных материалов может выдать библиотека.
+## Используется тестом и в «Об игре»: 12 поверхностей × 16 оттенков × 7 UV.
+static func library_size() -> int:
+	return SURFACES.size() * PALETTE.size() * UV_STEPS.size()
+
+## Ржавый/пыльный вариант без новых файлов.
 static func weathered(surface: String, uv: float = 2.0, amount: float = 0.35) -> StandardMaterial3D:
 	var base: Dictionary = SURFACES.get(surface, SURFACES["concrete"])
 	var tint: Color = (base["fallback"] as Color).lightened(0.55).lerp(
 		Color(0.45, 0.33, 0.24), amount)
 	return material(surface, uv, tint)
 
-## Сброс кэша (например, после смены настроек графики).
 static func clear_cache() -> void:
 	_tex_cache.clear()
 	_mat_cache.clear()

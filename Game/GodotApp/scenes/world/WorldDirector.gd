@@ -11,6 +11,7 @@ signal wave_cleared(index: int)
 signal weather_changed(kind: String)
 
 const WB := preload("res://core/WorldBuilder.gd")
+const Scenery := preload("res://core/Scenery.gd")
 const EnemyScript := preload("res://scenes/enemies/Enemy.gd")
 const BossScript := preload("res://scenes/enemies/RaidBoss.gd")
 const LootScript := preload("res://scenes/props/LootItem.gd")
@@ -65,10 +66,18 @@ func _ready() -> void:
 	_build_environment()
 	WB.build_ground(self, 62.0, profile == "camp")
 	WB.build_nature(self, rng, 34 if profile == "camp" else 22)
+	# Подлесок: 420 пучков листвы в двух MultiMesh-слоях (2 draw call).
+	WB.build_understory(self, rng, 52.0)
 	if profile == "ruins":
 		WB.build_ruins(self, rng, 5)
 	else:
 		WB.build_camp(self, rng)
+	# Декор: 400+ объектов (ящики, бочки, заборы, палатки, телеги, сучья,
+	# щебень...). Мелочь уходит в MultiMesh-батчи, крупное — отдельными
+	# узлами с общими материалами.
+	var scenery := Scenery.populate(self, rng, profile, 44.0)
+	print("[World] Декор: %d объектов, %d батчей" % [
+		int(scenery.get_meta("object_count", 0)), int(scenery.get_meta("batches", 0))])
 	_build_player_start()
 	_spawn_interactables()
 	_spawn_builder()

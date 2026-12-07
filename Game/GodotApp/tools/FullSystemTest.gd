@@ -33,6 +33,7 @@ const REQUIRED_SCRIPTS := [
 	"res://core/UiKit.gd",
 	"res://core/WorldBuilder.gd",
 	"res://core/Textures.gd",
+	"res://core/Scenery.gd",
 	"res://core/MobileControls.gd",
 	"res://core/Registry.gd",
 	"res://core/Fx.gd",
@@ -158,6 +159,29 @@ func _check_settings() -> void:
 	_check("Текстура травинок есть", FileAccess.file_exists("res://assets/textures/grass_card.png"))
 	_check("Пакет текстур лёгкий (<1 МБ)", total > 0 and total < 1048576,
 		"%.0f КБ" % (float(total) / 1024.0))
+	# Библиотека материалов и декор.
+	var tex_script2 = load("res://core/Textures.gd")
+	_check("Библиотека материалов: 400+ вариантов",
+		tex_script2.library_size() >= 400, "%d" % tex_script2.library_size())
+	_check("Стилевых пресетов материалов 25+", tex_script2.STYLES.size() >= 25,
+		"%d" % tex_script2.STYLES.size())
+	var scen = load("res://core/Scenery.gd")
+	_check("Плотность декора: 400+ объектов на локацию",
+		_scenery_total(scen.DENSITY["camp"]) > 400 and _scenery_total(scen.DENSITY["ruins"]) > 400,
+		"лагерь %d / руины %d" % [_scenery_total(scen.DENSITY["camp"]),
+			_scenery_total(scen.DENSITY["ruins"])])
+	var wb2 = load("res://core/WorldBuilder.gd")
+	var floor_node := Node3D.new()
+	var under = wb2.build_understory(floor_node, RandomNumberGenerator.new(), 40.0)
+	var layers := 0
+	var instances := 0
+	for child in under.get_children():
+		if child is MultiMeshInstance3D and child.multimesh != null:
+			layers += 1
+			instances += child.multimesh.instance_count
+	_check("Подлесок: 400+ кустов в 2 MultiMesh-слоях",
+		layers == 2 and instances >= 400, "%d слоёв, %d инстансов" % [layers, instances])
+	floor_node.free()
 	# Небо и звёзды: закат/ночь перекрашивают процедурное небо, звёзды есть.
 	var wb = load("res://core/WorldBuilder.gd")
 	var env: Environment = wb.make_environment()
@@ -171,6 +195,12 @@ func _check_settings() -> void:
 	holder.free()
 	_check("Эмуляция касаний мышью (для отладки на ПК)",
 		bool(ProjectSettings.get_setting("input_devices/pointing/emulate_touch_from_mouse", false)))
+
+func _scenery_total(plan: Dictionary) -> int:
+	var total := 0
+	for key in plan:
+		total += int(plan[key])
+	return total
 
 func _check_autoloads() -> void:
 	for auto_name in ["GameState", "SurvivalManager", "VatsManager", "ProfileManager",

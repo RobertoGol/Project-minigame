@@ -12,7 +12,9 @@ const UiKit := preload("res://core/UiKit.gd")
 const Textures := preload("res://core/Textures.gd")
 
 ## Сколько травяных карточек в слое (одна draw call).
-const GRASS_TUFTS := 480
+const GRASS_TUFTS := 560
+## Сколько кустов/молодой поросли в слое (одна draw call на батч).
+const BUSH_CLUSTERS := 420
 
 static var _mat_cache: Dictionary = {}
 static var _mesh_cache: Dictionary = {}
@@ -307,6 +309,74 @@ static func build_nature(parent: Node3D, rng: RandomNumberGenerator, count: int 
 
 ## Материал травяной карточки: без света по нормали, но с двусторонней
 ## отрисовкой и альфа-отсечкой (дешевле прозрачности и без сортировки).
+## Куст/поросль: две скрещённые карточки с той же листвой, что и деревья.
+static func foliage_material() -> StandardMaterial3D:
+	if _mat_cache.has("foliage"):
+		return _mat_cache["foliage"]
+	var m := StandardMaterial3D.new()
+	var tex: Texture2D = null
+	var path := "res://assets/textures/leaves_card.png"
+	if ResourceLoader.exists(path):
+		tex = load(path) as Texture2D
+	if tex != null:
+		m.albedo_texture = tex
+	else:
+		m.albedo_color = Color(0.24, 0.38, 0.20)
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
+	m.alpha_scissor_threshold = 0.42
+	m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	m.vertex_color_use_as_albedo = true
+	m.roughness = 0.92
+	m.specular_mode = BaseMaterial3D.SPECULAR_DISABLED
+	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	_mat_cache["foliage"] = m
+	return m
+
+## Лесной подлесок: 420 пучков листвы в ДВУХ MultiMesh-слоях.
+## Ближний слой (45%) стоит вплотную к игроку и всегда виден, дальний
+## (55%) раскидан по округе и гаснет за 40 м — так силуэт леса плотный,
+## но draw call'ов ровно два, а не 420.
+static func build_understory(parent: Node3D, rng: RandomNumberGenerator,
+		radius: float = 52.0) -> Node3D:
+	var root := Node3D.new()
+	root.name = "Understory"
+	parent.add_child(root)
+	var near_count := int(float(BUSH_CLUSTERS) * 0.45)
+	var far_count := BUSH_CLUSTERS - near_count
+	_understory_layer(root, rng, near_count, 9.0, radius * 0.55, "UnderstoryNear", 0.0)
+	_understory_layer(root, rng, far_count, radius * 0.45, radius, "UnderstoryFar", 40.0)
+	return root
+
+static func _understory_layer(parent: Node3D, rng: RandomNumberGenerator, count: int,
+		min_dist: float, max_dist: float, node_name: String, cull_distance: float) -> void:
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.use_colors = true
+	mm.mesh = grass_cross_mesh()
+	mm.instance_count = count
+	for i in count:
+		var ang := rng.randf() * TAU
+		var dist := rng.randf_range(min_dist, max_dist)
+		var pos := Vector3(cos(ang) * dist, 0.0, sin(ang) * dist)
+		var s := rng.randf_range(0.55, 1.35)
+		var basis := Basis(Vector3.UP, rng.randf() * TAU).scaled(
+			Vector3(s, s * rng.randf_range(0.8, 1.5), s))
+		mm.set_instance_transform(i, Transform3D(basis, pos))
+		# Молодая поросль светлее и желтее зрелой листвы.
+		var fresh := rng.randf()
+		mm.set_instance_color(i, Color(0.86, 1.0, 0.78).lerp(
+			Color(1.12, 1.06, 0.72), fresh))
+	var node := MultiMeshInstance3D.new()
+	node.name = node_name
+	node.multimesh = mm
+	node.material_override = foliage_material()
+	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	if cull_distance > 0.0:
+		node.visibility_range_end = cull_distance
+		node.visibility_range_end_margin = 6.0
+		node.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
+	parent.add_child(node)
+
 ## Две карточки крестом: с любого ракурса видна хотя бы одна, и не нужен
 ## billboard-шейдер (на мобильном он дороже и «плывёт» при повороте камеры).
 static func grass_cross_mesh() -> ArrayMesh:
