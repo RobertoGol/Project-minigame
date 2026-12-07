@@ -30,6 +30,12 @@ var slow_timer: float = 0.0
 var slow_factor: float = 1.0
 var _anim_t: float = 0.0
 var time_since_last_hit: float = 1.0
+## Тактика: melee (обычный), slam (голем — удар по площади),
+## dive (грифон — пикирует и держит высоту), circle (убийца — кружит за спиной).
+var _style: String = "melee"
+var _hover: float = 0.0
+var _hover_now: float = 0.0
+var _circle_dir: float = 1.0
 var _body: Node3D
 var _hp_label: Label3D
 var _mesh_parts: Array[Node3D] = []
@@ -100,6 +106,7 @@ func _build_body() -> void:
 			WB.mesh_node(_body, WB.box_mesh(Vector3(0.2, 0.8, 0.2)), Vector3(0.6, 1.15, 0), WB.mat(tint.darkened(0.25)))
 		"golem":
 			# Голем Эльдореса: медленный, но очень прочный и бьёт по площади.
+			_style = "slam"
 			move_speed = 2.0
 			attack_damage = 16.0
 			max_hp = maxf(max_hp, 260.0)
@@ -114,6 +121,8 @@ func _build_body() -> void:
 				WB.mat(Color(0.55, 0.85, 1.0), 0.0, 0.3, Color(0.4, 0.8, 1.0), 3.0))
 		"griffin":
 			# Грифон: летает, быстрый, атакует пикированием.
+			_style = "dive"
+			_hover = 1.15
 			move_speed = 6.0
 			attack_damage = 12.0
 			max_hp = maxf(max_hp, 90.0)
@@ -128,6 +137,7 @@ func _build_body() -> void:
 			WB.mesh_node(_body, WB.box_mesh(Vector3(0.12, 0.5, 0.12)), Vector3(0.16, 0.45, 0), WB.mat(tint.darkened(0.3)))
 			WB.mesh_node(_body, WB.box_mesh(Vector3(0.12, 0.5, 0.12)), Vector3(-0.16, 0.45, 0), WB.mat(tint.darkened(0.3)))
 		"assassin":
+			_style = "circle"
 			# «Убийца» из гильдии ПвП: скрытный, бьёт в спину.
 			move_speed = 5.4
 			attack_damage = 18.0
@@ -299,7 +309,13 @@ func _physics_process(delta: float) -> void:
 				dist = to_player.length()
 		var dir := to_player.normalized()
 		_body.rotation.y = lerp_angle(_body.rotation.y, atan2(dir.x, dir.z), 8.0 * delta)
+		# Тактика по типу: голем идёт напрямик, грифон держит высоту,
+		# убийца кружит сбоку, чтобы ударить в спину.
+		if _style == "circle" and dist > 2.0 and dist < 9.0:
+			dir = (dir + dir.cross(Vector3.UP) * _circle_dir * 0.9).normalized()
 		var stop_dist := 2.0 * scale_mult
+		if _style == "dive":
+			stop_dist = 1.4
 		if dist > stop_dist:
 			var slow := slow_factor if slow_timer > 0.0 else 1.0
 			var spd := move_speed * (0.35 if stagger > 0.0 else 1.0) * slow
@@ -342,19 +358,52 @@ func _closest_ally() -> Node3D:
 
 func _strike() -> void:
 	var dmg := attack_damage
+	# Голем бьёт по площади: задевает игрока и союзников рядом.
+	if _style == "slam":
+		var radius := 3.4
+		if global_position.distance_to(_player.global_position) <= radius:
+			GameState.damage_player(dmg)
+			GameState.log_msg("Голем обрушивает кулак! HP: %d" % int(GameState.hp))
+		for a in get_tree().get_nodes_in_group("ally"):
+			if is_instance_valid(a) and not bool(a.get("down")) \
+					and global_position.distance_to((a as Node3D).global_position) <= radius:
+				a.take_damage(dmg * 0.6)
+		FX.death_puff(get_tree(), get_parent(),
+			global_position + Vector3(0, 0.1, 0), Color(0.6, 0.6, 0.62), 8)
+		AudioDirector.play("hurt")
+		return
 	if is_boss:
 		# Ударная волна: бьёт, если игрок в радиусе 4.2 м.
 		var d := global_position.distance_to(_player.global_position)
 		if d > 4.4:
 			return
+	if _style == "circle" and _is_behind_player():
+		dmg *= 1.3   # удар в спину
+		GameState.log_msg("Убийца бьёт в спину!")
 	GameState.damage_player(dmg * (1.0 - 0.05 * float(GameState.equipment.get("armor_lvl", 1))))
 	GameState.log_msg("Мутант атакует! HP: %d" % int(GameState.hp))
+
+## Игрок смотрит вперёд осью -Z: если враг позади него, удар будет в спину.
+func _is_behind_player() -> bool:
+	if _player == null or not is_instance_valid(_player):
+		return false
+	var fwd: Vector3 = -(_player as Node3D).global_transform.basis.z
+	var to_enemy := global_position - _player.global_position
+	to_enemy.y = 0.0
+	if to_enemy.length() < 0.1:
+		return false
+	return fwd.dot(to_enemy.normalized()) < -0.25
 
 func _animate(delta: float) -> void:
 	_anim_t += delta
 	var moving := Vector2(velocity.x, velocity.z).length() > 0.3
 	var bob := (sin(_anim_t * (9.0 if moving else 2.4)) * 0.06) if not is_boss else (sin(_anim_t * 3.0) * 0.04)
-	_body.position.y = bob
+	# Грифон держит высоту плавно — полёт вместо «телепорта» вверх.
+	if _style == "dive":
+		_hover_now = lerpf(_hover_now, _hover, 3.0 * delta)
+		_body.position.y = _hover_now + bob
+	else:
+		_body.position.y = bob
 	if stagger > 0.0:
 		_body.rotation.z = sin(_anim_t * 40.0) * 0.06
 	else:

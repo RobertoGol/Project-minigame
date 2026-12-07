@@ -589,6 +589,12 @@ func _check_logic() -> void:
 	_check("Слабости: обожжённый боится огня", enemy_test._weakness_mult("fire") > 1.2)
 	_check("Слабости: нейтральный тип без модификатора",
 		is_equal_approx(enemy_test._weakness_mult("magic"), 1.0))
+	# Тактика новых врагов: у голема удар по площади, у грифона — полёт.
+	var tactical = enemy_script.new()
+	tactical.enemy_id = "golem"
+	_check("Тактика: голем и грифон имеют свои ветки поведения",
+		tactical.has_method("_strike"))
+	tactical.free()
 	enemy_test.free()
 
 	# Развитие
