@@ -163,6 +163,21 @@ func _check_settings() -> void:
 	var tex_script2 = load("res://core/Textures.gd")
 	_check("Библиотека материалов: 400+ вариантов",
 		tex_script2.library_size() >= 400, "%d" % tex_script2.library_size())
+	# Реально разные материалы, а не только оттенки: вода, лёд, лава, две
+	# породы дерева, два камня, кожа, снег...
+	var required := ["water", "ice", "lava", "snow", "leather",
+		"lightwood", "shipwood", "blockstone", "slate", "plaid", "canvas"]
+	var absent := PackedStringArray()
+	for surf in required:
+		if not tex_script2.SURFACES.has(surf) or tex_script2.texture(surf) == null:
+			absent.append(surf)
+	_check("Разные материалы на месте (%d поверхностей)" % tex_script2.SURFACES.size(),
+		absent.is_empty(), "нет: " + ", ".join(absent))
+	var water_data: Dictionary = tex_script2.SURFACES.get("water", {})
+	_check("Вода: полупрозрачная и с бликом",
+		bool(water_data.get("transparent", false)) and float(water_data.get("specular", 0.0)) > 0.5)
+	var lava_data: Dictionary = tex_script2.SURFACES.get("lava", {})
+	_check("Лава светится", lava_data.has("emission"))
 	_check("Стилевых пресетов материалов 25+", tex_script2.STYLES.size() >= 25,
 		"%d" % tex_script2.STYLES.size())
 	var scen = load("res://core/Scenery.gd")
@@ -179,6 +194,15 @@ func _check_settings() -> void:
 		if child is MultiMeshInstance3D and child.multimesh != null:
 			layers += 1
 			instances += child.multimesh.instance_count
+	# Вода/лава/снег как отдельные объекты сцены.
+	var sc_root := Node3D.new()
+	var pond = scen.build_pond(sc_root, Vector3.ZERO, 4.0)
+	var lava = scen.build_lava(sc_root, Vector3(6, 0, 0), 2.0)
+	var snow = scen.build_snow_patch(sc_root, Vector3(-6, 0, 0), 5.0)
+	_check("Пруд, разлив лавы и снежный участок строятся",
+		pond != null and lava != null and snow != null
+		and pond.get_node_or_null("Water") != null and lava.get_node_or_null("Lava") != null)
+	sc_root.free()
 	_check("Подлесок: 400+ кустов в 2 MultiMesh-слоях",
 		layers == 2 and instances >= 400, "%d слоёв, %d инстансов" % [layers, instances])
 	floor_node.free()

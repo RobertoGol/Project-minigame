@@ -76,6 +76,14 @@ func _ready() -> void:
 	# щебень...). Мелочь уходит в MultiMesh-батчи, крупное — отдельными
 	# узлами с общими материалами.
 	var scenery := Scenery.populate(self, rng, profile, 44.0)
+	# Вода, лава и снег: разные материалы в одном мире, а не только оттенки.
+	if profile == "camp":
+		Scenery.build_pond(self, Vector3(-24.0, 0.0, 19.0), 5.5)
+		Scenery.build_snow_patch(self, Vector3(26.0, 0.0, -21.0), 7.0)
+	else:
+		Scenery.build_lava(self, Vector3(-21.0, 0.0, 17.0), 2.6)
+		Scenery.build_lava(self, Vector3(19.0, 0.0, -23.0), 2.0)
+		Scenery.build_snow_patch(self, Vector3(0.0, 0.0, -30.0), 8.0)
 	print("[World] Декор: %d объектов, %d батчей" % [
 		int(scenery.get_meta("object_count", 0)), int(scenery.get_meta("batches", 0))])
 	_build_player_start()

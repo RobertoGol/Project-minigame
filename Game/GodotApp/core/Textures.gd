@@ -2,11 +2,12 @@ extends RefCounted
 
 ## Библиотека материалов на реальных текстурах (Акиба: кирпич, бетон, доски).
 ##
-## 12 базовых тайлов 128–256 px + производные шероховатость и нормали =
-## ~330 КБ на диске. Из них собирается **библиотека из 400+ материалов**:
-## каждый тайл × палитра оттенков × масштаб повторения. Отдельные файлы
-## под это не нужны — варианты получаются модуляцией цвета (tint) и UV,
-## то есть ноль лишнего веса и ноль лишних текстур в VRAM.
+## 20 РАЗНЫХ поверхностей (дерево двух пород, вода, лёд, лава, камень двух
+## типов, кирпич двух видов, металл двух видов, ткань двух видов, кожа,
+## земля, песок, трава, бетон) — 128–256 px, всего ~500 КБ вместе с
+## производными картами. Из них собирается библиотека 400+ материалов:
+## поверхность × оттенок × масштаб UV. Новые файлы под каждый вариант не
+## нужны — цвет и UV модулируются, то есть ноль лишнего веса в VRAM.
 ##
 ## Оптимизация:
 ##  * текстура грузится один раз и живёт в статическом кэше;
@@ -22,9 +23,11 @@ const NORMAL_PATH := "res://assets/textures/%s_normal.jpg"
 
 ## Насколько сильно читается рельеф: камень заметно, металл почти гладко.
 const NORMAL_STRENGTH := {
-	"cobble": 1.0, "slate": 1.0, "brick": 0.9, "brick_red": 0.9,
-	"concrete": 0.45, "planks": 0.6, "wood_dark": 0.55, "sand": 0.35,
-	"grass": 0.3, "metal": 0.15, "plaid": 0.15, "canvas": 0.35,
+	"cobble": 1.0, "slate": 1.0, "blockstone": 1.1, "brick": 0.9,
+	"brick_red": 0.9, "concrete": 0.45, "planks": 0.6, "wood_dark": 0.55,
+	"lightwood": 0.6, "shipwood": 0.9, "sand": 0.35, "grass": 0.3,
+	"metal": 0.15, "plaid": 0.15, "canvas": 0.35, "leather": 0.5,
+	"ice": 0.3, "water": 0.8, "lava": 0.9, "snow": 0.2,
 }
 
 ## Базовые поверхности: файл тайла, запасной цвет, металличность.
@@ -41,6 +44,19 @@ const SURFACES := {
 	"planks": {"file": "planks", "fallback": Color(0.52, 0.38, 0.22), "metallic": 0.0},
 	"plaid": {"file": "plaid", "fallback": Color(0.55, 0.30, 0.28), "metallic": 0.0},
 	"canvas": {"file": "canvas", "fallback": Color(0.28, 0.36, 0.52), "metallic": 0.0},
+	# --- добавленные реально разные материалы ---
+	"lightwood": {"file": "lightwood", "fallback": Color(0.72, 0.68, 0.62), "metallic": 0.0},
+	"shipwood": {"file": "shipwood", "fallback": Color(0.30, 0.22, 0.16), "metallic": 0.0},
+	"blockstone": {"file": "blockstone", "fallback": Color(0.55, 0.50, 0.45), "metallic": 0.0},
+	"water": {"file": "water", "fallback": Color(0.18, 0.42, 0.48), "metallic": 0.0,
+		"alpha": 0.62, "specular": 1.0, "transparent": true},
+	"ice": {"file": "ice", "fallback": Color(0.62, 0.78, 0.86), "metallic": 0.0,
+		"alpha": 0.75, "specular": 1.0, "transparent": true},
+	"lava": {"file": "lava", "fallback": Color(0.95, 0.42, 0.10), "metallic": 0.0,
+		"emission": Color(1.0, 0.45, 0.10), "emission_energy": 2.2},
+	"leather": {"file": "leather", "fallback": Color(0.32, 0.22, 0.16), "metallic": 0.0,
+		"normal_file": "leather_normal"},
+	"snow": {"file": "snow", "fallback": Color(0.86, 0.89, 0.93), "metallic": 0.0},
 }
 
 ## Палитра оттенков. Цвет-множитель к альбедо: один и тот же кирпич даёт
@@ -99,6 +115,18 @@ const STYLES := {
 	"ground_grass_dry": ["grass", "ochre", 24.0, 0.95],
 	"ground_waste": ["cobble", "dust", 18.0, 0.95],
 	"trail": ["sand", "dust", 12.0, 0.97],
+	# --- новые материалы в антураже ---
+	"pond_water": ["water", "natural", 6.0, 0.08],
+	"pond_ice": ["ice", "cool", 4.0, 0.12],
+	"lava_pool": ["lava", "natural", 3.0, 0.55],
+	"light_wood": ["lightwood", "natural", 2.0, 0.8],
+	"hull_wood": ["shipwood", "natural", 2.0, 0.85],
+	"hull_wood_old": ["shipwood", "dust", 3.0, 0.92],
+	"block_wall": ["blockstone", "natural", 2.0, 0.9],
+	"block_wall_moss": ["blockstone", "moss", 2.5, 0.92],
+	"leather_couch": ["leather", "rust", 2.0, 0.7],
+	"leather_dark": ["leather", "charred", 1.5, 0.75],
+	"snow_ground": ["snow", "natural", 10.0, 0.9],
 }
 
 static var _tex_cache: Dictionary = {}
@@ -161,7 +189,9 @@ static func _rough(surface: String) -> Texture2D:
 	return _load_cached("rough|" + surface, ROUGH_PATH % file)
 
 static func _normal(surface: String) -> Texture2D:
-	var file := String(SURFACES.get(surface, SURFACES["concrete"])["file"])
+	var data: Dictionary = SURFACES.get(surface, SURFACES["concrete"])
+	# У части поверхностей своя детальная карта (кожа, металл, вода).
+	var file := String(data.get("normal_file", data["file"]))
 	return _load_cached("normal|" + surface, NORMAL_PATH % file)
 
 # ------------------------------------------------------------------ материалы
@@ -177,10 +207,20 @@ static func material(surface: String, uv: float = 2.0, tint: Color = Color.WHITE
 	var mat := StandardMaterial3D.new()
 	mat.roughness = roughness
 	mat.metallic = float(data.get("metallic", 0.0))
-	mat.metallic_specular = 0.5
+	mat.metallic_specular = float(data.get("specular", 0.5))
 	# Трипланар — только для металла: на нём не видно растяжения по UV.
 	if surface == "metal":
 		mat.uv1_triplanar = true
+	# Вода и лёд: полупрозрачные, с сильным бликом. Светятся отдельно —
+	# это дешевле, чем экранные отражения, которых на мобиле нет.
+	if bool(data.get("transparent", false)):
+		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		mat.albedo_color = Color(1, 1, 1, float(data.get("alpha", 0.7)))
+		mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	if data.has("emission"):
+		mat.emission_enabled = true
+		mat.emission = data["emission"]
+		mat.emission_energy_multiplier = float(data.get("emission_energy", 1.5))
 	var tex := texture(surface)
 	if tex == null:
 		mat.albedo_color = data["fallback"]

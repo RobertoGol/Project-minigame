@@ -18,6 +18,14 @@
 | `plaid_tile.jpg` | клетчатая ткань (тенты, сумки) | godot-demo-projects (polyhaven) | MIT |
 | `canvas_tile.jpg` | грубая ткань/брезент | godot-demo-projects (wool) | MIT |
 | `leaves_card.png` | листва с альфой (кусты, кроны) | godot-demo-projects (truck_town) | MIT |
+| `water_tile.jpg` | вода (каустика) | three.js | MIT |
+| `ice_tile.jpg` | лёд | three.js (ambientCG Ice002) | CC0 → MIT-репо |
+| `lava_tile.jpg` | лава | three.js | MIT |
+| `lightwood_tile.jpg` | светлая древесина | glTF-Sample-Assets (ChairDamask) | CC BY 4.0 |
+| `shipwood_tile.jpg` | корабельное дерево (тёмное) | godot-demo-projects (polyhaven) | MIT |
+| `blockstone_tile.jpg` | тёсаный камень | three.js (lightmap rocks) | MIT |
+| `snow_tile.jpg` | снежная корка | производный от `ice_tile` | MIT |
+| `leather_normal.jpg`, `metal_detail_normal.jpg`, `water_normal.jpg` | детальные нормали (кожа, металл, рябь) | glTF-Sample-Assets / three.js | CC BY 4.0 / MIT |
 
 Файлы `*_rough.jpg` — производные карты шероховатости (обеспечивание +
 контраст), сгенерированы скриптом из тех же тайлов, тоже под MIT.
@@ -31,7 +39,7 @@
 `grass_card.png` — нарисованная процедурно (16 травинок, альфа 128×128, 13 КБ)
 карточка для billboard-травы: собственный арт, лицензия — как у проекта.
 
-Итого пакет: 38 файлов, **≈330 КБ** (альбедо + шероховатость + нормали + две
+Итого пакет: 59 файлов, **≈540 КБ** (альбедо + шероховатость + нормали + две
 альфа-карточки). Альбедо — JPEG q72, карты шероховатости ужаты до 160 px,
 карточка травы пережата в 8-битный PNG с альфой (4,3 КБ вместо 13 КБ).
 

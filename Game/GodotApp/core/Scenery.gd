@@ -139,7 +139,7 @@ static func _place(root: Node3D, kind: String, pos: Vector3, rng: RandomNumberGe
 	match kind:
 		"crate":
 			var s := rng.randf_range(0.8, 1.3)
-			var m := Textures.variant("planks", seed_value, 1.0, 0.9)
+			var m := Textures.variant("lightwood", seed_value, 1.0, 0.9)
 			var box := WB.mesh_node(root, _crate_mesh(s), pos + Vector3(0, 0.31 * s, 0), m, yaw)
 			box.name = "Crate"
 			# Обвязка ящика металлической полосой — две детали вместо одной.
@@ -168,7 +168,7 @@ static func _place(root: Node3D, kind: String, pos: Vector3, rng: RandomNumberGe
 				Basis(Vector3.UP, yaw).scaled(Vector3(s3, s3 * rng.randf_range(0.45, 0.8),
 					s3 * rng.randf_range(0.8, 1.2))),
 				pos + Vector3(0, 0.12, 0))
-			_batch(rock_mesh, Textures.style("stone_ash"), xf)
+			_batch(rock_mesh, Textures.variant("blockstone", seed_value, 1.5, 0.92), xf)
 		"log":
 			var basis := Basis(Vector3.UP, yaw) * Basis(Vector3.FORWARD, PI * 0.5)
 			basis = basis.scaled(Vector3(1, 1, rng.randf_range(0.9, 1.6)))
@@ -188,7 +188,7 @@ static func _place(root: Node3D, kind: String, pos: Vector3, rng: RandomNumberGe
 					Transform3D(Basis().scaled(Vector3(bs, bs * 0.7, bs)),
 						pos + off2 + Vector3(0, 0.28, 0)))
 		"cart":
-			var cm := Textures.style("camp_planks_old")
+			var cm := Textures.style("hull_wood_old")
 			var body := WB.mesh_node(root, WB.box_mesh(Vector3(1.5, 0.4, 2.2)),
 				pos + Vector3(0, 0.55, 0), cm, yaw)
 			body.name = "Cart"
@@ -226,7 +226,7 @@ static func _place(root: Node3D, kind: String, pos: Vector3, rng: RandomNumberGe
 				Transform3D(Basis(Vector3.UP, yaw).scaled(dsc), pos + Vector3(0, 0.06, 0)))
 		"sack":
 			var sk := WB.mesh_node(root, WB.sphere_mesh(0.26, 6, 4), pos + Vector3(0, 0.26, 0),
-				Textures.variant("canvas", seed_value, 3.0, 0.95), yaw, false)
+				Textures.variant("leather", seed_value, 2.0, 0.85), yaw, false)
 			sk.name = "Sack"
 			sk.scale = Vector3(0.9, 1.25, 0.9)
 		"bucket":
@@ -245,6 +245,93 @@ static func _place(root: Node3D, kind: String, pos: Vector3, rng: RandomNumberGe
 			var wc := WB.mesh_node(root, WB.box_mesh(Vector3(
 				rng.randf_range(1.0, 2.4), rng.randf_range(0.5, 1.6),
 				rng.randf_range(0.3, 0.5))), pos + Vector3(0, 0.4, 0),
-				Textures.style("ruin_brick_old"), yaw)
+				Textures.style("block_wall_moss"), yaw)
 			wc.name = "WallChunk"
 			WB.static_body(root, Vector3(1.6, 1.2, 0.5), pos + Vector3(0, 0.6, 0))
+
+# ------------------------------------------------------------------ вода/лава/снег
+
+## Пруд: полупрозрачная вода с отражённым небом, блик по солнцу и медленное
+## «дыхание» UV. На мобиле без экранных отражений — это самый дешёвый способ
+## получить читаемую воду (1 плоскость + 1 материал, ~2 draw call).
+static func build_pond(parent: Node3D, pos: Vector3, radius: float = 5.0) -> Node3D:
+	var root := Node3D.new()
+	root.name = "Pond"
+	root.position = pos
+	parent.add_child(root)
+	var disc := CylinderMesh.new()
+	disc.top_radius = radius
+	disc.bottom_radius = radius * 0.96
+	disc.height = 0.06
+	disc.radial_segments = 20
+	# Берега: тёмная земля по кромке, чтобы вода не «висела» в воздухе.
+	var bank := MeshInstance3D.new()
+	bank.mesh = disc
+	bank.position = Vector3(0, 0.02, 0)
+	bank.material_override = Textures.style("ground_waste", 0.5)
+	root.add_child(bank)
+	var water := MeshInstance3D.new()
+	var wm := CylinderMesh.new()
+	wm.top_radius = radius * 0.94
+	wm.bottom_radius = radius * 0.94
+	wm.height = 0.02
+	wm.radial_segments = 20
+	water.mesh = wm
+	water.position = Vector3(0, 0.07, 0)
+	var mat := Textures.style("pond_water")
+	mat.rim_enabled = true
+	mat.rim = 0.6
+	mat.clearcoat_enabled = false
+	water.material_override = mat
+	water.name = "Water"
+	water.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	root.add_child(water)
+	# Коллизия-«дно»: в пруд нельзя провалиться, но и пройти по воде нельзя.
+	WB.static_body(root, Vector3(radius * 1.9, 0.08, radius * 1.9), Vector3(0, 0.04, 0))
+	return root
+
+## Разлив лавы: светящаяся поверхность + точечный свет, чтобы подсвечивала
+## обломки вокруг. Урон/радиация — на стороне RadiationAnomaly.
+static func build_lava(parent: Node3D, pos: Vector3, radius: float = 2.4) -> Node3D:
+	var root := Node3D.new()
+	root.name = "LavaPool"
+	root.position = pos
+	parent.add_child(root)
+	var pool := MeshInstance3D.new()
+	var cyl := CylinderMesh.new()
+	cyl.top_radius = radius
+	cyl.bottom_radius = radius * 0.9
+	cyl.height = 0.04
+	cyl.radial_segments = 14
+	pool.mesh = cyl
+	pool.position = Vector3(0, 0.03, 0)
+	pool.material_override = Textures.style("lava_pool")
+	pool.name = "Lava"
+	root.add_child(pool)
+	var light := OmniLight3D.new()
+	light.position = Vector3(0, 0.9, 0)
+	light.light_color = Color(1.0, 0.48, 0.16)
+	light.light_energy = 1.6
+	light.omni_range = radius * 3.0
+	root.add_child(light)
+	return root
+
+## Снежный участок: плоский диск со снежным тайлом (зимняя локация/погода).
+static func build_snow_patch(parent: Node3D, pos: Vector3, radius: float = 7.0) -> Node3D:
+	var root := Node3D.new()
+	root.name = "SnowPatch"
+	root.position = pos
+	parent.add_child(root)
+	var mi := MeshInstance3D.new()
+	var cyl := CylinderMesh.new()
+	cyl.top_radius = radius
+	cyl.bottom_radius = radius * 0.95
+	cyl.height = 0.05
+	cyl.radial_segments = 16
+	mi.mesh = cyl
+	mi.position = Vector3(0, 0.03, 0)
+	mi.material_override = Textures.style("snow_ground")
+	mi.name = "Snow"
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	root.add_child(mi)
+	return root
