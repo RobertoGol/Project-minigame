@@ -25,6 +25,7 @@ const WB := preload("res://core/WorldBuilder.gd")
 var is_first_person: bool = false
 var in_vehicle: bool = false
 var jet_used: bool = false
+var held_map: MeshInstance3D = null
 var touch_move_vec: Vector2 = Vector2.ZERO
 var touch_sprint: bool = false
 var wants_fire: bool = false
@@ -187,6 +188,7 @@ func _build_camera() -> void:
 	spring_arm.add_child(camera)
 	camera.current = true
 
+	_build_held_map()
 	interact_ray = RayCast3D.new()
 	interact_ray.name = "InteractRay"
 	interact_ray.target_position = Vector3(0, 0, -4.0)
@@ -194,6 +196,57 @@ func _build_camera() -> void:
 	interact_ray.collide_with_areas = true
 	interact_ray.enabled = true
 	camera.add_child(interact_ray)
+
+## Бумажная карта как предмет в руках: плоский лист у нижнего края камеры.
+## Пока лист развёрнут, он занимает вид и слегка покачивается — это
+## подсказка «вы держите карту», а не элемент HUD.
+func _build_held_map() -> void:
+	held_map = MeshInstance3D.new()
+	held_map.name = "HeldMap"
+	var quad := QuadMesh.new()
+	quad.size = Vector2(0.62, 0.44)
+	held_map.mesh = quad
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.albedo_texture = _make_paper_texture()
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR
+	held_map.material_override = mat
+	held_map.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	held_map.position = Vector3(0.16, -0.26, -0.55)
+	held_map.rotation_degrees = Vector3(-18.0, -14.0, 6.0)
+	held_map.visible = false
+	camera.add_child(held_map)
+
+## Текстура листа генерируется кодом (ассетов нет): бумага, сетка, линии.
+func _make_paper_texture() -> ImageTexture:
+	var w := 256
+	var h := 180
+	var img := Image.create(w, h, false, Image.FORMAT_RGBA8)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 76123
+	for y in h:
+		for x in w:
+			var noise := rng.randf_range(-0.035, 0.035)
+			var edge := clampf(minf(float(x), float(w - x)) / 12.0, 0.0, 1.0) \
+				* clampf(minf(float(y), float(h - y)) / 12.0, 0.0, 1.0)
+			var c := Color(0.84 + noise, 0.77 + noise, 0.58 + noise, edge)
+			# Чернильная сетка и подписи-штрихи.
+			if x % 32 == 0 or y % 30 == 0:
+				c = c.lerp(Color(0.30, 0.26, 0.18, 0.35), 0.5)
+			# Пара «дорог» и река.
+			if absi(y - int(float(h) * 0.62 - sin(float(x) * 0.06) * 10.0)) < 2:
+				c = c.lerp(Color(0.32, 0.44, 0.52, 1.0), 0.7)
+			if absi(x - int(float(w) * 0.38 - float(y) * 0.12)) < 2:
+				c = c.lerp(Color(0.36, 0.28, 0.18, 1.0), 0.55)
+			img.set_pixel(x, y, c)
+	return ImageTexture.create_from_image(img)
+
+## Показать/убрать лист из рук. Вызывается при открытии/закрытии карты.
+func set_held_map_visible(state: bool) -> void:
+	if held_map == null:
+		return
+	held_map.visible = state
 
 func set_camera_mode(first_person: bool) -> void:
 	is_first_person = first_person

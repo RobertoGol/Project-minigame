@@ -49,6 +49,7 @@ const REQUIRED_SCRIPTS := [
 	"res://scenes/ui/MenuBackground.gd",
 	"res://scenes/ui/CharacterCreate.gd",
 	"res://scenes/ui/WorldMap.gd",
+	"res://scenes/ui/PaperMap.gd",
 ]
 
 const REQUIRED_SCENES := [
@@ -181,6 +182,20 @@ func _check_logic() -> void:
 	_check("Workbench: крафт стимпака", bench.craft("stimpak")
 		and int(GameState.inventory["stimpak"]) == stim + 1)
 	bench.free()
+
+	# Бумажная карта в руках
+	var paper_script = load("res://scenes/ui/PaperMap.gd")
+	_check("Карта: масштаб мира 48 м", is_equal_approx(float(paper_script.WORLD_HALF), 48.0))
+	_check("Карта: 8 подписанных ориентиров", paper_script.LANDMARKS.size() == 8)
+	var paper = paper_script.new()
+	root.add_child(paper)
+	await process_frame
+	_check("Карта: лист создаётся и рисуется", paper.custom_minimum_size.y >= 400.0)
+	paper.queue_free()
+	var player_check = load("res://scenes/player/Player.gd")
+	_check("Игрок: лист карты в руках объявлен",
+		player_check.get_script_property_list().any(
+			func(p): return String(p.get("name", "")) == "held_map"))
 
 	# Кэш групп (оптимизация)
 	var fake := Node3D.new()

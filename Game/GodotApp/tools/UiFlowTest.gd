@@ -63,8 +63,18 @@ func _initialize() -> void:
 	_check("Полоса HP создана", hud.hp_bar != null)
 	_check("Стик создан", hud.controls != null)
 
-	for screen_id in ["map", "inventory", "character", "skills", "codex",
-			"factions", "professions", "settings", "save", "craft"]:
+	# Карта — отдельный физический лист (PaperMap), не модальное окно Pip-Boy.
+	hud.open_screen("map")
+	await process_frame
+	await process_frame
+	_check("Карта в руках открыта", hud.paper_map != null and paused)
+	hud.close_paper_map()
+	await process_frame
+	_check("Карта в руках сложена", hud.paper_map == null and not paused)
+
+	for screen_id in ["inventory", "character", "skills", "codex", "dailies",
+			"factions", "professions", "settings", "save", "craft", "quests",
+			"perks", "stats"]:
 		hud.open_screen(screen_id)
 		await process_frame
 		await process_frame

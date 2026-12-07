@@ -1,6 +1,7 @@
 extends CanvasLayer
 
 const REG := preload("res://core/Registry.gd")
+const PaperMapScript := preload("res://scenes/ui/PaperMap.gd")
 
 ## Мобильный HUD: статус, компас, квест, лог, виртуальный стик и кнопки.
 ##
@@ -36,6 +37,7 @@ var fps_label: Label
 var crosshair: Control
 
 var modal: Control = null
+var paper_map: Control = null
 var pause_layer: Control = null
 var log_lines: Array[String] = []
 var _ui_tick: float = 0.0
@@ -323,7 +325,7 @@ func _build_top_buttons() -> void:
 	var rows := [
 		[
 			["ПАУЗА", _toggle_pause],
-			["КАРТА", func() -> void: open_screen("map")],
+			["КАРТА В РУКАХ", func() -> void: open_screen("map")],
 			["ЗАДАНИЯ", func() -> void: open_screen("quests")],
 			["СТРОЙКА", func() -> void: open_screen("build")],
 			["ПЕРКИ", func() -> void: open_screen("perks")],
@@ -457,7 +459,8 @@ func _update_gps() -> void:
 	var director := REG.node(get_tree(), "camp_defense")
 	if director and director.has_method("is_night") and director.is_night():
 		night = "  • НОЧЬ"
-	gps_label.text = "КОМПАС %s (%d°)  •  ПОЗИЦИЯ %d,%d%s" % [dirs[idx], int(yaw),
+	# Мини-карты нет: только строка-компас, как в F76 (карта — лист в руках).
+	gps_label.text = "КОМПАС %s (%d°)  •  %d,%d м%s  •  M — карта" % [dirs[idx], int(yaw),
 		int(player.global_position.x), int(player.global_position.z), night]
 
 func _update_prompt() -> void:
@@ -513,13 +516,16 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed("pause"):
 		if modal:
 			close_modal()
+		elif paper_map:
+			# Esc на карте — сложить лист.
+			close_paper_map()
 		elif pause_layer:
 			_resume()
 		else:
 			_toggle_pause()
 		get_viewport().set_input_as_handled()
 		return
-	if modal:
+	if modal or paper_map:
 		return
 	if event.is_action_pressed("open_map"):
 		open_screen("map")
@@ -545,6 +551,8 @@ func _unhandled_input(event: InputEvent) -> void:
 func _open_modal(title: String) -> VBoxContainer:
 	if modal:
 		close_modal()
+	if paper_map:
+		close_paper_map()
 	get_tree().paused = true
 	_screens_visible = true
 	modal = ColorRect.new()
@@ -586,6 +594,9 @@ func close_modal() -> void:
 func open_screen(screen_id: String) -> void:
 	if pause_layer:
 		_resume()
+	# Карта — отдельный физический предмет: перед другим экраном её складывают.
+	if paper_map and screen_id != "map":
+		close_paper_map()
 	match screen_id:
 		"map": _screen_map()
 		"inventory": _screen_inventory()
@@ -606,20 +617,77 @@ func open_screen(screen_id: String) -> void:
 		"build": open_build()
 		"companion": _screen_companion()
 
+## Карта — физический лист бумаги в руках (как в Fallout 76), не экран Pip-Boy.
+## Открывается на весь экран, без зелёной рамки терминала.
 func _screen_map() -> void:
-	var body := _open_modal("КАРТА АППАЛАЧИИ")
-	var map := WorldMapScript.new()
-	map.custom_minimum_size = Vector2(1000, 540)
-	body.add_child(map)
-	body.add_child(UiKit.make_hint("Карта показывает игрока, мутантов, транспорт и лагерь. Быстрый переход — кнопки ниже."))
-	var row := UiKit.make_hbox(12)
-	body.add_child(row)
-	var camp := UiKit.make_button("В ЛАГЕРЬ", Vector2(240, 56))
-	camp.pressed.connect(func() -> void: _travel("res://scenes/world/Camp.tscn"))
-	row.add_child(camp)
-	var ruins := UiKit.make_button("В РУИНЫ", Vector2(240, 56))
-	ruins.pressed.connect(func() -> void: _travel("res://scenes/world/Ruins.tscn"))
-	row.add_child(ruins)
+	_open_paper_map()
+
+func _open_paper_map() -> void:
+	if paper_map:
+		return
+	get_tree().paused = true
+	_screens_visible = true
+	paper_map = Control.new()
+	paper_map.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	paper_map.mouse_filter = Control.MOUSE_FILTER_STOP
+	# Тусклый фон «вокруг рук», чтобы лист читался как предмет, а не UI.
+	var backdrop := ColorRect.new()
+	backdrop.color = Color(0.04, 0.04, 0.03, 0.82)
+	backdrop.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	paper_map.add_child(backdrop)
+	var map := PaperMapScript.new()
+	map.name = "PaperMap"
+	map.anchor_left = 0.03
+	map.anchor_right = 0.97
+	map.anchor_top = 0.04
+	map.anchor_bottom = 0.90
+	paper_map.add_child(map)
+	var bar := UiKit.make_hbox(10)
+	bar.anchor_left = 0.03
+	bar.anchor_right = 0.97
+	bar.anchor_top = 0.915
+	bar.anchor_bottom = 0.975
+	paper_map.add_child(bar)
+	var camp := UiKit.make_button("СЛОЖИТЬ КАРТУ", Vector2(260, 54))
+	camp.pressed.connect(close_paper_map)
+	bar.add_child(camp)
+	var ruins := UiKit.make_button("ИДТИ В РУИНЫ", Vector2(260, 54))
+	ruins.pressed.connect(func() -> void:
+		close_paper_map()
+		_travel("res://scenes/world/Ruins.tscn"))
+	bar.add_child(ruins)
+	var back := UiKit.make_button("В ЛАГЕРЬ", Vector2(260, 54))
+	back.pressed.connect(func() -> void:
+		close_paper_map()
+		_travel("res://scenes/world/Camp.tscn"))
+	bar.add_child(back)
+	var hint := UiKit.make_label("(лист сложен вдвое — пометки карандашом уже ваши)", 12,
+		UiKit.TEXT_DIM)
+	bar.add_child(hint)
+	root.add_child(paper_map)
+	_toggle_player_map(true)
+
+func _toggle_player_map(state: bool) -> void:
+	var p := player
+	if p == null:
+		p = REG.node3d(get_tree(), "player")
+	if p and p.has_method("set_held_map_visible"):
+		p.set_held_map_visible(state)
+
+func close_paper_map() -> void:
+	if paper_map == null:
+		return
+	_toggle_player_map(false)
+	if paper_map:
+		paper_map.queue_free()
+		paper_map = null
+	_screens_visible = false
+	get_tree().paused = false
+
+## Выход из любого экрана: если открыта карта — складываем её.
+func close_all_screens() -> void:
+	close_paper_map()
+	close_modal()
 
 func _travel(path: String) -> void:
 	close_modal()
