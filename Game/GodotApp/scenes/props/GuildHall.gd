@@ -32,14 +32,15 @@ func _build_hall() -> void:
 	for sx in [-1.0, 1.0]:
 		for sz in [-1.0, 1.0]:
 			WB.mesh_node(self, WB.cyl_mesh(0.12, 3.2, 8),
-				Vector3(sx * 2.6, 1.6, sz * 2.2), WB.mat(Color(0.30, 0.24, 0.18)))
+				Vector3(sx * 2.6, 1.6, sz * 2.2),
+				WB.tex_mat("wood_dark", 1.0, Color(1.0, 0.96, 0.92), 0.9))
 	WB.mesh_node(self, WB.box_mesh(Vector3(6.0, 0.18, 5.2)), Vector3(0, 3.2, 0),
-		WB.mat(Color(0.34, 0.26, 0.19)))
+		WB.tex_mat("planks", 3.0, Color(0.92, 0.88, 0.84), 0.9))
 	# Большой круглый стол — как в гильд-холле аниме.
 	WB.mesh_node(self, WB.cyl_mesh(1.5, 0.14, 16), Vector3(0, 1.0, 0),
-		WB.mat(Color(0.42, 0.31, 0.20)))
+		WB.tex_mat("wood_dark", 2.0, Color(1.0, 0.9, 0.8), 0.75))
 	WB.mesh_node(self, WB.cyl_mesh(0.28, 1.0, 10), Vector3(0, 0.5, 0),
-		WB.mat(Color(0.28, 0.22, 0.17)))
+		WB.tex_mat("wood_dark", 1.0, Color(0.8, 0.74, 0.7), 0.9))
 	# Карта мира на столе.
 	WB.mesh_node(self, WB.box_mesh(Vector3(1.2, 0.03, 0.8)), Vector3(0, 1.1, 0),
 		WB.mat(Color(0.82, 0.75, 0.56), 0.0, 0.9))

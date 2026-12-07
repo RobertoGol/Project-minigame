@@ -75,21 +75,23 @@ func _build_visual(data: Dictionary) -> void:
 	var color: Color = data["color"]
 	match kind:
 		"wall":
-			WB.mesh_node(self, WB.box_mesh(Vector3(1.9, 1.4, 0.45)), Vector3(0, 0.7, 0), WB.mat(color))
+			WB.mesh_node(self, WB.box_mesh(Vector3(1.9, 1.4, 0.45)), Vector3(0, 0.7, 0),
+				WB.tex_mat("planks", 1.0, Color(0.9, 0.84, 0.76), 0.9))
 			for i in 3:
 				WB.mesh_node(self, WB.box_mesh(Vector3(0.35, 1.5, 0.55)),
-					Vector3(-0.6 + float(i) * 0.6, 0.75, 0), WB.mat(color.darkened(0.18)))
+					Vector3(-0.6 + float(i) * 0.6, 0.75, 0),
+				WB.tex_mat("wood_dark", 1.0, Color(0.92, 0.88, 0.84), 0.9))
 			_add_collision(Vector3(1.9, 1.4, 0.5), Vector3(0, 0.7, 0))
 		"turret":
 			WB.mesh_node(self, WB.cyl_mesh(0.55, 0.3, 10), Vector3(0, 0.15, 0),
-				WB.mat(Color(0.24, 0.24, 0.24), 0.5, 0.5))
+				WB.tex_mat("metal", 1.5, Color(0.72, 0.72, 0.74), 0.5))
 			WB.mesh_node(self, WB.cyl_mesh(0.18, 1.1, 8), Vector3(0, 0.75, 0),
-				WB.mat(color, 0.6, 0.4))
+				WB.tex_mat("metal", 1.0, color, 0.4))
 			_head = Node3D.new()
 			_head.position = Vector3(0, 1.35, 0)
 			add_child(_head)
 			WB.mesh_node(_head, WB.box_mesh(Vector3(0.5, 0.3, 0.5)), Vector3.ZERO,
-				WB.mat(color.lightened(0.1), 0.5, 0.4))
+				WB.tex_mat("metal", 1.0, color.lightened(0.1), 0.4))
 			WB.mesh_node(_head, WB.cyl_mesh(0.07, 0.7, 6), Vector3(0, 0.02, -0.45),
 				WB.mat(Color(0.18, 0.18, 0.18), 0.7, 0.3)).rotation.x = PI * 0.5
 			WB.mesh_node(_head, WB.sphere_mesh(0.08, 5, 3), Vector3(0, 0.2, 0),
@@ -97,16 +99,16 @@ func _build_visual(data: Dictionary) -> void:
 			_add_collision(Vector3(0.9, 1.6, 0.9), Vector3(0, 0.8, 0))
 		"purifier":
 			WB.mesh_node(self, WB.cyl_mesh(0.7, 1.2, 10), Vector3(0, 0.6, 0),
-				WB.mat(color, 0.55, 0.4))
+				WB.tex_mat("metal", 1.5, color, 0.4))
 			WB.mesh_node(self, WB.cyl_mesh(0.55, 0.12, 10), Vector3(0, 1.22, 0),
 				WB.mat(Color(0.55, 0.75, 0.95), 0.3, 0.3,
 					Color(0.3, 0.6, 1.0), 1.6))
 			WB.mesh_node(self, WB.box_mesh(Vector3(0.16, 0.9, 0.16)), Vector3(0.55, 0.45, 0),
-				WB.mat(Color(0.22, 0.22, 0.22), 0.5, 0.5))
+				WB.tex_mat("metal", 1.0, Color(0.7, 0.7, 0.72), 0.5))
 			_add_collision(Vector3(1.4, 1.3, 1.4), Vector3(0, 0.65, 0))
 		"lamp":
 			WB.mesh_node(self, WB.cyl_mesh(0.12, 2.4, 8), Vector3(0, 1.2, 0),
-				WB.mat(Color(0.22, 0.22, 0.22), 0.5, 0.5))
+				WB.tex_mat("metal", 1.0, Color(0.7, 0.7, 0.72), 0.5))
 			WB.mesh_node(self, WB.box_mesh(Vector3(0.45, 0.3, 0.45)), Vector3(0, 2.45, 0),
 				WB.mat(Color(1.0, 0.92, 0.65), 0.0, 1.0, Color(1.0, 0.85, 0.5), 2.6))
 			var light := OmniLight3D.new()

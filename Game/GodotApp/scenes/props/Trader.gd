@@ -47,7 +47,7 @@ func _ready() -> void:
 func _build_visual() -> void:
 	# Прилавок + торговец в плаще, чтобы объект читался издалека.
 	WB.mesh_node(self, WB.box_mesh(Vector3(2.0, 0.9, 0.7)), Vector3(0, 0.45, 0),
-		WB.mat(Color(0.40, 0.31, 0.20)))
+		WB.tex_mat("planks", 2.0, Color(0.92, 0.86, 0.78), 0.9))
 	WB.mesh_node(self, WB.box_mesh(Vector3(0.5, 0.9, 0.42)), Vector3(0, 1.35, 0),
 		WB.mat(Color(0.36, 0.30, 0.42)))
 	WB.mesh_node(self, WB.box_mesh(Vector3(0.3, 0.3, 0.3)), Vector3(0, 1.95, 0),
@@ -56,7 +56,7 @@ func _build_visual() -> void:
 		WB.mat(Color(0.24, 0.20, 0.26)))
 	# Фонарь над прилавком.
 	WB.mesh_node(self, WB.cyl_mesh(0.08, 2.6, 6), Vector3(-0.85, 1.3, -0.3),
-		WB.mat(Color(0.22, 0.22, 0.22)))
+		WB.tex_mat("metal", 1.0, Color(0.7, 0.7, 0.72), 0.5))
 	WB.mesh_node(self, WB.sphere_mesh(0.16, 6, 4), Vector3(-0.85, 2.65, -0.3),
 		WB.mat(Color(1.0, 0.85, 0.5), 0.0, 1.0, Color(1.0, 0.8, 0.45), 2.6))
 	var light := OmniLight3D.new()

@@ -48,7 +48,7 @@ func _ready() -> void:
 	post.size = Vector3(0.08, 2.0, 0.08)
 	stand.mesh = post
 	stand.position = Vector3(0.6, 1.0, 0)
-	stand.material_override = WB.mat(Color(0.24, 0.24, 0.24), 0.5, 0.5)
+	stand.material_override = WB.tex_mat("metal", 1.0, Color(0.72, 0.72, 0.74), 0.5)
 	add_child(stand)
 	if get_node_or_null("CollisionShape3D") == null:
 		var cs := CollisionShape3D.new()

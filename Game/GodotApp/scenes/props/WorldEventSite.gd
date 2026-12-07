@@ -55,11 +55,11 @@ func _build_visual() -> void:
 		color = Color(0.65, 0.45, 1.0)
 		# Каменная арка с рунным свечением — вход в рейд.
 		WB.mesh_node(self, WB.box_mesh(Vector3(0.5, 2.6, 0.5)), Vector3(-1.2, 1.3, 0),
-			WB.mat(Color(0.34, 0.34, 0.40)))
+			WB.tex_mat("cobble", 1.5, Color(0.72, 0.72, 0.82), 0.9))
 		WB.mesh_node(self, WB.box_mesh(Vector3(0.5, 2.6, 0.5)), Vector3(1.2, 1.3, 0),
-			WB.mat(Color(0.34, 0.34, 0.40)))
+			WB.tex_mat("cobble", 1.5, Color(0.72, 0.72, 0.82), 0.9))
 		WB.mesh_node(self, WB.box_mesh(Vector3(2.9, 0.45, 0.5)), Vector3(0, 2.6, 0),
-			WB.mat(Color(0.30, 0.30, 0.36)))
+			WB.tex_mat("cobble", 1.5, Color(0.66, 0.66, 0.76), 0.9))
 		_core = WB.mesh_node(self, WB.sphere_mesh(0.5, 8, 6), Vector3(0, 1.3, 0),
 			WB.mat(color, 0.0, 0.3, color, 2.4))
 	elif event_id == "pvp_caravan":

@@ -32,6 +32,7 @@ const REQUIRED_SCRIPTS := [
 	"res://autoload/DifficultyManager.gd",
 	"res://core/UiKit.gd",
 	"res://core/WorldBuilder.gd",
+	"res://core/Textures.gd",
 	"res://core/MobileControls.gd",
 	"res://core/Registry.gd",
 	"res://core/Fx.gd",
@@ -131,6 +132,24 @@ func _check_settings() -> void:
 	var icon_192 := FileAccess.get_file_as_bytes("res://assets/icons/icon_192.png")
 	_check("Иконка лёгкая (<40 КБ)", icon_192.size() > 0 and icon_192.size() < 40960,
 		"%d байт" % icon_192.size())
+	# Текстуры поверхностей: все тайлы на месте и пакет не раздувает сборку.
+	var tex_script = load("res://core/Textures.gd")
+	var surf: Dictionary = tex_script.SURFACES if tex_script != null else {}
+	var total := 0
+	var missing := 0
+	for key in surf:
+		var file := String(surf[key]["file"])
+		var ok_albedo := FileAccess.file_exists("res://assets/textures/%s_tile.jpg" % file)
+		if not ok_albedo:
+			missing += 1
+			_check("Тайл поверхности есть: " + file, false)
+			continue
+		total += FileAccess.get_file_as_bytes("res://assets/textures/%s_tile.jpg" % file).size()
+		total += FileAccess.get_file_as_bytes("res://assets/textures/%s_tile_rough.jpg" % file).size()
+	_check("Все %d тайлов поверхностей найдены" % surf.size(), missing == 0,
+		"нет: %d" % missing)
+	_check("Пакет текстур лёгкий (<1 МБ)", total > 0 and total < 1048576,
+		"%.0f КБ" % (float(total) / 1024.0))
 	_check("Эмуляция касаний мышью (для отладки на ПК)",
 		bool(ProjectSettings.get_setting("input_devices/pointing/emulate_touch_from_mouse", false)))
 

@@ -9,6 +9,7 @@ extends RefCounted
 ## от ресурсов Fallout (лицензия Bethesda) и весит мегабайты.
 
 const UiKit := preload("res://core/UiKit.gd")
+const Textures := preload("res://core/Textures.gd")
 
 static var _mat_cache: Dictionary = {}
 static var _mesh_cache: Dictionary = {}
@@ -32,6 +33,15 @@ static func mat(color: Color, metallic: float = 0.0, roughness: float = 0.85,
 	# пер-пиксельное освещение всё ещё быстрее draw-call'ов на материал.
 	_mat_cache[key] = m
 	return m
+
+## Материал на реальной текстуре (см. core/Textures.gd). Кэш — там же,
+## поэтому десятки стен с одним тайлом стоят один материал.
+static func tex_mat(surface: String, uv: float = 2.0, tint: Color = Color.WHITE,
+		roughness: float = 0.85) -> StandardMaterial3D:
+	return Textures.material(surface, uv, tint, roughness)
+
+static func weathered(surface: String, uv: float = 2.0, amount: float = 0.35) -> StandardMaterial3D:
+	return Textures.weathered(surface, uv, amount)
 
 static func unshaded(color: Color) -> StandardMaterial3D:
 	return mat(color, 0.0, 1.0, color, 1.6)
@@ -151,7 +161,6 @@ static func make_sun(parent: Node) -> DirectionalLight3D:
 # ---------------------------------------------------------------- земля
 
 static func build_ground(parent: Node3D, radius: float = 64.0, camp: bool = true) -> void:
-	var ground_color := Color(0.27, 0.31, 0.22) if camp else Color(0.26, 0.25, 0.22)
 	var plane := PlaneMesh.new()
 	plane.size = Vector2(radius * 2.0, radius * 2.0)
 	plane.subdivide_width = 8
@@ -159,7 +168,12 @@ static func build_ground(parent: Node3D, radius: float = 64.0, camp: bool = true
 	var mi := MeshInstance3D.new()
 	mi.name = "Ground"
 	mi.mesh = plane
-	mi.material_override = mat(ground_color, 0.0, 0.95)
+	# Земля лагеря — трава, каменистая пустошь — булыжник. Тайл 256 px
+	# повторяется 24 раза по 128 м: на телефоне ~5 px на тексель, без мыла.
+	if camp:
+		mi.material_override = tex_mat("grass", 24.0, Color(0.92, 1.0, 0.88), 0.95)
+	else:
+		mi.material_override = tex_mat("cobble", 18.0, Color(0.86, 0.84, 0.80), 0.95)
 	parent.add_child(mi)
 
 	var body := StaticBody3D.new()
@@ -179,7 +193,8 @@ static func build_ground(parent: Node3D, radius: float = 64.0, camp: bool = true
 	path_mesh.size = Vector2(radius * 1.8, 4.2)
 	path.mesh = path_mesh
 	path.position = Vector3(0, 0.02, 0)
-	path.material_override = mat(Color(0.40, 0.35, 0.26), 0.0, 0.98)
+	# Утоптанная тропа: песок/глина, сильно вытянутый тайл вдоль полосы.
+	path.material_override = tex_mat("sand", 12.0, Color(0.72, 0.66, 0.58), 0.97)
 	parent.add_child(path)
 
 # ---------------------------------------------------------------- природа
@@ -213,7 +228,9 @@ static func build_nature(parent: Node3D, rng: RandomNumberGenerator, count: int 
 	var mm := MultiMeshInstance3D.new()
 	mm.name = "Grass"
 	mm.multimesh = grass
-	mm.material_override = mat(Color(0.33, 0.38, 0.24), 0.0, 0.95)
+	# Трава-кустики: UV не важны (боксы), но цвет берём из тайла травы,
+	# чтобы заросли не выбивались из грунта.
+	mm.material_override = tex_mat("grass", 1.0, Color(0.68, 0.78, 0.52), 0.95)
 	mm.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	parent.add_child(mm)
 
@@ -293,19 +310,21 @@ static func _build_ruin_building(parent: Node3D, pos: Vector3, rot: float, s: fl
 	b.rotation.y = rot
 	parent.add_child(b)
 	var wall_col := Color(0.55, 0.52, 0.46)
+	var wall_mat := tex_mat("cobble", 2.0, Color(0.98, 0.96, 0.92), 0.9)
+	var floor_mat := tex_mat("concrete", 2.0, Color(0.95, 0.93, 0.9), 0.95)
 	var w := 6.0 * s
 	var d := 5.0 * s
 	var h := 3.2 * s
 	# Пол
-	mesh_node(b, box_mesh(Vector3(w, 0.16, d)), Vector3(0, 0.08, 0), mat(wall_col.darkened(0.2)))
+	mesh_node(b, box_mesh(Vector3(w, 0.16, d)), Vector3(0, 0.08, 0), floor_mat)
 	static_body(b, Vector3(w, 0.16, d), Vector3(0, 0.08, 0))
 	# Три стены и одна обрушенная
-	mesh_node(b, box_mesh(Vector3(w, h, 0.22)), Vector3(0, h * 0.5, -d * 0.5), mat(wall_col))
+	mesh_node(b, box_mesh(Vector3(w, h, 0.22)), Vector3(0, h * 0.5, -d * 0.5), wall_mat)
 	static_body(b, Vector3(w, h, 0.22), Vector3(0, h * 0.5, -d * 0.5))
-	mesh_node(b, box_mesh(Vector3(0.22, h * 0.8, d)), Vector3(-w * 0.5, h * 0.4, 0), mat(wall_col))
+	mesh_node(b, box_mesh(Vector3(0.22, h * 0.8, d)), Vector3(-w * 0.5, h * 0.4, 0), wall_mat)
 	static_body(b, Vector3(0.22, h * 0.8, d), Vector3(-w * 0.5, h * 0.4, 0))
 	mesh_node(b, box_mesh(Vector3(0.22, h * 0.55, d * 0.7)), Vector3(w * 0.5, h * 0.27, d * 0.1),
-		mat(wall_col.darkened(0.08)))
+		tex_mat("brick", 2.0, Color(1.0, 0.95, 0.9), 0.92))
 	static_body(b, Vector3(0.22, h * 0.55, d * 0.7), Vector3(w * 0.5, h * 0.27, d * 0.1))
 	# Обломки
 	for i in 5:
@@ -313,11 +332,11 @@ static func _build_ruin_building(parent: Node3D, pos: Vector3, rot: float, s: fl
 			rng.randf_range(0.3, 0.9)))
 		var p := Vector3(rng.randf_range(-w * 0.5, w * 0.5), 0.16,
 			rng.randf_range(-d * 0.5, d * 0.5))
-		var node := mesh_node(b, rub, p, mat(Color(0.45, 0.43, 0.39)))
+		var node := mesh_node(b, rub, p, weathered("cobble", 1.5))
 		node.rotation.y = rng.randf() * TAU
 	# Крыша-обломок
 	var roof := mesh_node(b, box_mesh(Vector3(w * 0.5, 0.14, d * 0.6)),
-		Vector3(w * 0.18, h * 0.55, 0), mat(Color(0.36, 0.30, 0.26)))
+		Vector3(w * 0.18, h * 0.55, 0), tex_mat("wood_dark", 2.0, Color(0.9, 0.86, 0.82), 0.9))
 	roof.rotation = Vector3(0.0, 0.0, -0.35)
 
 # ---------------------------------------------------------------- лагерь
@@ -329,6 +348,7 @@ static func build_camp(parent: Node3D, rng: RandomNumberGenerator) -> Node3D:
 
 	# Частокол по периметру с проходом на юге.
 	var wall_col := Color(0.36, 0.32, 0.26)
+	var fence_mat := tex_mat("wood_dark", 1.0, Color(1.0, 0.97, 0.94), 0.9)
 	for i in 18:
 		var ang := TAU * float(i) / 18.0
 		if absf(ang) < 0.28 or absf(ang - TAU) < 0.28:
@@ -336,7 +356,7 @@ static func build_camp(parent: Node3D, rng: RandomNumberGenerator) -> Node3D:
 		var r := 13.0
 		var pos := Vector3(cos(ang) * r, 0.0, sin(ang) * r)
 		var post := mesh_node(camp, box_mesh(Vector3(0.9, 2.2, 0.35)), pos + Vector3(0, 1.1, 0),
-			mat(wall_col), -ang + PI * 0.5)
+			fence_mat, -ang + PI * 0.5)
 		post.rotation.x = 0.0
 		static_body(camp, Vector3(0.9, 2.2, 0.35), pos + Vector3(0, 1.1, 0))
 
@@ -346,7 +366,7 @@ static func build_camp(parent: Node3D, rng: RandomNumberGenerator) -> Node3D:
 	camp.add_child(gate)
 	for side in [-1.0, 1.0]:
 		mesh_node(gate, box_mesh(Vector3(0.7, 4.0, 0.7)), Vector3(side * 2.6, 2.0, 0),
-			mat(Color(0.20, 0.30, 0.52), 0.6, 0.35))
+			tex_mat("metal", 2.0, Color(0.42, 0.55, 0.92), 0.42))
 		mesh_node(gate, box_mesh(Vector3(0.8, 0.4, 0.8)), Vector3(side * 2.6, 3.4, 0),
 			unshaded(Color(0.96, 0.76, 0.18)))
 	mesh_node(gate, box_mesh(Vector3(6.0, 0.7, 0.9)), Vector3(0, 3.9, 0),
@@ -367,9 +387,11 @@ static func build_camp(parent: Node3D, rng: RandomNumberGenerator) -> Node3D:
 		if p.length() < 3.0:
 			continue
 		if i % 2 == 0:
-			mesh_node(camp, box_mesh(Vector3(0.9, 0.8, 0.9)), p, mat(Color(0.46, 0.34, 0.20)), rng.randf())
+			mesh_node(camp, box_mesh(Vector3(0.9, 0.8, 0.9)), p,
+			tex_mat("planks", 1.0, Color(1.0, 0.96, 0.9), 0.9), rng.randf())
 		else:
-			mesh_node(camp, cyl_mesh(0.42, 0.95), p, mat(Color(0.30, 0.38, 0.30), 0.4, 0.6))
+			mesh_node(camp, cyl_mesh(0.42, 0.95), p,
+				tex_mat("metal", 1.5, Color(0.62, 0.78, 0.62), 0.5))
 
 	# Прожектор на мачте
 	var mast := Node3D.new()

@@ -208,6 +208,7 @@ Game/GodotApp/
 │                          Perf, Audio, Music, Weapon, Progress, Difficulty (19 автозагрузок)
 ├── core/
 │   ├── UiKit.gd           палитра Pip-Boy и фабрика тач-UI
+│   ├── Textures.gd        материалы на реальных тайлах (кэш, карты шероховатости, LOD качества)
 │   ├── WorldBuilder.gd    процедурные локации, кэш материалов/мешей, MultiMesh
 │   └── MobileControls.gd  стик + свайп камеры
 ├── scenes/
@@ -225,6 +226,36 @@ Game/GodotApp/
 └── tools/                 SetupProject, GameplayTest, UiFlowTest, WalkthroughTest,
                            SurvivalSystemsTest, FullSystemTest, build_android.sh
 ```
+
+## Текстуры и лицензии (CC0/MIT)
+
+С версии 1.2 мир стоит на **реальных тайлах**, а не на заливке цветом:
+
+| Поверхность | Файл | Где применяется |
+|---|---|---|
+| трава | `grass_tile.jpg` | грунт лагеря, кустики |
+| булыжник | `cobble_tile.jpg` | каменистая пустошь, руины, арка события |
+| бетон | `concrete_tile.jpg` | полы руин |
+| кирпич | `brick_tile.jpg`, `brick_red_tile.jpg` | стены руин, вставки |
+| песок | `sand_tile.jpg` | утоптанная тропа |
+| металл | `metal_tile.jpg` | ворота, ящики-бочки, верстак, техника, геликоптер |
+| доски / тёмное дерево | `planks_tile.jpg`, `wood_dark_tile.jpg` | частокол, стол гильдии, постройки |
+
+Как это уложено в бюджет:
+
+* тайлы **256×256 JPEG** — 3–23 КБ каждый, весь пакет **≈310 КБ** (вместе с
+  картами шероховатости), при исходниках 1–2 МБ на файл;
+* карты `*_rough.jpg` — производные, подключаются только на средней/высокой
+  графике (`Textures.gd` проверяет `PerfDirector.quality_step`), на низкой
+  материал обходится только альбедо;
+* кэш материалов по ключу `поверхность|uv|tint|roughness` — сотни стен и ящиков
+  стоят один `StandardMaterial3D`, один draw call;
+* мипмапы + анизотропия 2×, ETC2/ASTC на импорте (`*.import` с
+  `compress/mode=2`, `mipmaps/generate=true`).
+
+Лицензии: `godot-demo-projects` и `three.js` — **MIT**, что допускает
+коммерческое использование. Ассеты Fallout/Log Horizon не используются.
+Подробности по каждому файлу — `assets/textures/CREDITS.md`.
 
 ## Чем можно заменить процедурные ассеты
 

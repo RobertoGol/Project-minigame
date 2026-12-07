@@ -1,5 +1,7 @@
 extends Node
 
+const Textures := preload("res://core/Textures.gd")
+
 ## Адаптивное качество под Android 16:
 ##  * Vulkan Mobile рендерер, MSAA off, физика 30 Гц (задано в project.godot);
 ##  * если FPS стабильно ниже порога — гасим тени и частицы, потом дальность;
@@ -56,6 +58,9 @@ func _apply_step(step: int, initial: bool) -> void:
 	var tree := get_tree()
 	if tree == null:
 		return
+	# Материалы на текстурах живут в общем кэше: на низком шаге они
+	# отдают альбедо без карты шероховатости (экономия заполнения).
+	Textures.apply_quality(step)
 	var shadows_on := step == 0
 	for node in tree.get_nodes_in_group("sun"):
 		if node is DirectionalLight3D:

@@ -24,9 +24,9 @@ func _ready() -> void:
 
 func _build_visual() -> void:
 	var body_col := Color(0.35, 0.42, 0.34)
-	WB.mesh_node(self, WB.box_mesh(Vector3(2.0, 0.7, 4.0)), Vector3(0, 0.55, 0), WB.mat(body_col, 0.3, 0.6))
+	WB.mesh_node(self, WB.box_mesh(Vector3(2.0, 0.7, 4.0)), Vector3(0, 0.55, 0), WB.tex_mat("metal", 3.0, body_col, 0.5))
 	WB.mesh_node(self, WB.box_mesh(Vector3(1.7, 0.5, 1.6)), Vector3(0, 1.1, -0.3),
-		WB.mat(Color(0.20, 0.25, 0.28), 0.4, 0.4))
+		WB.tex_mat("metal", 1.5, Color(0.42, 0.5, 0.56), 0.45))
 	for sx in [-1.0, 1.0]:
 		for sz in [-1.0, 1.0]:
 			var wheel := Node3D.new()

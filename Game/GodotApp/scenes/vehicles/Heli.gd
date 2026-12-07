@@ -14,7 +14,7 @@ func _ready() -> void:
 	_rotor.position = Vector3(0, 1.55, 0)
 	add_child(_rotor)
 	WB.mesh_node(self, WB.cyl_mesh(0.14, 0.9, 8), Vector3(0, 1.3, 0),
-		WB.mat(Color(0.22, 0.24, 0.22), 0.6, 0.4))
+		WB.tex_mat("metal", 2.0, Color(0.36, 0.44, 0.36), 0.45))
 	for i in 3:
 		WB.mesh_node(_rotor, WB.box_mesh(Vector3(3.6, 0.05, 0.22)), Vector3.ZERO,
 			WB.mat(Color(0.15, 0.16, 0.16), 0.4, 0.6), float(i) * TAU / 3.0, false)
