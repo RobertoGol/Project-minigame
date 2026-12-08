@@ -74,6 +74,7 @@ const REQUIRED_SCENES := [
 	"res://scenes/world/Ruins.tscn",
 	"res://scenes/world/Gate.tscn",
 	"res://scenes/world/Overlook.tscn",
+	"res://scenes/world/Park.tscn",
 	"res://scenes/player/Player.tscn",
 	"res://scenes/player/Hud.tscn",
 	"res://scenes/props/LootItem.tscn",
@@ -230,6 +231,16 @@ func _check_settings() -> void:
 		plaza.get_node_or_null("Paving") != null and plaza.get_node_or_null("Balusters") != null)
 	var arch = lm.build_overlook_arch(lroot, Vector3(0, 0, -5), 0.0, "ТЕСТ")
 	_check("Обзорная арка со щитом", arch.get_node_or_null("Shield") != null)
+	var park_gate = lm.build_park_gate(lroot, Vector3(0, 0, 0), 0.0)
+	_check("Парк: въездные врата с аркой, табличкой и КПП",
+		park_gate != null and park_gate.get_child_count() > 40
+		and park_gate.get_node_or_null("ParkPlate") != null
+		and park_gate.get_node_or_null("Booth") != null)
+	var parking = lm.build_parking_lot(lroot, Vector3(0, 0, 20), 5, 2)
+	_check("Парковка: асфальт, разметка и навес",
+		parking.get_node_or_null("Asphalt") != null
+		and parking.get_node_or_null("Markings") != null
+		and parking.get_node_or_null("Shelter") != null)
 	var grove = loc.build_autumn_grove(lroot, rng2, Vector3(20, 0, 0), 8.0, 12)
 	_check("Осенняя роща: стволы и кроны в MultiMesh",
 		grove.get_node_or_null("Trunks") != null and grove.get_node_or_null("Crowns") != null)
@@ -436,11 +447,22 @@ func _check_logic() -> void:
 	# Бумажная карта в руках
 	var paper_script = load("res://scenes/ui/PaperMap.gd")
 	_check("Карта: масштаб мира 48 м", is_equal_approx(float(paper_script.WORLD_HALF), 48.0))
-	_check("Карта: 8 подписанных ориентиров", paper_script.LANDMARKS.size() == 8)
+	_check("Карта: 10+ подписанных ориентиров", paper_script.LANDMARKS.size() >= 10,
+		"%d" % paper_script.LANDMARKS.size())
+	# Иллюстрированная карта: биомы, реки, дороги, рельеф и легенда — методы есть.
+	for method_name in ["_draw_biomes", "_draw_rivers", "_draw_roads", "_draw_relief",
+			"_draw_compass", "_draw_legend", "_draw_banner", "_draw_stamp",
+			"_biome", "_blob_points", "_smooth", "_stroke_river", "_draw_icon"]:
+		_check("Карта: слой «%s» есть" % method_name,
+			paper_script.has_method(method_name))
 	var paper = paper_script.new()
 	root.add_child(paper)
 	await process_frame
 	_check("Карта: лист создаётся и рисуется", paper.custom_minimum_size.y >= 400.0)
+	# Два слоя: статика террейна и динамика маркеров.
+	_check("Карта: два слоя (террейн + динамика)",
+		paper.get_node_or_null("TerrainLayer") != null
+		and paper.get_node_or_null("OverlayLayer") != null)
 	paper.queue_free()
 	var player_check = load("res://scenes/player/Player.gd")
 	_check("Игрок: лист карты в руках объявлен",

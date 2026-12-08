@@ -38,7 +38,7 @@ const QuestGiverScript := preload("res://scenes/props/QuestGiver.gd")
 ##   ruins  — руины с разливами лавы
 ##   gate   — площадь у гигантских врат в скале
 ##   overlook — обзорная площадка с аркой над ущельем
-@export_enum("camp", "ruins", "gate", "overlook") var profile: String = "camp"
+@export_enum("camp", "ruins", "gate", "overlook", "park") var profile: String = "camp"
 @export var enemy_count: int = 5
 @export var spawn_boss: bool = false
 @export var day_length_sec: float = 240.0
@@ -94,6 +94,8 @@ func _ready() -> void:
 			Locations.build_autumn_grove(self, rng, Vector3(22.0, 0.0, 14.0), 11.0, 26)
 		"ruins":
 			Locations.build_autumn_grove(self, rng, Vector3(-26.0, 0.0, -14.0), 9.0, 18)
+		"park":
+			Locations.build_park_entrance(self, rng)
 	# Вода, лава и снег: разные материалы в одном мире, а не только оттенки.
 	if is_camp_like():
 		Scenery.build_pond(self, Vector3(-24.0, 0.0, 19.0), 5.5)
@@ -121,7 +123,7 @@ func _ready() -> void:
 
 ## Геймплейные классы локаций: gate играет как руины, overlook — как лагерь.
 func is_camp_like() -> bool:
-	return profile == "camp" or profile == "overlook"
+	return profile == "camp" or profile == "overlook" or profile == "park"
 
 func is_ruin_like() -> bool:
 	return profile == "ruins" or profile == "gate"

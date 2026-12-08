@@ -151,3 +151,35 @@ static func build_lakeside_camp(parent: Node3D, rng: RandomNumberGenerator) -> N
 	build_leaf_litter(root, rng, Vector3(4, 0, 4), 16.0, 110)
 	LM.build_plaza(root, Vector3(6, 0, 2), 8.0, 5)
 	return root
+
+
+## «Парк»: въездные врата, парковка, дорога, осенняя роща по краям.
+## Композиция для профиля park — вид на локацию с подъезда.
+static func build_park_entrance(parent: Node3D, rng: RandomNumberGenerator) -> Node3D:
+	var root := Node3D.new()
+	root.name = "LocationParkEntrance"
+	parent.add_child(root)
+	LM.build_mountain_rings(root, rng)
+	# Врата стоят поперёк дороги на z=6, парковка — сразу за ними.
+	LM.build_park_gate(root, Vector3(0, 0, 6), 0.0)
+	LM.build_parking_lot(root, Vector3(-2, 0, 24), 6, 3)
+	# Дорога от врат к парковке: полосы и обочины.
+	for i in 10:
+		var z := 10.0 + float(i) * 1.5
+		WB.mesh_node(root, WB.box_mesh(Vector3(0.35, 0.04, 0.9)), Vector3(0, 0.12, z),
+			WB.unshaded(Color(0.90, 0.88, 0.80)), 0.0, false)
+	# Подъездная дорога от врат к парковке и дальше к горизонту.
+	WB.mesh_node(root, WB.box_mesh(Vector3(9.0, 0.06, 26.0)), Vector3(0, 0.08, 20.0),
+		Textures.style("ground_waste", 3.0), 0.0, false)
+	WB.mesh_node(root, WB.box_mesh(Vector3(7.0, 0.05, 22.0)), Vector3(0, 0.07, -8.0),
+		Textures.style("ground_waste", 3.0), 0.0, false)
+	# Обочины: редкие столбики и кучи гравия.
+	for i in 6:
+		var side := -1.0 if i % 2 == 0 else 1.0
+		WB.mesh_node(root, WB.cyl_mesh(0.07, 0.9, 5),
+			Vector3(side * 4.6, 0.45, -2.0 + float(i) * 4.0),
+			WB.unshaded(Color(0.80, 0.77, 0.66)), 0.0, false)
+	build_autumn_grove(root, rng, Vector3(19, 0, 20), 10.0, 26)
+	build_autumn_grove(root, rng, Vector3(-21, 0, 22), 10.0, 24)
+	build_leaf_litter(root, rng, Vector3(0, 0, 16), 20.0, 160)
+	return root

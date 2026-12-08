@@ -671,38 +671,53 @@ func _open_paper_map() -> void:
 	map.anchor_top = 0.04
 	map.anchor_bottom = 0.90
 	paper_map.add_child(map)
-	var bar := UiKit.make_hbox(10)
-	bar.anchor_left = 0.03
-	bar.anchor_right = 0.97
-	bar.anchor_top = 0.915
-	bar.anchor_bottom = 0.975
-	paper_map.add_child(bar)
-	var camp := UiKit.make_button("СЛОЖИТЬ КАРТУ", Vector2(260, 54))
+	# Шесть действий не помещаются в одну строку на телефоне — сетка 3×2.
+	var bar_host := CenterContainer.new()
+	bar_host.anchor_left = 0.03
+	bar_host.anchor_right = 0.97
+	bar_host.anchor_top = 0.905
+	bar_host.anchor_bottom = 0.98
+	bar_host.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	paper_map.add_child(bar_host)
+	# Центрируем блок: сверху сетка кнопок, под ней подпись-подсказка.
+	var bar_col := VBoxContainer.new()
+	bar_col.add_theme_constant_override("separation", 4)
+	bar_col.alignment = BoxContainer.ALIGNMENT_CENTER
+	bar_host.add_child(bar_col)
+	var bar := UiKit.make_grid(3, 10, 6)
+	bar_col.add_child(bar)
+	var camp := UiKit.make_button("СЛОЖИТЬ КАРТУ", Vector2(196, 48))
 	camp.pressed.connect(close_paper_map)
 	bar.add_child(camp)
-	var ruins := UiKit.make_button("ИДТИ В РУИНЫ", Vector2(260, 54))
+	var ruins := UiKit.make_button("ИДТИ В РУИНЫ", Vector2(196, 48))
 	ruins.pressed.connect(func() -> void:
 		close_paper_map()
 		_travel("res://scenes/world/Ruins.tscn"))
 	bar.add_child(ruins)
-	var gate := UiKit.make_button("К ВРАТАМ", Vector2(260, 54))
+	var gate := UiKit.make_button("К ВРАТАМ", Vector2(196, 48))
 	gate.pressed.connect(func() -> void:
 		close_paper_map()
 		_travel("res://scenes/world/Gate.tscn"))
 	bar.add_child(gate)
-	var overlook := UiKit.make_button("НА ОБЗОР", Vector2(260, 54))
+	var overlook := UiKit.make_button("НА ОБЗОР", Vector2(196, 48))
 	overlook.pressed.connect(func() -> void:
 		close_paper_map()
 		_travel("res://scenes/world/Overlook.tscn"))
 	bar.add_child(overlook)
-	var back := UiKit.make_button("В ЛАГЕРЬ", Vector2(260, 54))
+	var park := UiKit.make_button("К ПАРКУ", Vector2(196, 48))
+	park.pressed.connect(func() -> void:
+		close_paper_map()
+		_travel("res://scenes/world/Park.tscn"))
+	bar.add_child(park)
+	var back := UiKit.make_button("В ЛАГЕРЬ", Vector2(196, 48))
 	back.pressed.connect(func() -> void:
 		close_paper_map()
 		_travel("res://scenes/world/Camp.tscn"))
 	bar.add_child(back)
-	var hint := UiKit.make_label("(лист сложен вдвое — пометки карандашом уже ваши)", 12,
+	var hint := UiKit.make_label("лист сложен вдвое — пометки карандашом уже ваши", 12,
 		UiKit.TEXT_DIM)
-	bar.add_child(hint)
+	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	bar_col.add_child(hint)
 	root.add_child(paper_map)
 	_toggle_player_map(true)
 
