@@ -210,7 +210,7 @@ godot --path Game/GodotApp
 ```bash
 GODOT=/путь/к/godot ./tools/build_android.sh apk   # .apk для теста на телефоне
 GODOT=/путь/к/godot ./tools/build_android.sh aab   # .aab для Google Play / RuStore
-./tools/build_android.sh test                      # только FullSystemTest
+./tools/build_android.sh test                      # FullSystemTest + проверка Vault76Start
 ```
 
 Вручную:
@@ -257,6 +257,7 @@ F5/F9 — быстрые сохранение/загрузка, Esc — пауз
 ```bash
 godot --headless --path . --script res://tools/FullSystemTest.gd   # всё: настройки, компиляция, логика
 godot --headless --path . --script res://tools/GameplayTest.gd     # бой, лут, крафт, V.A.T.S., транспорт, оборона, сейвы
+godot --headless --path . --script res://tools/Vault76StartTest.gd # выход, спавны, NPC, события и безопасность старта
 godot --headless --path . --script res://tools/SurvivalSystemsTest.gd  # стройка, задания, аномалии, напарник, мета-сейвы
 godot --headless --path . --script res://tools/UiFlowTest.gd       # меню → персонаж → лагерь → все экраны HUD
 godot --headless --path . --script res://tools/WalkthroughTest.gd  # ходьба, прыжок, бой, V.A.T.S., оборона, руины с боссом
@@ -282,7 +283,9 @@ Game/GodotApp/
 │   ├── Textures.gd        материалы на реальных тайлах (кэш, карты шероховатости, LOD качества)
 │   ├── WorldBuilder.gd    процедурные локации, кэш материалов/мешей, MultiMesh
 │   ├── Landmarks.gd       узнаваемые силуэты: врата в скале, арка, въезд в парк
-│   ├── Locations.gd       композиции локаций из лендмарков и декора
+│   ├── Locations.gd       композиции локаций, включая выход Vault 76 и поселение
+│   ├── WeaponCatalog.gd   каталог оружия, 90 модификаций и рецепты
+│   ├── WeaponModels.gd    сборка модульных 3D-прототипов оружия
 │   ├── Signs.gd           придорожные указатели, вышка-билборд, киоск, ЛЭП
 │   ├── Scenery.gd         декор 400+ объектов, батчинг мелочи
 │   └── MobileControls.gd  стик + свайп камеры
@@ -295,11 +298,12 @@ Game/GodotApp/
 │   │                      Trader.gd (прилавок и экономика), QuestGiver.gd (4 NPC),
 │   │                      GuildHall.gd, CampCore.gd, KnowledgeStone.gd (лор)
 │   ├── vehicles/          VehicleBase.gd, Heli.gd
-│   ├── world/             WorldDirector.gd + Camp, Ruins, Gate, Overlook, Park, Road (.tscn)
+│   ├── world/             WorldDirector.gd + Camp, Ruins, Gate, Overlook, Park, Road, Vault76Start (.tscn)
 │   └── ui/                MainMenu, CharacterCreate, PaperMap (бумажная карта),
 │                          RaidController (рейд «Оборона Акибы»)
 └── tools/                 SetupProject, GameplayTest, UiFlowTest, WalkthroughTest,
-                           SurvivalSystemsTest, FullSystemTest, build_android.sh
+                           SurvivalSystemsTest, FullSystemTest, Vault76StartTest,
+                           build_android.sh
 ```
 
 ## Текстуры и лицензии (CC0/MIT)
@@ -397,4 +401,12 @@ Game/GodotApp/
 оружие, поставить или снять модули; верстак повышает кравт и производит
 стрелы/материалы. Моды сохраняются в сейве и изменяют боевые параметры.
 Справка по источникам, игровым отличиям и текущим ограничениям:
-[`docs/WEAPONS.md`](docs/WEAPONS.md).
+[`docs/WEAPONS.md`](docs/WEAPONS.md). Малополигональные 3D-прототипы собираются
+из модулей в `core/WeaponModels.gd`; дальнейший этап — заменить геометрию и
+материалы на финальные UV-модели и оптимизированные текстуры.
+
+Новая игра стартует снаружи Убежища 76 на процедурной локации в духе лесного
+Appalachia / Flatwoods: дверь убежища, лагерь у тропы, мост и поселение
+Responders. Сцена — `scenes/world/Vault76Start.tscn`, сборка окружения —
+`core/Locations.gd::build_vault76_start`, справочные источники и устройство:
+[`docs/VAULT76_START.md`](docs/VAULT76_START.md).

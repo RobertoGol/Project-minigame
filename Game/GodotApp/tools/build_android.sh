@@ -37,6 +37,8 @@ command -v "$GODOT" >/dev/null 2>&1 || fail "Godot не найден. Укажи
 if [ "${TARGET}" = "test" ]; then
 	info "Запуск FullSystemTest..."
 	"$GODOT" --headless --path . --script res://tools/FullSystemTest.gd
+	info "Проверка стартовой локации Vault 76..."
+	"$GODOT" --headless --path . --script res://tools/Vault76StartTest.gd
 	exit $?
 fi
 
@@ -51,6 +53,9 @@ fi
 info "Проверка систем перед сборкой..."
 if ! "$GODOT" --headless --path . --script res://tools/FullSystemTest.gd; then
 	fail "FullSystemTest вернул ошибки — сборка остановлена."
+fi
+if ! "$GODOT" --headless --path . --script res://tools/Vault76StartTest.gd; then
+	fail "Vault76StartTest вернул ошибки — сборка остановлена."
 fi
 
 # ---------------------------------------------------------------- 3. первый экспорт (генерация Gradle-каркаса)

@@ -38,7 +38,8 @@ const QuestGiverScript := preload("res://scenes/props/QuestGiver.gd")
 ##   ruins  — руины с разливами лавы
 ##   gate   — площадь у гигантских врат в скале
 ##   overlook — обзорная площадка с аркой над ущельем
-@export_enum("camp", "ruins", "gate", "overlook", "park", "road") var profile: String = "camp"
+@export_enum("camp", "ruins", "gate", "overlook", "park", "road",
+	"vault_start") var profile: String = "camp"
 @export var enemy_count: int = 5
 @export var spawn_boss: bool = false
 @export var day_length_sec: float = 240.0
@@ -77,7 +78,7 @@ func _ready() -> void:
 	WB.build_understory(self, rng, 52.0)
 	if is_ruin_like():
 		WB.build_ruins(self, rng, 5)
-	else:
+	elif profile != "vault_start":
 		WB.build_camp(self, rng)
 	# Декор: 400+ объектов (ящики, бочки, заборы, палатки, телеги, сучья,
 	# щебень...). Мелочь уходит в MultiMesh-батчи, крупное — отдельными
@@ -98,14 +99,17 @@ func _ready() -> void:
 			Locations.build_park_entrance(self, rng)
 		"road":
 			Locations.build_roadside_stop(self, rng)
+		"vault_start":
+			Locations.build_vault76_start(self, rng)
 	# Вода, лава и снег: разные материалы в одном мире, а не только оттенки.
-	if is_camp_like():
-		Scenery.build_pond(self, Vector3(-24.0, 0.0, 19.0), 5.5)
-		Scenery.build_snow_patch(self, Vector3(26.0, 0.0, -21.0), 7.0)
-	else:
-		Scenery.build_lava(self, Vector3(-21.0, 0.0, 17.0), 2.6)
-		Scenery.build_lava(self, Vector3(19.0, 0.0, -23.0), 2.0)
-		Scenery.build_snow_patch(self, Vector3(0.0, 0.0, -30.0), 8.0)
+	if profile != "vault_start":
+		if is_camp_like():
+			Scenery.build_pond(self, Vector3(-24.0, 0.0, 19.0), 5.5)
+			Scenery.build_snow_patch(self, Vector3(26.0, 0.0, -21.0), 7.0)
+		else:
+			Scenery.build_lava(self, Vector3(-21.0, 0.0, 17.0), 2.6)
+			Scenery.build_lava(self, Vector3(19.0, 0.0, -23.0), 2.0)
+			Scenery.build_snow_patch(self, Vector3(0.0, 0.0, -30.0), 8.0)
 	print("[World] Декор: %d объектов, %d батчей" % [
 		int(scenery.get_meta("object_count", 0)), int(scenery.get_meta("batches", 0))])
 	_build_player_start()
@@ -126,7 +130,7 @@ func _ready() -> void:
 ## Геймплейные классы локаций: gate играет как руины, overlook — как лагерь.
 func is_camp_like() -> bool:
 	return profile == "camp" or profile == "overlook" or profile == "park" \
-		or profile == "road"
+		or profile == "road" or profile == "vault_start"
 
 func is_ruin_like() -> bool:
 	return profile == "ruins" or profile == "gate"
@@ -144,7 +148,7 @@ func _build_player_start() -> void:
 		return
 	var marker := Marker3D.new()
 	marker.name = "Spawn"
-	marker.position = Vector3(0, 0.2, 8.0)
+	marker.position = Vector3(0, 0.2, -23.0) if profile == "vault_start" else Vector3(0, 0.2, 8.0)
 	add_child(marker)
 
 func _detect_player() -> void:
@@ -158,13 +162,21 @@ func _detect_player() -> void:
 func spawn_point() -> Vector3:
 	if is_ruin_like():
 		return Vector3(0, 0.3, 0)
+	if profile == "vault_start":
+		return Vector3(0, 0.3, -23.0)
 	return Vector3(0, 0.3, 8.0)
 
 func _spawn_interactables() -> void:
 	# Верстак
 	var bench := WorkbenchScript.new()
 	bench.name = "Workbench"
-	var bench_pos := Vector3(4.2, 0.0, 3.2) if is_camp_like() else Vector3(2.5, 0.0, -2.0)
+	var bench_pos: Vector3
+	if profile == "vault_start":
+		bench_pos = Vector3(0.0, 0.0, 40.0)
+	elif is_camp_like():
+		bench_pos = Vector3(4.2, 0.0, 3.2)
+	else:
+		bench_pos = Vector3(2.5, 0.0, -2.0)
 	bench.position = bench_pos
 	add_child(bench)
 	_stand_visual(bench, bench_pos, Color(0.30, 0.44, 0.58))
@@ -173,7 +185,7 @@ func _spawn_interactables() -> void:
 	if is_camp_like():
 		var rest := RestSpotScript.new()
 		rest.name = "Campfire"
-		rest.position = Vector3(-4.0, 0.0, 2.0)
+		rest.position = Vector3(-8.0, 0.0, -8.0) if profile == "vault_start" else Vector3(-4.0, 0.0, 2.0)
 		var cs := CollisionShape3D.new()
 		var shape := SphereShape3D.new()
 		shape.radius = 1.6
@@ -182,32 +194,33 @@ func _spawn_interactables() -> void:
 		rest.add_child(cs)
 		add_child(rest)
 
-		# Ядро C.A.M.P.
-		_core = CampCoreScript.new()
-		_core.name = "CampCore"
-		_core.position = Vector3(-6.5, 0.0, -5.5)
-		# Оборона больше не висит на ядре: единственный вход — рейд гильдии.
-		add_child(_core)
+		if profile != "vault_start":
+			# Ядро C.A.M.P.
+			_core = CampCoreScript.new()
+			_core.name = "CampCore"
+			_core.position = Vector3(-6.5, 0.0, -5.5)
+			# Оборона больше не висит на ядре: единственный вход — рейд гильдии.
+			add_child(_core)
 
-		# Транспорт
-		var car := VehicleScript.new()
-		car.name = "Караван"
-		car.vehicle_name = "Караван"
-		car.position = Vector3(-9.0, 0.2, 4.0)
-		car.rotation.y = 1.2
-		add_child(car)
+			# Транспорт
+			var car := VehicleScript.new()
+			car.name = "Караван"
+			car.vehicle_name = "Караван"
+			car.position = Vector3(-9.0, 0.2, 4.0)
+			car.rotation.y = 1.2
+			add_child(car)
 
-		var trader := TraderScript.new()
-		trader.name = "Trader"
-		trader.position = Vector3(-8.2, 0.0, 6.4)
-		trader.rotation.y = 0.5
-		add_child(trader)
+			var trader := TraderScript.new()
+			trader.name = "Trader"
+			trader.position = Vector3(-8.2, 0.0, 6.4)
+			trader.rotation.y = 0.5
+			add_child(trader)
 
-		var heli := HeliScript.new()
-		heli.name = "Вертолёт"
-		heli.position = Vector3(9.0, 0.2, -6.0)
-		heli.rotation.y = -0.6
-		add_child(heli)
+			var heli := HeliScript.new()
+			heli.name = "Вертолёт"
+			heli.position = Vector3(9.0, 0.2, -6.0)
+			heli.rotation.y = -0.6
+			add_child(heli)
 
 	# Лут
 	for i in (6 if is_camp_like() else 9):
@@ -230,11 +243,18 @@ func _spawn_interactables() -> void:
 		if is_camp_like():
 			while p.length() < 16.0:
 				p = WB.random_point(rng, 12.0, 34.0)
+		if profile == "vault_start":
+			var attempts := 0
+			while p.distance_to(Vector3(0, 0, -23)) < 28.0 and attempts < 24:
+				p = WB.random_point(rng, 24.0, 42.0)
+				attempts += 1
+			if p.distance_to(Vector3(0, 0, -23)) < 28.0:
+				p = Vector3(32.0, 0.0, rng.randf_range(-30.0, -12.0))
 		_spawn_enemy(p, _pick_enemy_type(i))
 
 func _spawn_builder() -> void:
-	# Строитель только в лагере: в руинах он бессмысленен (и это экономит CPU).
-	if not is_camp_like():
+	# На стартовом участке сначала исследуем мир; строительство откроется в лагере.
+	if not is_camp_like() or profile == "vault_start":
 		return
 	builder = BuilderScript.new()
 	builder.name = "CampBuilder"
@@ -248,7 +268,11 @@ func _spawn_builder() -> void:
 ## NPC-квестодатели: в лагере трое, в руинах один (страж у входа).
 func _spawn_quest_givers() -> void:
 	var spots: Array = []
-	if is_camp_like():
+	if profile == "vault_start":
+		spots = [["guard", Vector3(3.0, 0.0, -3.0)],
+			["innkeeper", Vector3(7.0, 0.0, 39.0)],
+			["blacksmith", Vector3(-8.0, 0.0, 39.0)]]
+	elif is_camp_like():
 		spots = [["innkeeper", Vector3(6.5, 0.0, 8.0)],
 			["blacksmith", Vector3(-2.0, 0.0, -9.0)],
 			["architect", Vector3(-16.0, 0.0, 6.0)]]
@@ -281,7 +305,7 @@ func _spawn_allies() -> void:
 		idx += 1
 
 func _spawn_guild_hall() -> void:
-	if not is_camp_like():
+	if not is_camp_like() or profile == "vault_start":
 		return
 	var hall := GuildHallScript.new()
 	hall.name = "GuildHall"
@@ -293,6 +317,10 @@ func _spawn_guild_hall() -> void:
 	add_child(raid)
 
 func _spawn_events() -> void:
+	if profile == "vault_start":
+		# Учебная зона остаётся спокойной у выхода; событие ждёт игрока в поселении.
+		_spawn_event("supply_cache", Vector3(14.0, 0.0, 38.0))
+		return
 	if is_camp_like():
 		_spawn_event("caravan_ambush", Vector3(19.0, 0.0, -4.0))
 	else:
@@ -336,7 +364,10 @@ func _spawn_companion() -> void:
 
 func _spawn_anomalies() -> void:
 	var zones: Array[Vector3] = []
-	if is_camp_like():
+	if profile == "vault_start":
+		# Не заражаем выход и торговую площадку; аномалия — на окраине леса.
+		zones = [Vector3(26.0, 0.0, 48.0)]
+	elif is_camp_like():
 		zones = [Vector3(-24.0, 0.0, -18.0)]
 	else:
 		zones = [Vector3(-16.0, 0.0, -6.0), Vector3(18.0, 0.0, 12.0), Vector3(-20.0, 0.0, 20.0)]
@@ -350,6 +381,9 @@ func _spawn_anomalies() -> void:
 ## Пул врагов расширен: в руинах появляются големы и «убийцы», в лагере —
 ## грифоны. Тип выбирается по индексу, чтобы состав волн был предсказуем.
 func _pick_enemy_type(index: int) -> String:
+	# Убежище: несколько простых целей для первых заданий, без элитных врагов.
+	if profile == "vault_start":
+		return "hound" if index % 4 == 3 else "scorched"
 	# В лагере — полегче, в руинах — элитные: големы и «убийцы».
 	if is_ruin_like():
 		match index % 6:

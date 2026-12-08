@@ -244,4 +244,4 @@ func _start_game() -> void:
 	SaveManager.save_to_slot(0)
 	GameState.log_msg("Добро пожаловать в Акибу, %s! Сложность: %s." % [
 		GameState.player_name, String(DifficultyManager.data()["name"])])
-	get_tree().change_scene_to_file("res://scenes/world/Camp.tscn")
+	get_tree().change_scene_to_file("res://scenes/world/Vault76Start.tscn")

@@ -58,18 +58,24 @@ const MODS := {
 		"mods": {"range": 1.32, "spread": -0.01, "recoil": 0.12}},
 	"barrel_heavy": {"slot": "barrel", "name": "Утяжелённый ствол", "cost": {"scrap": 10},
 		"mods": {"dmg": 1.18, "rate": 0.88, "recoil": 0.2}},
-	"barrel_aligned": {"slot": "barrel", "name": "Выверенный ствол", "cost": {"scrap": 6, "circuits": 2},
+	"barrel_aligned": {
+		"slot": "barrel", "name": "Выверенный ствол",
+		"cost": {"scrap": 6, "circuits": 2},
 		"mods": {"spread": -0.04, "crit": 0.04}},
 	"barrel_bayonet": {"slot": "barrel", "name": "Штык", "cost": {"scrap": 5},
 		"mods": {"bash": 0.5, "melee_bonus": true}},
 	# --- Магазин ---
 	"mag_extended": {"slot": "magazine", "name": "Расширенный магазин", "cost": {"scrap": 7},
 		"mods": {"capacity": 8}},
-	"mag_drum": {"slot": "magazine", "name": "Барабанный магазин", "cost": {"scrap": 12, "circuits": 2},
+	"mag_drum": {
+		"slot": "magazine", "name": "Барабанный магазин",
+		"cost": {"scrap": 12, "circuits": 2},
 		"mods": {"capacity": 24, "reload": 0.35}},
 	"mag_quick": {"slot": "magazine", "name": "Быстрый магазин", "cost": {"scrap": 6},
 		"mods": {"reload": -0.4}},
-	"mag_piercing": {"slot": "magazine", "name": "Бронебойные патроны", "cost": {"scrap": 9, "circuits": 1},
+	"mag_piercing": {
+		"slot": "magazine", "name": "Бронебойные патроны",
+		"cost": {"scrap": 9, "circuits": 1},
 		"mods": {"pierce": 0.25, "dmg": 0.96}},
 	"mag_hollow": {"slot": "magazine", "name": "Экспансивные патроны", "cost": {"scrap": 9},
 		"mods": {"dmg": 1.14, "pierce": -0.15}},
@@ -101,7 +107,9 @@ const MODS := {
 		"mods": {"spread": -0.025, "recoil": -0.22}},
 	"stock_light": {"slot": "stock", "name": "Лёгкий приклад", "cost": {"scrap": 7},
 		"mods": {"rate": 1.05, "spread": 0.01}},
-	"stock_tactical": {"slot": "stock", "name": "Тактический приклад", "cost": {"scrap": 10, "circuits": 2},
+	"stock_tactical": {
+		"slot": "stock", "name": "Тактический приклад",
+		"cost": {"scrap": 10, "circuits": 2},
 		"mods": {"spread": -0.035, "rate": 1.03}},
 	# --- Заточка и руны для ближнего оружия Elder Tale ---
 	"blade_sharp": {"slot": "blade", "name": "Острейшая заточка", "cost": {"scrap": 6},
@@ -117,25 +125,212 @@ const MODS := {
 	"rune_light": {"slot": "rune", "name": "Руна света", "cost": {"circuits": 5, "artifact": 1},
 		"mods": {"damage_type": "light", "dmg": 1.1}},
 	# --- Приёмник ---
-	"receiver_auto": {"slot": "receiver", "name": "Автоматический приёмник", "cost": {"scrap": 10, "circuits": 2},
+	"receiver_auto": {
+		"slot": "receiver", "name": "Автоматический приёмник",
+		"cost": {"scrap": 10, "circuits": 2},
 		"mods": {"rate": 1.45, "dmg": 0.82, "spread": 0.02}},
-	"receiver_hardened": {"slot": "receiver", "name": "Усиленный приёмник", "cost": {"scrap": 11, "circuits": 2},
+	"receiver_hardened": {
+		"slot": "receiver", "name": "Усиленный приёмник",
+		"cost": {"scrap": 11, "circuits": 2},
 		"mods": {"dmg": 1.15}},
-	"receiver_piercing": {"slot": "receiver", "name": "Бронебойный приёмник", "cost": {"scrap": 12, "circuits": 3},
+	"receiver_piercing": {
+		"slot": "receiver", "name": "Бронебойный приёмник",
+		"cost": {"scrap": 12, "circuits": 3},
 		"mods": {"pierce": 0.3}},
-	"receiver_energy": {"slot": "receiver", "name": "Энергоприёмник", "cost": {"circuits": 6, "scrap": 8},
+	"receiver_energy": {
+		"slot": "receiver", "name": "Энергоприёмник",
+		"cost": {"circuits": 6, "scrap": 8},
 		"mods": {"damage_type": "energy", "dmg": 1.06, "capacity": -4}},
 	"receiver_cryo": {"slot": "receiver", "name": "Криоприёмник", "cost": {"circuits": 7, "scrap": 9},
 		"mods": {"damage_type": "ice", "slow": 0.35, "dmg": 1.02}},
-	"receiver_flame": {"slot": "receiver", "name": "Огненный приёмник", "cost": {"circuits": 6, "scrap": 9},
+	"receiver_flame": {
+		"slot": "receiver", "name": "Огненный приёмник",
+		"cost": {"circuits": 6, "scrap": 9},
 		"mods": {"damage_type": "fire", "burn": 0.25, "range": 0.85}},
 	# --- Насадка (тяжёлое и магия) ---
 	"nozzle_vapor": {"slot": "nozzle", "name": "Распылитель пара", "cost": {"scrap": 8},
 		"mods": {"range": 1.3, "dmg": 0.88}},
 	"nozzle_compact": {"slot": "nozzle", "name": "Компактная насадка", "cost": {"scrap": 7},
 		"mods": {"rate": 1.2, "range": 0.8}},
-	"nozzle_crystal": {"slot": "nozzle", "name": "Кристаллическая насадка", "cost": {"circuits": 5, "artifact": 1},
+	"nozzle_crystal": {
+		"slot": "nozzle", "name": "Кристаллическая насадка",
+		"cost": {"circuits": 5, "artifact": 1},
 		"mods": {"dmg": 1.25, "damage_type": "arcane"}},
+	# --- Доп. баллистические ствольные варианты (FO4/FO76 attach-point style) ---
+	"barrel_sniper": {
+		"slot": "barrel", "name": "Снайперский ствол",
+		"cost": {"scrap": 14, "circuits": 2},
+		"mods": {"range": 1.42, "spread": -0.035, "rate": 0.84}},
+	"barrel_ported": {"slot": "barrel", "name": "Портированный ствол", "cost": {"scrap": 9},
+		"mods": {"spread": -0.018, "recoil": -0.12}},
+	"barrel_fluted": {"slot": "barrel", "name": "Рифлёный ствол", "cost": {"scrap": 10, "circuits": 1},
+		"mods": {"range": 1.12, "rate": 1.04}},
+	"barrel_recon": {
+		"slot": "barrel", "name": "Разведывательный ствол",
+		"cost": {"scrap": 12, "circuits": 2},
+		"mods": {"range": 1.2, "crit": 0.025}},
+	"barrel_smoothbore": {"slot": "barrel", "name": "Гладкий канал", "cost": {"scrap": 8},
+		"mods": {"spread": 0.025, "rate": 1.08, "range": 0.92}},
+	"barrel_vented": {
+		"slot": "barrel", "name": "Вентилируемый ствол",
+		"cost": {"scrap": 11, "circuits": 1},
+		"mods": {"rate": 1.08, "recoil": -0.08}},
+	# --- Калибровка и режимы огня приёмника ---
+	"receiver_calibrated": {
+		"slot": "receiver", "name": "Калиброванный приёмник",
+		"cost": {"scrap": 13, "circuits": 3},
+		"mods": {"crit": 0.06, "spread": -0.018}},
+	"receiver_powerful": {
+		"slot": "receiver", "name": "Мощный приёмник",
+		"cost": {"scrap": 15, "circuits": 3},
+		"mods": {"dmg": 1.24, "rate": 0.86}},
+	"receiver_furious": {
+		"slot": "receiver", "name": "Ускоренный механизм",
+		"cost": {"scrap": 12, "circuits": 3},
+		"mods": {"rate": 1.24, "dmg": 0.92}},
+	"receiver_semi_auto": {
+		"slot": "receiver", "name": "Полуавтоматический механизм",
+		"cost": {"scrap": 9, "circuits": 2},
+		"mods": {"rate": 1.12, "spread": -0.01}},
+	"receiver_burst": {
+		"slot": "receiver", "name": "Трёхзарядный механизм",
+		"cost": {"scrap": 13, "circuits": 4},
+		"mods": {"rate": 1.18, "spread": 0.018}},
+	"receiver_crystal": {
+		"slot": "receiver", "name": "Кристальный ускоритель",
+		"cost": {"circuits": 8, "artifact": 1},
+		"mods": {"damage_type": "arcane", "dmg": 1.16}},
+	"receiver_plasma": {
+		"slot": "receiver", "name": "Плазменный преобразователь",
+		"cost": {"circuits": 8, "scrap": 9},
+		"mods": {"damage_type": "energy", "dmg": 1.12, "burn": 0.08}},
+	"receiver_shock": {
+		"slot": "receiver", "name": "Импульсный разрядник",
+		"cost": {"circuits": 9, "scrap": 8},
+		"mods": {"damage_type": "shock", "chain": 1, "dmg": 0.94}},
+	"receiver_radiant": {
+		"slot": "receiver", "name": "Радиационный сердечник",
+		"cost": {"circuits": 6, "artifact": 1},
+		"mods": {"damage_type": "radiation", "dmg": 1.08}},
+	# --- Разновидности магазинов, подач и боеприпасов ---
+	"mag_large": {
+		"slot": "magazine", "name": "Магазин большой ёмкости",
+		"cost": {"scrap": 10, "circuits": 1},
+		"mods": {"capacity": 12, "reload": 0.22}},
+	"mag_speedloader": {"slot": "magazine", "name": "Скорозарядник", "cost": {"scrap": 8},
+		"mods": {"reload": -0.65}},
+	"mag_drum_light": {
+		"slot": "magazine", "name": "Лёгкий барабан",
+		"cost": {"scrap": 11, "circuits": 1},
+		"mods": {"capacity": 16, "reload": 0.18}},
+	"mag_match": {"slot": "magazine", "name": "Матчевые патроны", "cost": {"scrap": 12, "circuits": 2},
+		"mods": {"dmg": 1.12, "spread": -0.012}},
+	"mag_ultracite": {
+		"slot": "magazine", "name": "Ультракомпактный заряд",
+		"cost": {"circuits": 6, "artifact": 1},
+		"mods": {"dmg": 1.18, "capacity": -3, "damage_type": "energy"}},
+	"mag_flechette": {
+		"slot": "magazine", "name": "Картечь-флешетты",
+		"cost": {"scrap": 10, "circuits": 2},
+		"mods": {"pierce": 0.18, "spread": 0.02, "dmg": 1.04}},
+	"mag_slug": {"slot": "magazine", "name": "Пуля-слаг", "cost": {"scrap": 9},
+		"mods": {"range": 1.24, "spread": -0.055, "dmg": 1.08}},
+	"mag_elemental": {
+		"slot": "magazine", "name": "Стихийный заряд",
+		"cost": {"circuits": 5, "artifact": 1},
+		"mods": {"damage_type": "fire", "burn": 0.12, "dmg": 1.04}},
+	# --- Прицельные системы: кольцевые, короткие/дальние, тепловые ---
+	"sight_short_scope": {
+		"slot": "sight", "name": "Короткий оптический прицел",
+		"cost": {"scrap": 8, "circuits": 1},
+		"mods": {"range": 1.12, "spread": -0.025}},
+	"sight_long_scope": {
+		"slot": "sight", "name": "Дальний прицел",
+		"cost": {"scrap": 14, "circuits": 3},
+		"mods": {"range": 1.42, "spread": -0.04, "rate": 0.96}},
+	"sight_recon": {
+		"slot": "sight", "name": "Разведывательная оптика",
+		"cost": {"scrap": 12, "circuits": 3},
+		"mods": {"range": 1.25, "crit": 0.04}},
+	"sight_holo": {
+		"slot": "sight", "name": "Голографический прицел",
+		"cost": {"scrap": 9, "circuits": 3},
+		"mods": {"spread": -0.03, "rate": 1.04}},
+	"sight_thermal": {"slot": "sight", "name": "Тепловой визир", "cost": {"circuits": 6, "scrap": 10},
+		"mods": {"spread": -0.02, "crit": 0.025, "night_vision": true}},
+	"sight_night_vision": {
+		"slot": "sight", "name": "Прицел ночного видения",
+		"cost": {"circuits": 5, "scrap": 8},
+		"mods": {"spread": -0.018, "night_vision": true}},
+	# --- Дульные устройства ---
+	"muzzle_flash_hider": {"slot": "muzzle", "name": "Пламегаситель", "cost": {"scrap": 7},
+		"mods": {"recoil": -0.08, "stealth": true}},
+	"muzzle_ported": {"slot": "muzzle", "name": "Портированный компенсатор", "cost": {"scrap": 9},
+		"mods": {"recoil": -0.34, "spread": -0.012}},
+	"muzzle_precision": {
+		"slot": "muzzle", "name": "Точный тормоз-компенсатор",
+		"cost": {"scrap": 11, "circuits": 2},
+		"mods": {"recoil": -0.25, "spread": -0.02}},
+	"muzzle_bayonet": {"slot": "muzzle", "name": "Штык-нож", "cost": {"scrap": 8},
+		"mods": {"bash": 0.8, "melee_bonus": true}},
+	"muzzle_brake_heavy": {"slot": "muzzle", "name": "Тяжёлый дульный тормоз", "cost": {"scrap": 10},
+		"mods": {"recoil": -0.42, "rate": 0.97}},
+	# --- Приклады и рукояти разных профилей ---
+	"stock_marksman": {
+		"slot": "stock", "name": "Приклад стрелка",
+		"cost": {"scrap": 12, "circuits": 1},
+		"mods": {"spread": -0.04, "range": 1.08}},
+	"stock_recoil": {"slot": "stock", "name": "Амортизированный приклад", "cost": {"scrap": 11},
+		"mods": {"recoil": -0.4, "rate": 0.96}},
+	"stock_lightweight": {
+		"slot": "stock", "name": "Складной лёгкий приклад",
+		"cost": {"scrap": 9, "circuits": 1},
+		"mods": {"rate": 1.10, "spread": 0.018}},
+	"grip_forceful": {"slot": "grip", "name": "Силовая рукоять", "cost": {"scrap": 8},
+		"mods": {"dmg": 1.07, "recoil": 0.08}},
+	"grip_stabilized": {
+		"slot": "grip", "name": "Стабилизированная рукоять",
+		"cost": {"scrap": 9, "circuits": 1},
+		"mods": {"spread": -0.035, "recoil": -0.18}},
+	"grip_quickdraw": {"slot": "grip", "name": "Рукоять быстрого хвата", "cost": {"scrap": 7},
+		"mods": {"rate": 1.08, "reload": -0.2}},
+	# --- Насадки и энергетические фокусаторы ---
+	"nozzle_flamer": {
+		"slot": "nozzle", "name": "Фокусатор пламени",
+		"cost": {"scrap": 10, "circuits": 3},
+		"mods": {"damage_type": "fire", "burn": 0.2, "range": 1.08}},
+	"nozzle_cryo": {"slot": "nozzle", "name": "Криорассеиватель", "cost": {"circuits": 7, "scrap": 8},
+		"mods": {"damage_type": "ice", "slow": 0.3, "spread": 0.025}},
+	"nozzle_plasma": {
+		"slot": "nozzle", "name": "Плазменный фокусатор",
+		"cost": {"circuits": 8, "artifact": 1},
+		"mods": {"damage_type": "energy", "dmg": 1.16, "range": 0.92}},
+	"nozzle_arc": {
+		"slot": "nozzle", "name": "Дуговой разрядник",
+		"cost": {"circuits": 7, "artifact": 1},
+		"mods": {"damage_type": "shock", "chain": 1, "dmg": 0.94}},
+	# --- Холодное оружие: наконечники и стихийные руны ---
+	"blade_piercing": {"slot": "blade", "name": "Пробивной наконечник", "cost": {"scrap": 9},
+		"mods": {"dmg": 1.12, "pierce": 0.25}},
+	"blade_saw": {"slot": "blade", "name": "Пилообразная кромка", "cost": {"scrap": 10, "circuits": 1},
+		"mods": {"dmg": 1.10, "burn": 0.04}},
+	"blade_electrified": {
+		"slot": "blade", "name": "Электрическая кромка",
+		"cost": {"circuits": 5, "scrap": 8},
+		"mods": {"damage_type": "shock", "dmg": 1.07}},
+	"blade_heated": {"slot": "blade", "name": "Нагретая кромка", "cost": {"circuits": 4, "scrap": 8},
+		"mods": {"damage_type": "fire", "burn": 0.18}},
+	"rune_storm": {"slot": "rune", "name": "Руна грома", "cost": {"circuits": 6, "artifact": 1},
+		"mods": {"damage_type": "shock", "chain": 1}},
+	"rune_shadow": {"slot": "rune", "name": "Руна тени", "cost": {"circuits": 5, "artifact": 1},
+		"mods": {"damage_type": "dark", "crit": 0.06}},
+	"rune_nature": {"slot": "rune", "name": "Руна природы", "cost": {"food": 4, "artifact": 1},
+		"mods": {"damage_type": "nature", "burn": 0.05}},
+	"rune_arcane": {
+		"slot": "rune", "name": "Руна тайной магии",
+		"cost": {"circuits": 6, "artifact": 2},
+		"mods": {"damage_type": "arcane", "dmg": 1.15}},
+
 }
 
 ## ---------------------------------------------------------------- оружие

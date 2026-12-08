@@ -36,6 +36,8 @@ const REQUIRED_SCRIPTS := [
 	"res://core/Scenery.gd",
 	"res://core/Landmarks.gd",
 	"res://core/Locations.gd",
+	"res://core/WeaponCatalog.gd",
+	"res://core/WeaponModels.gd",
 	"res://core/MobileControls.gd",
 	"res://core/Registry.gd",
 	"res://core/Fx.gd",
@@ -61,6 +63,7 @@ const REQUIRED_SCRIPTS := [
 	"res://scenes/vehicles/VehicleBase.gd",
 	"res://scenes/vehicles/Heli.gd",
 	"res://scenes/world/WorldDirector.gd",
+	"res://tools/Vault76StartTest.gd",
 	"res://scenes/ui/MainMenu.gd",
 	"res://scenes/ui/MenuBackground.gd",
 	"res://scenes/ui/CharacterCreate.gd",
@@ -76,6 +79,7 @@ const REQUIRED_SCENES := [
 	"res://scenes/world/Overlook.tscn",
 	"res://scenes/world/Park.tscn",
 	"res://scenes/world/Road.tscn",
+	"res://scenes/world/Vault76Start.tscn",
 	"res://scenes/player/Player.tscn",
 	"res://scenes/player/Hud.tscn",
 	"res://scenes/props/LootItem.tscn",
@@ -740,7 +744,22 @@ func _check_logic() -> void:
 
 	# Оружие
 	var wm_script = load("res://autoload/WeaponManager.gd")
-	_check("WeaponManager: расширенный каталог и legacy ID", wm_script.WEAPONS.size() >= 60 and wm_script.WEAPONS.has("rifle") and wm_script.WEAPONS.has("bow"))
+	var has_expanded_catalog := wm_script.WEAPONS.size() >= 64
+	var keeps_legacy_ids := wm_script.WEAPONS.has("rifle") and wm_script.WEAPONS.has("bow")
+	_check("WeaponManager: 64+ вида оружия и legacy ID",
+		has_expanded_catalog and keeps_legacy_ids)
+	_check("WeaponManager: 90+ модов по десяти слотам", wm_script.MODS.size() >= 90
+		and wm_script.MODS.has("barrel_sniper") and wm_script.MODS.has("nozzle_cryo")
+		and wm_script.MODS.has("rune_storm"))
+	var weapon_model_script = load("res://core/WeaponModels.gd")
+	var assembled_weapon: Node3D = weapon_model_script.build_weapon("combat_rifle", {
+		"barrel": "barrel_long", "sight": "sight_scope", "magazine": "mag_extended"})
+	_check("WeaponModels: огнестрел собран из тела, ствола, магазина и оптики",
+		assembled_weapon.get_node_or_null("ReceiverBody") != null
+		and assembled_weapon.get_node_or_null("Barrel") != null
+		and assembled_weapon.get_node_or_null("Magazine") != null
+		and assembled_weapon.get_node_or_null("OpticGlass") != null)
+	assembled_weapon.free()
 	WeaponManager.reset()
 	var fists_dmg: float = WeaponManager.damage()
 	GameState.equipment["weapon_lvl"] = 3
@@ -774,6 +793,11 @@ func _check_logic() -> void:
 	GameState.inventory["circuits"] = 100
 	WeaponManager.owned = ["fists", "rifle", "gauss_rifle"]
 	WeaponManager.equip("rifle")
+	var accuracy_before: float = WeaponManager.accuracy_mult(20.0)
+	var precision_installed := WeaponManager.install_mod("barrel_ported")
+	var accuracy_after: float = WeaponManager.accuracy_mult(20.0)
+	_check("WeaponManager: точный ствол повышает качество попадания на дистанции",
+		precision_installed and accuracy_after > accuracy_before)
 	var rifle_before: float = WeaponManager.damage()
 	_check("WeaponManager: мод слота меняет боевой урон",
 		WeaponManager.install_mod("receiver_hardened") and WeaponManager.damage() > rifle_before)

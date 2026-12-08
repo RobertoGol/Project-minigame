@@ -32,8 +32,9 @@ godot --headless --path . --script res://tools/FullSystemTest.gd
 Fallout76_startup.docx
 
 
-### Оружие и модификации
+### Оружие, моды и стартовая локация
 
-Каталог оружия Пустоши с модами по слотам и легендарными эффектами, а также
-классовое оружие Elder Tale/Log Horizon и кравт-сабклассы описаны в
-[`Game/GodotApp/docs/WEAPONS.md`](Game/GodotApp/docs/WEAPONS.md).
+64 вида оружия, 90 модов по слотам, сборка малополигональных 3D-прототипов и
+система кравта описаны в [`Game/GodotApp/docs/WEAPONS.md`](Game/GodotApp/docs/WEAPONS.md).
+Новая игра начинается у процедурного выхода из Убежища 76 и пути к Flatwoods;
+подробнее: [`Game/GodotApp/docs/VAULT76_START.md`](Game/GodotApp/docs/VAULT76_START.md).

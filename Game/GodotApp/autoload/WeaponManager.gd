@@ -151,7 +151,7 @@ func _invalidate() -> void:
 	_cache_key = ""
 
 func _mod_stats(weapon_id: String) -> Dictionary:
-	var result := {"dmg": 1.0, "rate": 1.0, "range": 1.0, "spread": 0.0,
+	var result := {"dmg": 1.0, "rate": 1.0, "range": 1.0, "spread": 0.0, "recoil": 0.0,
 		"pierce": 0.0, "crit": 0.0, "capacity": 0.0, "reload": 0.0,
 		"damage_type": "", "slow": 0.0, "burn": 0.0, "aoe": 0.0, "chain": 0.0}
 	var loadout: Dictionary = installed_mods.get(weapon_id, {})
@@ -160,7 +160,8 @@ func _mod_stats(weapon_id: String) -> Dictionary:
 		var mods: Dictionary = mod.get("mods", {})
 		for key in ["dmg", "rate", "range"]:
 			if mods.has(key): result[key] = float(result[key]) * float(mods[key])
-		for key in ["spread", "pierce", "crit", "capacity", "reload", "slow", "burn", "aoe", "chain"]:
+		for key in ["spread", "recoil", "pierce", "crit", "capacity", "reload",
+				"slow", "burn", "aoe", "chain"]:
 			if mods.has(key): result[key] = float(result[key]) + float(mods[key])
 		if mods.has("damage_type"): result["damage_type"] = String(mods["damage_type"])
 	var weapon_data: Dictionary = WEAPONS.get(weapon_id, {})
@@ -199,6 +200,18 @@ func attack_rate() -> float:
 func range() -> float:
 	var data: Dictionary = WEAPONS.get(current, WEAPONS["fists"])
 	return float(data.get("range", 2.2)) * float(_mod_stats(current)["range"])
+
+## Spread and recoil tune long-range hit quality; they gently alter damage falloff
+## rather than making a target roll an opaque random miss.
+func accuracy_mult(distance: float) -> float:
+	if range() <= 6.0:
+		return 1.0
+	var mods := _mod_stats(current)
+	var weapon_data: Dictionary = WEAPONS.get(current, WEAPONS["fists"])
+	var effective_spread := clampf(0.10 + float(weapon_data.get("spread", 0.0))
+		+ float(mods["spread"]) + float(mods["recoil"]) * 0.1, 0.01, 0.5)
+	var distance_factor := clampf(distance / maxf(1.0, range()), 0.0, 1.0)
+	return clampf(1.0 - effective_spread * distance_factor, 0.55, 1.0)
 
 func ammo_kind() -> String:
 	return String(WEAPONS.get(current, WEAPONS["fists"]).get("ammo", ""))

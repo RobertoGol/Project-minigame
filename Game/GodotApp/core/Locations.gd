@@ -267,3 +267,131 @@ static func build_roadside_stop(parent: Node3D, rng: RandomNumberGenerator) -> N
 	build_autumn_grove(root, rng, Vector3(20.0, 0, -18.0), 8.0, 18)
 	build_leaf_litter(root, rng, Vector3(0, 0, 0), 24.0, 130)
 	return root
+
+## Стартовая зона в духе Fallout 76: выход из убежища в лесах Appalachia,
+## временный лагерь наблюдателя, мост через ручей и поселение Responders.
+## Геометрия проекта оригинальная и собирается из дешёвых примитивов,
+## чтобы позднее заменить материалы/меши без перестройки логики мира.
+static func build_vault76_start(parent: Node3D, rng: RandomNumberGenerator) -> Node3D:
+	var root := Node3D.new()
+	root.name = "LocationVault76ForestStart"
+	parent.add_child(root)
+	LM.build_mountain_rings(root, rng)
+
+	# Северный склон и бронедверь — игрок выходит из убежища на лесную тропу.
+	var cliff := WB.mesh_node(root, WB.sphere_mesh(1.0, 10, 6), Vector3(0, 5.0, -40.0),
+		Textures.style("block_wall", 3.0))
+	cliff.scale = Vector3(17.0, 8.0, 7.0)
+	cliff.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	WB.mesh_node(root, WB.box_mesh(Vector3(13.0, 9.0, 1.2)), Vector3(0, 4.5, -33.0),
+		Textures.style("ruin_floor"))
+	var vault_ring := WB.mesh_node(root, WB.cyl_mesh(3.7, 0.7, 32), Vector3(0, 4.5, -32.0),
+		WB.mat(Color(0.26, 0.32, 0.35), 0.75, 0.45))
+	vault_ring.rotation.x = PI * 0.5
+	var vault_door := WB.mesh_node(root, WB.cyl_mesh(3.15, 0.75, 32), Vector3(0, 4.5, -31.45),
+		WB.mat(Color(0.12, 0.28, 0.34), 0.72, 0.3))
+	vault_door.rotation.x = PI * 0.5
+	var door_hub := WB.mesh_node(root, WB.cyl_mesh(0.54, 0.82, 16), Vector3(0, 4.5, -30.95),
+		WB.mat(Color(0.74, 0.64, 0.37), 0.7, 0.15))
+	door_hub.rotation.x = PI * 0.5
+	for i in 8:
+		var angle := TAU * float(i) / 8.0
+		var spoke := WB.mesh_node(root, WB.box_mesh(Vector3(0.10, 2.6, 0.10)),
+			Vector3(cos(angle) * 1.72, 4.5 + sin(angle) * 1.72, -30.96),
+			WB.mat(Color(0.72, 0.67, 0.52), 0.55))
+		spoke.rotation.z = angle
+	WB.label3d(root, "76", Vector3(0, 8.0, -31.0), Color(0.9, 0.82, 0.55), 68)
+	WB.label3d(root, "THE FOREST · APPALACHIA", Vector3(0, 10.2, -33.0), Color(0.8, 0.86, 0.77), 24)
+	for side in [-1.0, 1.0]:
+		WB.mesh_node(root, WB.box_mesh(Vector3(0.75, 0.5, 0.75)),
+			Vector3(side * 7.5, 0.25, -30.0), Textures.style("ruin_floor"))
+		var post := WB.mesh_node(root, WB.box_mesh(Vector3(0.12, 4.5, 0.12)),
+			Vector3(side * 6.0, 2.25, -30.5), Textures.style("metal_rust"))
+		post.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+	# Старая грунтовая дорога от убежища к первому лагерю и Flatwoods.
+	WB.mesh_node(root, WB.box_mesh(Vector3(7.2, 0.08, 72.0)), Vector3(0, 0.06, 5.0),
+		Textures.style("ground_waste", 3.0), 0.0, false)
+	for side in [-1.0, 1.0]:
+		for i in 8:
+			var z := -24.0 + float(i) * 8.0
+			var stone := WB.mesh_node(root, WB.sphere_mesh(0.28, 5, 3),
+				Vector3(side * rng.randf_range(4.3, 7.0), 0.16, z + rng.randf_range(-2.0, 2.0)),
+				Textures.style("block_wall"))
+			stone.scale = Vector3(rng.randf_range(1.1, 2.2), 0.55, rng.randf_range(1.2, 2.5))
+			stone.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+	# Лесная тропа: редкие хвойные и лиственные деревья, открытая ось обзора.
+	build_autumn_grove(root, rng, Vector3(-22, 0, 3), 12.0, 20)
+	build_autumn_grove(root, rng, Vector3(23, 0, 4), 12.0, 18)
+	build_leaf_litter(root, rng, Vector3(0, 0, 6), 25.0, 120)
+
+	# Полевой лагерь наблюдателя у тропы — карта, костёр, палатка и припасы.
+	var table := WB.mesh_node(root, WB.box_mesh(Vector3(2.8, 0.16, 1.1)), Vector3(-8.0, 0.95, -8.0),
+		Textures.style("camp_planks"))
+	table.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	for leg_x in [-1.1, 1.1]:
+		for leg_z in [-0.35, 0.35]:
+			WB.mesh_node(root, WB.box_mesh(Vector3(0.12, 0.9, 0.12)),
+				Vector3(-8.0 + leg_x, 0.46, -8.0 + leg_z), Textures.style("camp_fence"))
+	WB.mesh_node(root, WB.box_mesh(Vector3(2.1, 0.06, 1.4)), Vector3(-8.0, 1.06, -8.0),
+		WB.mat(Color(0.45, 0.55, 0.42))) # rough paper map on the table
+	var tent := WB.mesh_node(root, WB.box_mesh(Vector3(3.2, 1.7, 2.5)),
+		Vector3(-12.0, 0.95, -7.0), Textures.style("tent"))
+	tent.rotation.y = -0.2
+	WB.mesh_node(root, WB.box_mesh(Vector3(3.7, 0.16, 2.9)), Vector3(-12.0, 1.85, -7.0),
+		Textures.style("tent_red"))
+	var lantern := WB.mesh_node(root, WB.sphere_mesh(0.16, 6, 4), Vector3(-7.0, 2.2, -8.0),
+		WB.mat(Color(1.0, 0.72, 0.29), 0.0, 2.0))
+	lantern.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	WB.label3d(root, "FIELD CAMP", Vector3(-8.0, 2.7, -8.0), Color(0.92, 0.82, 0.56), 20)
+
+	# Малый городок у ручья: зал помощи, гостиница, мастерская и кухня Responders.
+	_starter_building(root, Vector3(-8.0, 0.0, 33.0), Vector3(8.0, 4.0, 7.0),
+		Color(0.47, 0.42, 0.32), Color(0.28, 0.24, 0.19), "RESPONDER HALL")
+	_starter_building(root, Vector3(7.0, 0.0, 34.0), Vector3(8.0, 3.5, 7.0),
+		Color(0.57, 0.45, 0.32), Color(0.34, 0.22, 0.15), "GREEN COUNTRY INN")
+	_starter_building(root, Vector3(0.0, 0.0, 43.0), Vector3(6.0, 3.0, 5.0),
+		Color(0.46, 0.47, 0.42), Color(0.25, 0.28, 0.27), "FIELD REPAIR")
+
+	# Ручей, деревянный мост и настил. Вода — один простой меш, не частицы.
+	var river := WB.mesh_node(root, WB.box_mesh(Vector3(42.0, 0.045, 4.6)),
+		Vector3(0.0, 0.03, 20.0), Textures.style("pond_water", 2.0), 0.0, false)
+	river.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	WB.mesh_node(root, WB.box_mesh(Vector3(5.8, 0.30, 7.0)), Vector3(0.0, 0.28, 20.0),
+		Textures.style("camp_planks"))
+	for x in range(-2, 3):
+		WB.mesh_node(root, WB.box_mesh(Vector3(0.12, 0.45, 0.12)),
+			Vector3(float(x) * 1.25, 0.22, 16.8), Textures.style("camp_fence"))
+		WB.mesh_node(root, WB.box_mesh(Vector3(0.12, 0.45, 0.12)),
+			Vector3(float(x) * 1.25, 0.22, 23.2), Textures.style("camp_fence"))
+	# Примитивные кипятильник и тренировочная доска как локальные точки интереса.
+	WB.mesh_node(root, WB.cyl_mesh(0.65, 0.12, 10), Vector3(11.0, 0.06, 31.0),
+		Textures.style("metal_rust"))
+	WB.mesh_node(root, WB.cyl_mesh(0.36, 0.7, 8), Vector3(11.0, 0.42, 31.0),
+		WB.mat(Color(0.18, 0.19, 0.18), 0.25))
+	for i in 3:
+		var kiosk := WB.mesh_node(root, WB.box_mesh(Vector3(0.75, 1.5, 0.35)),
+			Vector3(-14.0 + float(i) * 1.2, 0.75, 27.0), Textures.style("metal_plate"))
+		kiosk.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		WB.mesh_node(root, WB.box_mesh(Vector3(0.56, 0.32, 0.06)),
+			Vector3(-14.0 + float(i) * 1.2, 1.35, 26.78),
+			WB.mat(Color(0.30, 0.70, 0.48), 0.0, 0.35))
+	WB.label3d(root, "RESPONDERS · TRAINING", Vector3(-13.0, 2.2, 27.0),
+		Color(0.77, 0.92, 0.74), 18)
+	return root
+
+static func _starter_building(parent: Node3D, center: Vector3, size: Vector3,
+		wall_color: Color, roof_color: Color, sign_text: String) -> void:
+	var body := WB.mesh_node(parent, WB.box_mesh(size), center + Vector3(0, size.y * 0.5, 0),
+		WB.mat(wall_color))
+	body.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var roof := WB.mesh_node(parent, WB.box_mesh(Vector3(size.x + 0.9, 0.34, size.z + 0.9)),
+		center + Vector3(0, size.y + 0.17, 0), WB.mat(roof_color))
+	roof.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	WB.mesh_node(parent, WB.box_mesh(Vector3(size.x * 0.72, size.y * 0.5, 0.10)),
+		center + Vector3(0, size.y * 0.28, size.z * 0.51),
+		WB.mat(Color(0.20, 0.25, 0.24), 0.0, 0.08))
+	WB.label3d(parent, sign_text, center + Vector3(0, size.y + 0.9, size.z * 0.5 + 0.1),
+		Color(0.88, 0.78, 0.52), 20)
+	WB.static_body(parent, size, center + Vector3(0, size.y * 0.5, 0))

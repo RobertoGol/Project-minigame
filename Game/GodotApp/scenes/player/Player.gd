@@ -13,6 +13,7 @@ const REG := preload("res://core/Registry.gd")
 signal camera_mode_changed(first_person: bool)
 
 const WB := preload("res://core/WorldBuilder.gd")
+const WeaponModels := preload("res://core/WeaponModels.gd")
 
 @export var walk_speed: float = 5.0
 @export var run_speed: float = 8.6
@@ -49,6 +50,8 @@ var arm_r: Node3D
 var leg_l: Node3D
 var leg_r: Node3D
 var pack: MeshInstance3D
+var weapon_visual_third: Node3D
+var weapon_visual_first: Node3D
 var interact_ray: RayCast3D
 var interact_target: Node3D = null
 
@@ -59,6 +62,8 @@ func _ready() -> void:
 	_build_rig()
 	_build_camera()
 	_apply_appearance()
+	WeaponManager.weapon_changed.connect(_refresh_weapon_models)
+	_refresh_weapon_models(WeaponManager.current)
 	set_camera_mode(false)
 	set_process(false)
 	GameState.player_hit.connect(_on_hit)
@@ -113,6 +118,24 @@ func _build_rig() -> void:
 	flash.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	flash.visible = false
 	arm_r.add_child(flash)
+
+func _refresh_weapon_models(_weapon_id: String = "") -> void:
+	if arm_r == null or camera == null:
+		return
+	if is_instance_valid(weapon_visual_third): weapon_visual_third.queue_free()
+	if is_instance_valid(weapon_visual_first): weapon_visual_first.queue_free()
+	weapon_visual_third = WeaponModels.build_weapon(WeaponManager.current,
+		WeaponManager.current_mods(), 0.72)
+	weapon_visual_third.name = "WeaponThirdPerson"
+	weapon_visual_third.position = Vector3(0.02, -0.58, 0.18)
+	arm_r.add_child(weapon_visual_third)
+	weapon_visual_first = WeaponModels.build_weapon(WeaponManager.current,
+		WeaponManager.current_mods(), 0.46)
+	weapon_visual_first.name = "WeaponFirstPerson"
+	weapon_visual_first.position = Vector3(0.30, -0.24, -0.48)
+	camera.add_child(weapon_visual_first)
+	weapon_visual_first.visible = is_first_person
+	weapon_visual_third.visible = not is_first_person
 
 func _part(parent: Node3D, part_name: String, size: Vector3, pos: Vector3) -> MeshInstance3D:
 	var mi := MeshInstance3D.new()
@@ -255,6 +278,10 @@ func set_camera_mode(first_person: bool) -> void:
 		spring_arm.position = Vector3(0.22, 0.0, 0.0) if first_person else Vector3.ZERO
 	if visual:
 		visual.visible = not first_person or in_vehicle
+	if weapon_visual_third:
+		weapon_visual_third.visible = not first_person
+	if weapon_visual_first:
+		weapon_visual_first.visible = first_person
 	if first_person and visual:
 		# В 1-м лице модель повёрнута вместе с камерой, чтобы руки/оружие
 		# смотрели вперёд и мушка не «уезжала» при повороте.
@@ -516,6 +543,7 @@ func attack() -> void:
 		if WeaponManager.range() > 6.0:
 			var dist := global_position.distance_to(target.global_position)
 			dmg *= clampf(1.0 - (dist / WeaponManager.range()) * 0.45, 0.55, 1.0)
+			dmg *= WeaponManager.accuracy_mult(dist)
 		dmg *= WeaponManager.target_damage_mult(target)
 		var hit_targets: Array[Node] = [target]
 		if target.has_method("take_damage"):
@@ -696,5 +724,9 @@ var invulnerable_time: float = 0.0
 
 func _on_died() -> void:
 	invulnerable_time = 2.0
-	global_position = Vector3(0, 0.6, 0)
+	var respawn := Vector3(0, 0.6, 0)
+	var director := get_tree().get_first_node_in_group("camp_defense")
+	if director and director.has_method("spawn_point"):
+		respawn = director.spawn_point() + Vector3(0, 0.3, 0)
+	global_position = respawn
 	velocity = Vector3.ZERO

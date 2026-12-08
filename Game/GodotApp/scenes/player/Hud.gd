@@ -41,6 +41,7 @@ var pause_layer: Control = null
 var log_lines: Array[String] = []
 var _ui_tick: float = 0.0
 var _screens_visible: bool = false
+var _weapon_world_filter: String = "wasteland"
 
 func _ready() -> void:
 	layer = 10
@@ -714,6 +715,11 @@ func _open_paper_map() -> void:
 		close_paper_map()
 		_travel("res://scenes/world/Road.tscn"))
 	bar.add_child(road)
+	var vault_start := UiKit.make_button("УБЕЖИЩЕ 76", Vector2(168, 46))
+	vault_start.pressed.connect(func() -> void:
+		close_paper_map()
+		_travel("res://scenes/world/Vault76Start.tscn"))
+	bar.add_child(vault_start)
 	var back := UiKit.make_button("В ЛАГЕРЬ", Vector2(168, 46))
 	back.pressed.connect(func() -> void:
 		close_paper_map()
@@ -1304,10 +1310,22 @@ func _screen_weapons() -> void:
 		+ "Уровень кравта повышается на верстаке.", 12, UiKit.TEXT_BLUE))
 	_add_weapon_mod_bench(body)
 	body.add_child(UiKit.make_separator())
-	body.add_child(UiKit.make_section_header("ПУСТОШЬ · ОГНЕСТРЕЛ И СНАРЯЖЕНИЕ"))
-	_add_weapon_cards(body, "wasteland")
-	body.add_child(UiKit.make_section_header("ЭЛДЕР ТЕЙЛ · КЛАССОВОЕ ОРУЖИЕ И КРАВТ"))
-	_add_weapon_cards(body, "elder_tale")
+	var catalog_tabs := UiKit.make_hbox(8)
+	body.add_child(catalog_tabs)
+	var wasteland_tab := UiKit.make_button("ПУСТОШЬ · ОРУЖИЕ", Vector2(260, 48))
+	wasteland_tab.pressed.connect(func() -> void:
+		_weapon_world_filter = "wasteland"
+		open_screen("weapons"))
+	catalog_tabs.add_child(wasteland_tab)
+	var elder_tab := UiKit.make_button("ELDER TALE · КЛАССЫ", Vector2(260, 48))
+	elder_tab.pressed.connect(func() -> void:
+		_weapon_world_filter = "elder_tale"
+		open_screen("weapons"))
+	catalog_tabs.add_child(elder_tab)
+	var catalog_title := "ПУСТОШЬ · ОГНЕСТРЕЛ И СНАРЯЖЕНИЕ" if _weapon_world_filter == "wasteland" \
+		else "ЭЛДЕР ТЕЙЛ · КЛАССОВОЕ ОРУЖИЕ И КРАВТ"
+	body.add_child(UiKit.make_section_header(catalog_title))
+	_add_weapon_cards(body, _weapon_world_filter)
 
 func _add_weapon_mod_bench(body: VBoxContainer) -> void:
 	var data: Dictionary = WeaponManager.WEAPONS.get(WeaponManager.current, {})
@@ -1341,30 +1359,52 @@ func _add_weapon_mod_bench(body: VBoxContainer) -> void:
 		box.add_child(slot_box)
 		var slot_head := UiKit.make_hbox(5)
 		slot_box.add_child(slot_head)
+		var slot_copy := slot
 		slot_head.add_child(UiKit.make_label("%s: %s" % [WeaponManager.SLOT_NAMES.get(slot, slot),
 			WeaponManager.installed_mod_name(WeaponManager.current, slot)], 12, UiKit.TEXT_MAIN))
-		var slot_copy := slot
-		var clear := UiKit.make_button("СНЯТЬ", Vector2(100, 36))
-		clear.disabled = not WeaponManager.current_mods().has(slot_copy)
+		var choices: Array[String] = []
+		for mod_id in WeaponManager.MODS.keys():
+			var mod: Dictionary = WeaponManager.MODS[mod_id]
+			if String(mod["slot"]) == slot:
+				choices.append(String(mod_id))
+		if choices.is_empty(): continue
+		var selector := OptionButton.new()
+		selector.custom_minimum_size = Vector2(220, 40)
+		selector.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		var selected_idx := 0
+		var installed_id := String(WeaponManager.current_mods().get(slot, ""))
+		for i in choices.size():
+			var mod: Dictionary = WeaponManager.MODS[choices[i]]
+			selector.add_item(String(mod["name"]))
+			selector.set_item_metadata(i, choices[i])
+			if choices[i] == installed_id:
+				selected_idx = i
+			elif installed_id == "" and GameState.has_items(mod.get("cost", {})):
+				selected_idx = i
+		selector.select(selected_idx)
+		slot_head.add_child(selector)
+		var install_button := UiKit.make_button("УСТАНОВИТЬ", Vector2(150, 40))
+		var selector_ref := selector
+		var choices_ref := choices.duplicate()
+		var current_mod_id := String(selector.get_item_metadata(selector.selected))
+		var current_cost: Dictionary = WeaponManager.MODS[current_mod_id].get("cost", {})
+		install_button.disabled = current_mod_id == installed_id or not GameState.has_items(current_cost)
+		install_button.tooltip_text = "Материалы: " + _format_weapon_cost(current_cost)
+		install_button.pressed.connect(func() -> void:
+			WeaponManager.install_mod(String(choices_ref[selector_ref.selected]))
+			open_screen("weapons"))
+		selector.item_selected.connect(func(index: int) -> void:
+			var chosen_id := String(choices_ref[index])
+			var chosen_cost: Dictionary = WeaponManager.MODS[chosen_id].get("cost", {})
+			install_button.disabled = chosen_id == installed_id or not GameState.has_items(chosen_cost)
+			install_button.tooltip_text = "Материалы: " + _format_weapon_cost(chosen_cost))
+		slot_head.add_child(install_button)
+		var clear := UiKit.make_button("СНЯТЬ", Vector2(92, 40))
+		clear.disabled = installed_id == ""
 		clear.pressed.connect(func() -> void:
 			WeaponManager.clear_mod(slot_copy)
 			open_screen("weapons"))
 		slot_head.add_child(clear)
-		var mod_columns := 1 if get_viewport_rect().size.x < 700.0 else 3
-		var mods_grid := UiKit.make_grid(mod_columns, 5, 4)
-		slot_box.add_child(mods_grid)
-		for mod_id in WeaponManager.MODS.keys():
-			var mod: Dictionary = WeaponManager.MODS[mod_id]
-			if String(mod["slot"]) != slot_copy: continue
-			var mod_id_copy := String(mod_id)
-			var button := UiKit.make_button(String(mod["name"]), Vector2(190, 38))
-			button.disabled = String(WeaponManager.current_mods().get(slot_copy, "")) == mod_id_copy \
-				or not GameState.has_items(mod.get("cost", {}))
-			button.tooltip_text = "Материалы: " + _format_weapon_cost(mod.get("cost", {}))
-			button.pressed.connect(func() -> void:
-				WeaponManager.install_mod(mod_id_copy)
-				open_screen("weapons"))
-			mods_grid.add_child(button)
 	var effect_section := UiKit.make_vbox(4)
 	box.add_child(effect_section)
 	var legendary_id := String(WeaponManager.legendary_effects.get(WeaponManager.current, ""))
