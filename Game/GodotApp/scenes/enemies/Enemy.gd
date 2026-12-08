@@ -246,25 +246,38 @@ func _weakness_mult(damage_type: String) -> float:
 
 func take_damage(amount: float, part: String = "torso", aggro_gain: float = 20.0,
 		damage_type: String = "physical") -> void:
+	if name == "GameplayKillProbe":
+		print("[GameplayTest] take_damage entered: hp=%.1f part=%s" % [hp, part])
 	if hp <= 0.0 or is_queued_for_deletion():
 		return
 	var dmg := amount * _weakness_mult(damage_type)
 	if part == "head":
 		dmg *= 1.5
 	hp -= dmg
+	if name == "GameplayKillProbe":
+		print("[GameplayTest] damage applied: hp=%.1f" % hp)
 	_refresh_hp_label()
+	if name == "GameplayKillProbe":
+		print("[GameplayTest] hp label refreshed")
 	# Искры в точке попадания: дают «ощущение удара» без тяжёлых ассетов.
 	if time_since_last_hit > 0.14:
 		time_since_last_hit = 0.0
 		FX.hit_sparks(get_tree(), get_parent(), global_position + Vector3(0, 1.0, 0),
 			HIT_COLOR.get(enemy_id, Color(1.0, 0.72, 0.30)),
 			10 if damage_type != "physical" else 6)
+	if name == "GameplayKillProbe":
+		print("[GameplayTest] hit FX complete")
 	aggro += aggro_gain
 	stagger = minf(stagger + 0.12, 0.35)
 	if hp <= 0.0:
+		if name == "GameplayKillProbe":
+			print("[GameplayTest] lethal branch: hp=%.1f in_tree=%s queued=%s" % [
+				hp, str(is_inside_tree()), str(is_queued_for_deletion())])
 		_die()
 
 func _die() -> void:
+	if name == "GameplayKillProbe":
+		print("[GameplayTest] entered Enemy._die")
 	GameState.register_kill()
 	CodexManager.register_kill(enemy_id)
 	QuestManager.register_kill(is_boss)
@@ -291,6 +304,8 @@ func _die() -> void:
 	_spawn_loot()
 	emit_signal("died", self)
 	queue_free()
+	if name == "GameplayKillProbe":
+		print("[GameplayTest] death handler complete: queued=%s" % str(is_queued_for_deletion()))
 
 func _spawn_loot() -> void:
 	var scene: PackedScene = load("res://scenes/props/LootItem.tscn")

@@ -603,8 +603,8 @@ func _set_day_time(t: float) -> void:
 		# Небо перекрашивается вместе со светом: тёплый закат и синяя ночь
 		# читаются даже без облаков и текстур — только цвета процедурного неба.
 		var sky_mat := (env.sky.sky_material as ProceduralSkyMaterial) if env.sky else null
+		var night: float = clampf((0.45 - daylight) * 2.0, 0.0, 1.0)
 		if sky_mat != null:
-			var night := clampf((0.45 - daylight) * 2.0, 0.0, 1.0)
 			var dusk := clampf((daylight - 0.25) * 2.0, 0.0, 1.0) * (1.0 - night)
 			var day_top := Color(0.22, 0.30, 0.36)
 			var day_hor := Color(0.72, 0.66, 0.52)

@@ -721,7 +721,7 @@ func _update_gps() -> void:
 		var target: Vector2 = waypoint["position"]
 		var delta := target - Vector2(player.global_position.x, player.global_position.z)
 		var distance := int(roundf(delta.length()))
-		var quest_dir := dirs[compass_index_for_world_direction(delta)]
+		var quest_dir: String = String(dirs[compass_index_for_world_direction(delta)])
 		text += "  •  ЦЕЛЬ %s %d м · %s" % [
 			quest_dir, distance, String(waypoint["title"])]
 	elif not quest.is_empty() and String(quest.get("zone", "")) != "":
@@ -1231,10 +1231,11 @@ func _screen_skills() -> void:
 func _screen_perks() -> void:
 	var body := _open_modal("ПЕРКИ (СИСТЕМА SPECIAL)")
 	var used := GameState.equipped_perks.size()
+	var slots_explanation: String = "2 очка. Надеть можно до %d карт, по одной на ветку. Эффекты " % [int(PerkManager.MAX_SLOTS)]
 	body.add_child(UiKit.make_wrapped(
 		"Карты открываются уровнем SPECIAL: каждая ветка даёт ячейку за каждые "
-		+ "2 очка. Надеть можно до %d карт, по одной на ветку. Эффекты "
-		+ "складываются: урон, броня, радиация, крафт, лут, торговля." % PerkManager.MAX_SLOTS,
+		+ slots_explanation
+		+ "складываются: урон, броня, радиация, крафт, лут, торговля.",
 		14, UiKit.TEXT_DIM))
 	body.add_child(UiKit.make_label("Надето %d / %d" % [used, PerkManager.MAX_SLOTS],
 		16, UiKit.BORDER_GOLD))
@@ -1394,7 +1395,7 @@ func _screen_quests() -> void:
 	for id in QuestManager.all_ids():
 		var quest: Dictionary = QuestManager.QUESTS[id]
 		var done := QuestManager.is_completed(String(id))
-		var active := QuestManager.active.has(String(id))
+		var active: bool = QuestManager.active.has(String(id))
 		var card := UiKit.make_panel(Color(0.05, 0.06, 0.05, 0.9))
 		body.add_child(card)
 		var box := UiKit.make_vbox(4)
@@ -1406,7 +1407,7 @@ func _screen_quests() -> void:
 		head.add_child(UiKit.make_label("[%s]  %s" % [state, String(quest["title"])], 16,
 			state_color))
 		if active:
-			var is_tracked := QuestManager.current_quest().get("id", "") == String(id)
+			var is_tracked: bool = String(QuestManager.current_quest().get("id", "")) == String(id)
 			var track_button := UiKit.make_button(
 				"ОТСЛЕЖИВАЕТСЯ" if is_tracked else "ОТСЛЕЖИВАТЬ", Vector2(170, 42))
 			track_button.disabled = is_tracked
@@ -1815,7 +1816,7 @@ func _add_weapon_mod_bench(body: VBoxContainer) -> void:
 	if bool(data.get("legendary", false)):
 		effect_section.add_child(UiKit.make_label("ЛЕГЕНДАРНЫЙ ЭФФЕКТ: %s" % String(
 			WeaponManager.LEGENDARY.get(legendary_id, {}).get("name", "нет")), 12, UiKit.TEXT_BLUE))
-		var effect_columns := 1 if get_viewport_rect().size.x < 700.0 else 3
+		var effect_columns := 1 if get_viewport().get_visible_rect().size.x < 700.0 else 3
 		var effect_grid := UiKit.make_grid(effect_columns, 5, 4)
 		effect_section.add_child(effect_grid)
 		for effect_id in WeaponManager.LEGENDARY.keys():
@@ -1838,7 +1839,7 @@ func _format_weapon_cost(cost: Dictionary) -> String:
 	return ", ".join(PackedStringArray(labels)) if not labels.is_empty() else "бесплатно"
 
 func _add_weapon_cards(body: VBoxContainer, world_id: String) -> void:
-	var columns := 1 if get_viewport_rect().size.x < 900.0 else 2
+	var columns := 1 if get_viewport().get_visible_rect().size.x < 900.0 else 2
 	var grid := UiKit.make_grid(columns, 10, 8)
 	body.add_child(grid)
 	for id in WeaponManager.WEAPONS.keys():
@@ -2126,7 +2127,7 @@ func _screen_professions() -> void:
 		box.add_child(row)
 		for sid in (data["specs"] as Dictionary).keys():
 			var spec: Dictionary = data["specs"][sid]
-			var active := ProfessionManager.profession == pid and ProfessionManager.spec == sid
+			var active: bool = ProfessionManager.profession == pid and ProfessionManager.spec == sid
 			var btn := UiKit.make_button(("✔ " if active else "") + String(spec["name"]), Vector2(300, 52))
 			btn.disabled = active
 			btn.pressed.connect(func() -> void:

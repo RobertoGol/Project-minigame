@@ -204,13 +204,13 @@ func range() -> float:
 ## Spread and recoil tune long-range hit quality; they gently alter damage falloff
 ## rather than making a target roll an opaque random miss.
 func accuracy_mult(distance: float) -> float:
-	if range() <= 6.0:
+	if self.range() <= 6.0:
 		return 1.0
 	var mods := _mod_stats(current)
 	var weapon_data: Dictionary = WEAPONS.get(current, WEAPONS["fists"])
 	var effective_spread := clampf(0.10 + float(weapon_data.get("spread", 0.0))
 		+ float(mods["spread"]) + float(mods["recoil"]) * 0.1, 0.01, 0.5)
-	var distance_factor := clampf(distance / maxf(1.0, range()), 0.0, 1.0)
+	var distance_factor := clampf(distance / maxf(1.0, self.range()), 0.0, 1.0)
 	return clampf(1.0 - effective_spread * distance_factor, 0.55, 1.0)
 
 func ammo_kind() -> String:

@@ -208,6 +208,10 @@ func _check_settings() -> void:
 			instances += under_child.multimesh.instance_count
 	# Вода/лава/снег как отдельные объекты сцены.
 	var sc_root := Node3D.new()
+	get_tree().root.add_child(sc_root)
+	var world_builder_for_scenery = load("res://core/WorldBuilder.gd")
+	var blockers_were_enabled: bool = world_builder_for_scenery.placement_blockers_enabled
+	world_builder_for_scenery.configure_build_blockers(true)
 	var pond = scen.build_pond(sc_root, Vector3.ZERO, 4.0)
 	var lava = scen.build_lava(sc_root, Vector3(6, 0, 0), 2.0)
 	var snow = scen.build_snow_patch(sc_root, Vector3(-6, 0, 0), 5.0)
@@ -219,17 +223,14 @@ func _check_settings() -> void:
 	for obstacle_kind in ["stone", "log", "stump", "bush", "sack", "bucket", "post"]:
 		scen._place(collision_decor, obstacle_kind, Vector3(18.0, 0.0, 0.0),
 			RandomNumberGenerator.new())
-	var scenery_collision_count := 0
-	var scenery_placement_blocker_count := 0
-	for decor_child in collision_decor.get_children():
-		if decor_child is StaticBody3D and decor_child.get_node_or_null("CollisionShape3D") != null:
-			scenery_collision_count += 1
-		if decor_child.name == "PlacementBlocker":
-			scenery_placement_blocker_count += 1
+	var scenery_counts := _scenery_collision_counts(collision_decor)
+	var scenery_collision_count: int = scenery_counts.x
+	var scenery_placement_blocker_count: int = scenery_counts.y
 	_check("Scenery: крупные обломки физические; кусты, мешки, вёдра и колья блокируют стройку",
 		scenery_collision_count == 3 and scenery_placement_blocker_count == 4,
-		"физических: %d / строительных: %d" % [scenery_collision_count,
-			scenery_placement_blocker_count])
+		"физических: %d / строительных: %d / узлы: %s" % [scenery_collision_count,
+			scenery_placement_blocker_count, ", ".join(_scenery_node_summary(collision_decor))])
+	world_builder_for_scenery.configure_build_blockers(blockers_were_enabled)
 	sc_root.free()
 	_check("Подлесок: 400+ кустов в 2 MultiMesh-слоях",
 		layers == 2 and instances >= 400, "%d слоёв, %d инстансов" % [layers, instances])
@@ -327,6 +328,29 @@ func _scenery_total(plan: Dictionary) -> int:
 	for key in plan:
 		total += int(plan[key])
 	return total
+
+func _scenery_collision_counts(root: Node) -> Vector2i:
+	var counts := Vector2i.ZERO
+	for child in root.get_children():
+		if child is StaticBody3D:
+			var has_shape := false
+			for body_child in child.get_children():
+				if body_child is CollisionShape3D and body_child.shape != null:
+					has_shape = true
+					break
+			if has_shape and child.collision_mask != 0:
+				counts.x += 1
+			elif has_shape and child.is_in_group("build_blocker"):
+				counts.y += 1
+		counts += _scenery_collision_counts(child)
+	return counts
+
+func _scenery_node_summary(root: Node) -> PackedStringArray:
+	var summary := PackedStringArray()
+	for child in root.get_children():
+		summary.append("%s:%s[%d]" % [child.name, child.get_class(), child.get_child_count()])
+		summary.append_array(_scenery_node_summary(child))
+	return summary
 
 func _check_autoloads() -> void:
 	for auto_name in ["GameState", "SurvivalManager", "VatsManager", "ProfileManager",

@@ -48,16 +48,31 @@ func _ready() -> void:
 		"total=%d" % GameState.enemies_total)
 
 	# --- урон и смерть
-	if enemies.size() > 0:
-		var enemy: Node = enemies[0]
-		var scrap_before := int(GameState.inventory["scrap"])
-		var xp_before := GameState.xp
-		enemy.take_damage(1000.0, "head")
-		await get_tree().process_frame
-		_check("Враг убит и удалён", not is_instance_valid(enemy))
-		_check("Хлам за убийство", int(GameState.inventory["scrap"]) > scrap_before)
-		_check("Опыт за убийство", GameState.xp > xp_before or GameState.level > 1)
-		_check("Счётчик задания вырос", GameState.enemies_defeated >= 1)
+	# Отдельная цель вне радиуса союзников: исключаем случай, когда напарники
+	# успевают выбрать/убить первый элемент группы до прямого вызова теста.
+	var enemy_script: Script = load("res://scenes/enemies/Enemy.gd")
+	var enemy: Node3D = enemy_script.new() as Node3D
+	enemy.set("enemy_id", "scorched")
+	enemy.add_to_group("gameplay_test_trace")
+	enemy.name = "GameplayKillProbe"
+	enemy.position = Vector3(40.0, 0.2, 40.0)
+	camp.add_child(enemy)
+	await get_tree().process_frame
+	print("[GameplayTest] probe=%s name=%s trace=%s hp=%.1f" % [
+		String(enemy.get_script().resource_path), String(enemy.name),
+		str(enemy.is_in_group("gameplay_test_trace")),
+		float(enemy.get("hp"))])
+	var scrap_before := int(GameState.inventory["scrap"])
+	var xp_before := GameState.xp
+	var defeats_before := GameState.enemies_defeated
+	enemy.take_damage(1000.0, "head")
+	await get_tree().process_frame
+	_check("Враг убит и удалён", not is_instance_valid(enemy),
+		"hp=%s queued=%s" % [str(enemy.get("hp")) if is_instance_valid(enemy) else "freed",
+			str(enemy.is_queued_for_deletion()) if is_instance_valid(enemy) else "false"])
+	_check("Хлам за убийство", int(GameState.inventory["scrap"]) > scrap_before)
+	_check("Опыт за убийство", GameState.xp > xp_before)
+	_check("Счётчик задания вырос", GameState.enemies_defeated > defeats_before)
 
 	# --- лут
 	if loots.size() > 0:
