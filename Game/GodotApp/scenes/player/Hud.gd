@@ -1171,7 +1171,7 @@ func _item_name(id: String) -> String:
 		"food": "еда", "stimpak": "стимпак", "radaway": "радавейн", "ammo": "патроны",
 		"fusion_core": "ядерный блок", "artifact": "артефакт",
 		"guild_stew": "похлёбка гильдии", "nyanta_tea": "чай Нянты",
-		"mana_potion": "зелье маны"}
+		"mana_potion": "зелье маны", "arrow": "стрелы", "planks": "доски"}
 	return String(names.get(id, id))
 
 func _screen_codex() -> void:
@@ -1289,53 +1289,140 @@ func _check_progress_notice() -> void:
 	GameState.log_msg("Есть очки развития — экран РАЗВИТИЕ в паузе.")
 
 func _screen_weapons() -> void:
-	var body := _open_modal("ОРУЖИЕ")
-	body.add_child(UiKit.make_label("В руках: %s" % WeaponManager.current_name(), 18,
-		UiKit.BORDER_GOLD))
+	var body := _open_modal("ОРУЖИЕ И МОДИФИКАЦИИ")
+	body.add_child(UiKit.make_label("В руках: %s · %s · урон %d" % [
+		WeaponManager.current_name(), WeaponManager.current_archetype(), int(WeaponManager.damage())],
+		18, UiKit.BORDER_GOLD))
 	body.add_child(UiKit.make_wrapped(
-		"Оружие меняет урон, скорость атаки и ресурс: карабин тратит патроны, "
-		+ "посох — ману, клинки бьют без расхода. Родное оружие класса даёт +20%.",
+		"Пустошь: огнестрел с точками крепления и легендарными эффектами. "
+		+ "Элдер Тейл: оружие двенадцати классов, магия и кравт. "
+		+ "Моды устанавливаются на выбранное оружие и сразу меняют параметры боя.",
 		14, UiKit.TEXT_DIM))
-	var grid := UiKit.make_grid(2, 10, 8)
+	body.add_child(UiKit.make_wrapped(
+		"Кравт-сабклассы: Оружейник/Blacksmith, Swordsmith, Armorer, Artificer, "
+		+ "Magical Artificer, Alchemist, Woodworker, Chef, Forager, Tailor и Mechanic. "
+		+ "Уровень кравта повышается на верстаке.", 12, UiKit.TEXT_BLUE))
+	_add_weapon_mod_bench(body)
+	body.add_child(UiKit.make_separator())
+	body.add_child(UiKit.make_section_header("ПУСТОШЬ · ОГНЕСТРЕЛ И СНАРЯЖЕНИЕ"))
+	_add_weapon_cards(body, "wasteland")
+	body.add_child(UiKit.make_section_header("ЭЛДЕР ТЕЙЛ · КЛАССОВОЕ ОРУЖИЕ И КРАВТ"))
+	_add_weapon_cards(body, "elder_tale")
+
+func _add_weapon_mod_bench(body: VBoxContainer) -> void:
+	var data: Dictionary = WeaponManager.WEAPONS.get(WeaponManager.current, {})
+	if data.is_empty(): return
+	var panel := UiKit.make_panel(Color(0.07, 0.075, 0.055, 0.96))
+	body.add_child(panel)
+	var box := UiKit.make_vbox(5)
+	panel.add_child(box)
+	box.add_child(UiKit.make_label("ВЕРСТАК МОДОВ · %s" % WeaponManager.current_name(), 16, UiKit.BORDER_GOLD))
+	var slots: Array = data.get("slots", [])
+	if slots.is_empty():
+		box.add_child(UiKit.make_label("У этого оружия нет слотов модификации.", 12, UiKit.TEXT_DIM))
+	for slot_value in slots:
+		var slot := String(slot_value)
+		var slot_box := UiKit.make_vbox(3)
+		box.add_child(slot_box)
+		var slot_head := UiKit.make_hbox(5)
+		slot_box.add_child(slot_head)
+		slot_head.add_child(UiKit.make_label("%s: %s" % [WeaponManager.SLOT_NAMES.get(slot, slot),
+			WeaponManager.installed_mod_name(WeaponManager.current, slot)], 12, UiKit.TEXT_MAIN))
+		var slot_copy := slot
+		var clear := UiKit.make_button("СНЯТЬ", Vector2(100, 36))
+		clear.disabled = not WeaponManager.current_mods().has(slot_copy)
+		clear.pressed.connect(func() -> void:
+			WeaponManager.clear_mod(slot_copy)
+			open_screen("weapons"))
+		slot_head.add_child(clear)
+		var mod_columns := 1 if get_viewport_rect().size.x < 700.0 else 3
+		var mods_grid := UiKit.make_grid(mod_columns, 5, 4)
+		slot_box.add_child(mods_grid)
+		for mod_id in WeaponManager.MODS.keys():
+			var mod: Dictionary = WeaponManager.MODS[mod_id]
+			if String(mod["slot"]) != slot_copy: continue
+			var mod_id_copy := String(mod_id)
+			var button := UiKit.make_button(String(mod["name"]), Vector2(190, 38))
+			button.disabled = String(WeaponManager.current_mods().get(slot_copy, "")) == mod_id_copy \
+				or not GameState.has_items(mod.get("cost", {}))
+			button.tooltip_text = "Материалы: " + _format_weapon_cost(mod.get("cost", {}))
+			button.pressed.connect(func() -> void:
+				WeaponManager.install_mod(mod_id_copy)
+				open_screen("weapons"))
+			mods_grid.add_child(button)
+	var effect_section := UiKit.make_vbox(4)
+	box.add_child(effect_section)
+	var legendary_id := String(WeaponManager.legendary_effects.get(WeaponManager.current, ""))
+	if bool(data.get("legendary", false)):
+		effect_section.add_child(UiKit.make_label("ЛЕГЕНДАРНЫЙ ЭФФЕКТ: %s" % String(
+			WeaponManager.LEGENDARY.get(legendary_id, {}).get("name", "нет")), 12, UiKit.TEXT_BLUE))
+		var effect_columns := 1 if get_viewport_rect().size.x < 700.0 else 3
+		var effect_grid := UiKit.make_grid(effect_columns, 5, 4)
+		effect_section.add_child(effect_grid)
+		for effect_id in WeaponManager.LEGENDARY.keys():
+			var effect: Dictionary = WeaponManager.LEGENDARY[effect_id]
+			var effect_copy := String(effect_id)
+			var button := UiKit.make_button(String(effect["name"]), Vector2(190, 38))
+			button.disabled = legendary_id == effect_copy or not GameState.has_items({"artifact": 1})
+			button.tooltip_text = String(effect["desc"])
+			button.pressed.connect(func() -> void:
+				WeaponManager.set_legendary(effect_copy)
+				open_screen("weapons"))
+			effect_grid.add_child(button)
+	else:
+		effect_section.add_child(UiKit.make_label("Легендарный слот откроется на редком оружии.", 12, UiKit.TEXT_DIM))
+
+func _format_weapon_cost(cost: Dictionary) -> String:
+	var labels: Array[String] = []
+	for id in cost:
+		labels.append("%s ×%d" % [_item_name(String(id)), int(cost[id])])
+	return ", ".join(PackedStringArray(labels)) if not labels.is_empty() else "бесплатно"
+
+func _add_weapon_cards(body: VBoxContainer, world_id: String) -> void:
+	var columns := 1 if get_viewport_rect().size.x < 900.0 else 2
+	var grid := UiKit.make_grid(columns, 10, 8)
 	body.add_child(grid)
 	for id in WeaponManager.WEAPONS.keys():
 		var data: Dictionary = WeaponManager.WEAPONS[id]
-		var owned := WeaponManager.has_weapon(String(id))
-		var equipped := String(id) == WeaponManager.current
-		var card := UiKit.make_panel(Color(0.06, 0.07, 0.05, 0.94) if equipped
-			else Color(0.045, 0.05, 0.045, 0.9))
-		card.custom_minimum_size = Vector2(430, 150)
+		if String(data.get("world", "elder_tale")) != world_id: continue
+		var weapon_id := String(id)
+		var owned := WeaponManager.has_weapon(weapon_id)
+		var equipped := weapon_id == WeaponManager.current
+		var card := UiKit.make_panel(Color(0.06, 0.07, 0.05, 0.94) if equipped else Color(0.045, 0.05, 0.045, 0.9))
+		card.custom_minimum_size = Vector2(280, 180)
 		grid.add_child(card)
 		var box := UiKit.make_vbox(3)
 		card.add_child(box)
 		box.add_child(UiKit.make_label(("▸ " if equipped else "") + String(data["name"]), 15,
 			UiKit.BORDER_GOLD if equipped else UiKit.TEXT_MAIN))
-		box.add_child(UiKit.make_wrapped(String(data["desc"]), 12, UiKit.TEXT_DIM))
-		box.add_child(UiKit.make_label("Урон %d · скорость %.2f · дальность %d м" % [
-			int(WeaponManager.damage() if equipped else float(data["dmg"])),
-			float(data["rate"]), int(data["range"])], 12, UiKit.TEXT_BLUE))
-		if equipped:
-			box.add_child(UiKit.make_label("в руках", 12, UiKit.TEXT_GREEN))
-		elif owned:
-			var btn := UiKit.make_button("ВЗЯТЬ", Vector2(180, 44))
-			var id_copy: String = String(id)
-			btn.pressed.connect(func() -> void:
-				WeaponManager.equip(id_copy)
-				open_screen("weapons"))
-			box.add_child(btn)
+		box.add_child(UiKit.make_wrapped(String(data.get("desc", "")), 12, UiKit.TEXT_DIM))
+		box.add_child(UiKit.make_label("T%d · %s · урон %d · скорость %.2f · дальность %d м" % [
+			int(data.get("tier", 1)), String(data.get("damage_type", "physical")),
+			int(WeaponManager.damage() if equipped else float(data.get("dmg", 0))),
+			float(data.get("rate", 1.0)), int(data.get("range", 0))], 12, UiKit.TEXT_BLUE))
+		var cost: Dictionary = data.get("cost", {})
+		if owned:
+			if not equipped:
+				var equip_button := UiKit.make_button("ВЗЯТЬ", Vector2(160, 40))
+				equip_button.pressed.connect(func() -> void:
+					WeaponManager.equip(weapon_id)
+					open_screen("weapons"))
+				box.add_child(equip_button)
+			else:
+				box.add_child(UiKit.make_label("в руках · модификации выше", 12, UiKit.TEXT_GREEN))
 		else:
-			var costs: Array[String] = []
-			for cid in (data["cost"] as Dictionary).keys():
-				costs.append("%s x%d" % [_item_name(String(cid)), int(data["cost"][cid])])
-			box.add_child(UiKit.make_label("Изготовить: " + ", ".join(PackedStringArray(costs)),
-				12, UiKit.TEXT_MAIN))
-			var craft_btn := UiKit.make_button("ИЗГОТОВИТЬ", Vector2(200, 44))
-			craft_btn.disabled = not GameState.has_items(data["cost"])
-			var id_copy2: String = String(id)
-			craft_btn.pressed.connect(func() -> void:
-				WeaponManager.buy(id_copy2)
+			box.add_child(UiKit.make_label("Кравт: " + _format_weapon_cost(cost), 12, UiKit.TEXT_MAIN))
+			var craft_data: Dictionary = data.get("craft", {})
+			if not craft_data.is_empty():
+				box.add_child(UiKit.make_label("Уровень кравта %d · рецепт %s ×%d" % [
+					int(craft_data.get("level", 1)), _item_name(String(craft_data.get("item", "scrap"))),
+					int(craft_data.get("count", 0))], 11, UiKit.TEXT_DIM))
+			var craft_button := UiKit.make_button("ИЗГОТОВИТЬ", Vector2(180, 40))
+			craft_button.disabled = not WeaponManager.can_craft(weapon_id)
+			craft_button.pressed.connect(func() -> void:
+				WeaponManager.buy(weapon_id)
 				open_screen("weapons"))
-			box.add_child(craft_btn)
+			box.add_child(craft_button)
 
 ## Древо развития: очки уровня вкладываются в постоянные бонусы.
 ## Опыт и очки не тратятся автоматически — решение всегда за игроком.
@@ -1630,6 +1717,11 @@ func open_craft(workbench: Node) -> void:
 	ab.pressed.connect(func() -> void:
 		_upgrade_gear(workbench, "armor"))
 	upgrades.add_child(ab)
+	var cb := UiKit.make_button("УЛУЧШИТЬ КРАВТ · УР. %d" % int(GameState.equipment.get("craft_level", 1)), Vector2(300, 56))
+	cb.disabled = int(GameState.equipment.get("craft_level", 1)) >= 10
+	cb.pressed.connect(func() -> void:
+		_upgrade_gear(workbench, "craft"))
+	upgrades.add_child(cb)
 	var recycle := UiKit.make_button("ПЕРЕПЛАВИТЬ МУСОР", Vector2(300, 56))
 	recycle.pressed.connect(func() -> void:
 		var bench = workbench

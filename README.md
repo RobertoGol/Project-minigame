@@ -30,3 +30,10 @@ godot --headless --path . --script res://tools/FullSystemTest.gd
 фракции, профессии, кодекс, `FullSystemTest`), но код написан заново и без
 использования ресурсов Fallout 4 (только процедурная low-poly графика).
 Fallout76_startup.docx
+
+
+### Оружие и модификации
+
+Каталог оружия Пустоши с модами по слотам и легендарными эффектами, а также
+классовое оружие Elder Tale/Log Horizon и кравт-сабклассы описаны в
+[`Game/GodotApp/docs/WEAPONS.md`](Game/GodotApp/docs/WEAPONS.md).

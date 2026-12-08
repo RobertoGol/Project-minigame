@@ -740,14 +740,14 @@ func _check_logic() -> void:
 
 	# Оружие
 	var wm_script = load("res://autoload/WeaponManager.gd")
-	_check("WeaponManager: 6 типов оружия", wm_script.WEAPONS.size() == 6)
+	_check("WeaponManager: каталог расширен, старые ID сохранены", wm_script.WEAPONS.size() >= 30 and wm_script.WEAPONS.has("rifle") and wm_script.WEAPONS.has("bow"))
 	WeaponManager.reset()
 	var fists_dmg: float = WeaponManager.damage()
 	GameState.equipment["weapon_lvl"] = 3
 	_check("WeaponManager: уровень оружия повышает урон", WeaponManager.damage() > fists_dmg,
 		"%.1f vs %.1f" % [WeaponManager.damage(), fists_dmg])
 	GameState.equipment["weapon_lvl"] = 1
-	GameState.ammo = 5
+	GameState.inventory["ammo"] = 5
 	WeaponManager.owned = ["fists", "rifle", "staff", "bow"]
 	_check("WeaponManager: чужое оружие не взять", not WeaponManager.equip("longsword")
 		and WeaponManager.current != "longsword")
@@ -755,8 +755,8 @@ func _check_logic() -> void:
 	_check("WeaponManager: винтовка стреляет патронами", WeaponManager.ammo_kind() == "ammo"
 		and WeaponManager.can_fire())
 	WeaponManager.spend_shot()
-	_check("WeaponManager: выстрел тратит патрон", int(GameState.ammo) == 4)
-	GameState.ammo = 0
+	_check("WeaponManager: выстрел тратит патрон", int(GameState.inventory["ammo"]) == 4)
+	GameState.inventory["ammo"] = 0
 	_check("WeaponManager: без патронов не стреляет", not WeaponManager.can_fire())
 	GameState.mp = 12.0
 	WeaponManager.equip("staff")
@@ -764,6 +764,26 @@ func _check_logic() -> void:
 	_check("WeaponManager: тип урона посоха — магия", WeaponManager.damage_type() == "magic")
 	WeaponManager.equip("bow")
 	_check("WeaponManager: тип урона лука — стрелы", WeaponManager.damage_type() == "arrow")
+	GameState.inventory["scrap"] = 200
+	GameState.inventory["circuits"] = 100
+	WeaponManager.owned = ["fists", "rifle", "gauss_rifle"]
+	WeaponManager.equip("rifle")
+	var rifle_before: float = WeaponManager.damage()
+	_check("WeaponManager: мод слота меняет боевой урон",
+		WeaponManager.install_mod("receiver_hardened") and WeaponManager.damage() > rifle_before)
+	_check("WeaponManager: энергомод меняет тип урона",
+		WeaponManager.install_mod("receiver_energy") and WeaponManager.damage_type() == "energy")
+	var weapon_save: Dictionary = WeaponManager.to_dict()
+	WeaponManager.reset()
+	WeaponManager.from_dict(weapon_save)
+	_check("WeaponManager: моды сохраняются и загружаются",
+		WeaponManager.current == "rifle" and WeaponManager.current_mods().has("receiver"))
+	var class_weapon_coverage := true
+	for class_id in ["guardian", "samurai", "monk", "assassin", "swashbuckler", "bard",
+			"cleric", "druid", "kannagi", "sorcerer", "summoner", "enchanter"]:
+		class_weapon_coverage = class_weapon_coverage and WeaponManager.WEAPONS.has(
+			WeaponManager.weapon_for_class(String(class_id)))
+	_check("WeaponManager: оружие покрывает 12 классов Elder Tale", class_weapon_coverage)
 	WeaponManager.reset()
 	_check("WeaponManager: сброс возвращает кулаки", WeaponManager.current == "fists")
 

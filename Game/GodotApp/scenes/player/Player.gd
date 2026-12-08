@@ -516,8 +516,10 @@ func attack() -> void:
 		if WeaponManager.range() > 6.0:
 			var dist := global_position.distance_to(target.global_position)
 			dmg *= clampf(1.0 - (dist / WeaponManager.range()) * 0.45, 0.55, 1.0)
+		dmg *= WeaponManager.target_damage_mult(target)
 		if target.has_method("take_damage"):
 			target.take_damage(dmg, "torso", 18.0, WeaponManager.damage_type())
+			WeaponManager.on_hit(dmg)
 		GameState.log_msg("%s: %d урона." % [WeaponManager.current_name(), int(dmg)])
 	else:
 		GameState.log_msg("Промах — цель вне радиуса.")

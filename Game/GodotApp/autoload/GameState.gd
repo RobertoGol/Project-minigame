@@ -64,11 +64,13 @@ var inventory: Dictionary = {
 	"stimpak": 3,
 	"radaway": 2,
 	"ammo": 40,
+	"arrow": 30,
+	"planks": 12,
 	"fusion_core": 0,
 	"artifact": 0,
 }
 var equipped_perks: Array = []
-var equipment: Dictionary = {"weapon_lvl": 1, "armor_lvl": 1}
+var equipment: Dictionary = {"weapon_lvl": 1, "armor_lvl": 1, "craft_level": 1}
 
 # База на сетке: {"x": int, "z": int, "kind": String}
 var camp_objects: Array = []
@@ -192,6 +194,39 @@ const CLASS_DATA := {
 				"desc": "Восстанавливает AP и MP."},
 		],
 	},
+	"swashbuckler": {
+		"name": "Фехтовальщик (Swashbuckler)", "role": "Weapon Attack / уклонение", "sub": "Дуэлянт",
+		"color": Color(0.35, 0.82, 0.78),
+		"desc": "Быстрые выпады и мобильность; мастер ближнего боя.",
+		"skills": [
+			{"name": "Выпад дуэлянта", "cost": 11.0, "type": "damage", "power": 1.8, "range": 4.0,
+				"desc": "Быстрый выпад рапирой."},
+			{"name": "Танец клинка", "cost": 17.0, "type": "aoe", "power": 0.8, "range": 5.0,
+				"desc": "Короткая серия по ближайшим противникам."},
+		],
+	},
+	"kannagi": {
+		"name": "Каннаги (Kannagi)", "role": "Recovery / духовная поддержка", "sub": "Жрица святилища",
+		"color": Color(0.88, 0.74, 0.48),
+		"desc": "Защитные обряды и сила духов; канонический класс сервера Yamato.",
+		"skills": [
+			{"name": "Оберег духов", "cost": 12.0, "type": "buff", "power": 25.0, "range": 0.0,
+				"desc": "Восстанавливает AP и MP."},
+			{"name": "Свет святилища", "cost": 18.0, "type": "heal", "power": 38.0, "range": 0.0,
+				"desc": "Лечит героя и изгоняет тьму."},
+		],
+	},
+	"enchanter": {
+		"name": "Зачарователь (Enchanter)", "role": "Magic Attack / поддержка", "sub": "Магический ремесленник",
+		"color": Color(0.48, 0.70, 0.92),
+		"desc": "Накладывает чары на оружие и контролирует поле боя.",
+		"skills": [
+			{"name": "Усиление оружия", "cost": 14.0, "type": "buff", "power": 35.0, "range": 0.0,
+				"desc": "Усиливает атаку и восстанавливает ресурс."},
+			{"name": "Магическая печать", "cost": 20.0, "type": "damage", "power": 1.7, "range": 15.0,
+				"desc": "Дальний магический удар."},
+		],
+	},
 	"alchemist": {
 		"name": "Алхимик (Alchemist)", "role": "Крафт / АоЕ", "sub": "Механик C.A.M.P.",
 		"color": Color(0.75, 0.85, 0.35),
@@ -257,8 +292,9 @@ func reset_progress() -> void:
 	is_crouching = false
 	active_vehicle = null
 	inventory = {"scrap": 20, "circuits": 4, "water": 2, "food": 3,
-		"stimpak": 3, "radaway": 2, "ammo": 40, "fusion_core": 0, "artifact": 0}
-	equipment = {"weapon_lvl": 1, "armor_lvl": 1}
+		"stimpak": 3, "radaway": 2, "ammo": 40, "arrow": 30, "planks": 12,
+		"fusion_core": 0, "artifact": 0}
+	equipment = {"weapon_lvl": 1, "armor_lvl": 1, "craft_level": 1}
 	camp_objects.clear()
 	reset_quests()
 	# Новая игра начинается с чистого мета-прогресса.

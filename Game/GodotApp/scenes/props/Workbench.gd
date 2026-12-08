@@ -11,6 +11,8 @@ const RECIPES := {
 	"stimpak": {"name": "Стимпак", "cost": {"scrap": 3, "circuits": 1}, "give": {"stimpak": 1}},
 	"radaway": {"name": "Радавейн", "cost": {"scrap": 3, "food": 1}, "give": {"radaway": 1}},
 	"ammo": {"name": "Патроны x20", "cost": {"scrap": 2}, "give": {"ammo": 20}},
+	"arrow": {"name": "Стрелы x12", "cost": {"scrap": 2, "planks": 1}, "give": {"arrow": 12}},
+	"planks": {"name": "Доски x4", "cost": {"scrap": 2}, "give": {"planks": 4}},
 	"water": {"name": "Очищенная вода", "cost": {"scrap": 1}, "give": {"water": 1}},
 	"food": {"name": "Консервы", "cost": {"scrap": 2}, "give": {"food": 1}},
 	"circuits": {"name": "Электроника", "cost": {"scrap": 4}, "give": {"circuits": 1}},
@@ -122,14 +124,17 @@ func recycle_junk() -> int:
 	return produced
 
 func upgrade_gear(kind: String) -> bool:
-	var key := "weapon_lvl" if kind == "weapon" else "armor_lvl"
+	var key := "weapon_lvl" if kind == "weapon" else ("craft_level" if kind == "craft" else "armor_lvl")
 	var lvl := int(GameState.equipment.get(key, 1))
+	if kind == "craft" and lvl >= 10:
+		GameState.log_msg("Уровень кравта уже максимальный.")
+		return false
 	var cost: Dictionary = _discounted({"scrap": 10 * lvl, "circuits": lvl})
 	if not GameState.spend_items(cost):
 		GameState.log_msg("Нужно %d хлама и %d электроники." % [10 * lvl, lvl])
 		return false
 	GameState.equipment[key] = lvl + 1
-	GameState.log_msg("%s улучшено до уровня %d!" % [
-		"Оружие" if kind == "weapon" else "Броня", lvl + 1])
+	var label := "Оружие" if kind == "weapon" else ("Кравт" if kind == "craft" else "Броня")
+	GameState.log_msg("%s улучшено до уровня %d!" % [label, lvl + 1])
 	AudioDirector.play("levelup")
 	return true
