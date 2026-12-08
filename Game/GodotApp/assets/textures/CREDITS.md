@@ -18,6 +18,8 @@
 | `plaid_tile.jpg` | клетчатая ткань (тенты, сумки) | godot-demo-projects (polyhaven) | MIT |
 | `canvas_tile.jpg` | грубая ткань/брезент | godot-demo-projects (wool) | MIT |
 | `leaves_card.png` | листва с альфой (кусты, кроны) | godot-demo-projects (truck_town) | MIT |
+| `signwood_tile.jpg` (+rough/normal) | дерево дорожных вывесок (узкие доски) | сгенерировано процедурно для проекта | CC0 |
+| `wornpaint_tile.jpg` (+rough/normal) | облупившаяся эмаль дорожных щитов | сгенерировано процедурно для проекта | CC0 |
 | `water_tile.jpg` | вода (каустика) | three.js | MIT |
 | `ice_tile.jpg` | лёд | three.js (ambientCG Ice002) | CC0 → MIT-репо |
 | `lava_tile.jpg` | лава | three.js | MIT |

@@ -75,6 +75,7 @@ const REQUIRED_SCENES := [
 	"res://scenes/world/Gate.tscn",
 	"res://scenes/world/Overlook.tscn",
 	"res://scenes/world/Park.tscn",
+	"res://scenes/world/Road.tscn",
 	"res://scenes/player/Player.tscn",
 	"res://scenes/player/Hud.tscn",
 	"res://scenes/props/LootItem.tscn",
@@ -241,6 +242,33 @@ func _check_settings() -> void:
 		parking.get_node_or_null("Asphalt") != null
 		and parking.get_node_or_null("Markings") != null
 		and parking.get_node_or_null("Shelter") != null)
+	# Придорожные вывески: стрелки, вышка-билборд, щит, киоск, провода.
+	var signs = load("res://core/Signs.gd")
+	var arrow = signs.build_arrow_sign(lroot, Vector3(0, 0, 0), 0.0, [
+		{"text": "ПАРК", "dir": 1, "paint": "yellow"},
+		{"text": "РУИНЫ", "dir": -1, "paint": "blue"},
+	])
+	_check("Указатель: щиты, наконечники и надписи",
+		arrow != null and arrow.get_child_count() >= 10)
+	var tower = signs.build_billboard_tower(lroot, Vector3(0, 0, 0), 0.0,
+		"КАМЕНЬ МИРА", "ПАРК · РУИНЫ", [
+			{"text": "ПАРК", "dir": -1, "paint": "yellow"},
+			{"text": "РЯДЫ", "dir": 1, "paint": "white"},
+		])
+	_check("Вышка-указатель: корпус, макушка и опоры",
+		tower != null and tower.get_node_or_null("Crown") != null
+		and tower.get_child_count() >= 16)
+	var kiosk = signs.build_kiosk(lroot, Vector3(0, 0, 0), 0.0, "БИЛЕТЫ")
+	_check("Киоск: корпус, навес и вывеска", kiosk != null and kiosk.get_child_count() >= 8)
+	var lights = signs.build_string_lights(lroot, Vector3(0, 2, 0), Vector3(6, 2, 0), 8)
+	var light_mm := lights.get_child(0) as MultiMeshInstance3D
+	_check("Гирлянда: один MultiMesh на все лампы",
+		light_mm != null and light_mm.multimesh.instance_count == 8)
+	# Провода строятся до add_child, поэтому проверяем геометрию батча.
+	var wires = signs.build_utility_line(lroot, Vector3(-6, 0, -20), Vector3(-6, 0, 20), 4)
+	_check("Телефонная линия: столбы и провода", wires.get_child_count() > 10)
+	var stop_loc = loc.build_roadside_stop(lroot, rng2)
+	_check("Трасса: локация собрана", stop_loc.get_node_or_null("BillboardTower") != null)
 	var grove = loc.build_autumn_grove(lroot, rng2, Vector3(20, 0, 0), 8.0, 12)
 	_check("Осенняя роща: стволы и кроны в MultiMesh",
 		grove.get_node_or_null("Trunks") != null and grove.get_node_or_null("Crowns") != null)

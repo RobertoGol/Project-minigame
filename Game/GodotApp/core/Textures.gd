@@ -2,7 +2,7 @@ extends RefCounted
 
 ## Библиотека материалов на реальных текстурах (Акиба: кирпич, бетон, доски).
 ##
-## 20 РАЗНЫХ поверхностей (дерево двух пород, вода, лёд, лава, камень двух
+## 24 РАЗНЫЕ поверхности (дерево двух пород + дерево вывесок, вода, лёд, лава, камень двух
 ## типов, кирпич двух видов, металл двух видов, ткань двух видов, кожа,
 ## земля, песок, трава, бетон) — 128–256 px, всего ~500 КБ вместе с
 ## производными картами. Из них собирается библиотека 400+ материалов:
@@ -28,7 +28,7 @@ const NORMAL_STRENGTH := {
 	"lightwood": 0.6, "shipwood": 0.9, "sand": 0.35, "grass": 0.3,
 	"metal": 0.15, "plaid": 0.15, "canvas": 0.35, "leather": 0.5,
 	"ice": 0.3, "water": 0.8, "lava": 0.9, "snow": 0.2,
-	"paving": 0.45, "charred": 0.35,
+	"paving": 0.45, "charred": 0.35, "signwood": 0.7, "wornpaint": 0.35,
 }
 
 ## Базовые поверхности: файл тайла, запасной цвет, металличность.
@@ -61,6 +61,10 @@ const SURFACES := {
 	# Мощение площади (светлые плиты) и выжженный/тёмный металл для деталей.
 	"paving": {"file": "paving", "fallback": Color(0.62, 0.62, 0.60), "metallic": 0.0},
 	"charred": {"file": "charred", "fallback": Color(0.22, 0.21, 0.20), "metallic": 0.55},
+	# Дерево дорожных вывесок (узкие вертикальные доски) и облупившаяся
+	# эмаль — для указателей, киосков и парковых щитов.
+	"signwood": {"file": "signwood", "fallback": Color(0.72, 0.63, 0.48), "metallic": 0.0},
+	"wornpaint": {"file": "wornpaint", "fallback": Color(0.66, 0.62, 0.55), "metallic": 0.0},
 }
 
 ## Палитра оттенков. Цвет-множитель к альбедо: один и тот же кирпич даёт
@@ -82,6 +86,12 @@ const PALETTE := {
 	"ochre": Color(1.10, 0.96, 0.74),
 	"ash": Color(0.86, 0.86, 0.88),
 	"blood": Color(1.10, 0.72, 0.70),
+	# Краски дорожных щитов: стрелочные, синий/зелёный/жёлтый/белый/красный.
+	"sign_blue": Color(0.62, 0.74, 1.16),
+	"sign_green": Color(0.70, 1.06, 0.78),
+	"sign_yellow": Color(1.24, 1.06, 0.58),
+	"sign_white": Color(1.16, 1.15, 1.08),
+	"sign_red": Color(1.22, 0.68, 0.62),
 }
 
 ## Масштабы повторения: мелкая деталь / обычная кладка / крупный план.
@@ -134,6 +144,17 @@ const STYLES := {
 	"plaza_paving": ["paving", "natural", 14.0, 0.9],
 	"metal_charred": ["charred", "natural", 2.0, 0.6],
 	"gate_brass": ["metal", "ochre", 2.0, 0.3],
+	# --- вывески и указатели ---
+	"sign_board": ["signwood", "natural", 1.0, 0.85],
+	"sign_board_old": ["signwood", "bleached", 1.2, 0.92],
+	"sign_post": ["wood_dark", "dust", 1.0, 0.95],
+	"sign_blue": ["wornpaint", "sign_blue", 1.0, 0.7],
+	"sign_green": ["wornpaint", "sign_green", 1.0, 0.7],
+	"sign_yellow": ["wornpaint", "sign_yellow", 1.0, 0.7],
+	"sign_white": ["wornpaint", "sign_white", 1.0, 0.7],
+	"sign_red": ["wornpaint", "sign_red", 1.0, 0.7],
+	"kiosk_paint": ["wornpaint", "sign_white", 2.0, 0.8],
+	"kiosk_trim": ["wornpaint", "sign_red", 2.0, 0.8],
 }
 
 static var _tex_cache: Dictionary = {}
@@ -234,7 +255,14 @@ static func material(surface: String, uv: float = 2.0, tint: Color = Color.WHITE
 	else:
 		mat.albedo_texture = tex
 		mat.albedo_color = tint
-		mat.uv1_scale = Vector3(uv, uv, uv) if surface == "metal" else Vector3(uv, uv, 1.0)
+		if surface == "metal":
+			mat.uv1_scale = Vector3(uv, uv, uv)
+		elif surface == "signwood":
+			# Доски стоят вертикально: тайл тянем по Y, чтобы швы шли вдоль
+			# доски (иначе на вывеске «косые» полосы).
+			mat.uv1_scale = Vector3(uv, uv * 0.5, 1.0)
+		else:
+			mat.uv1_scale = Vector3(uv, uv, 1.0)
 		if not _low_quality():
 			var rough := _rough(surface)
 			if rough != null:
@@ -278,7 +306,7 @@ static func variant(surface: String, seed_value: int, uv: float = 2.0,
 	return material(surface, u, tint, roughness)
 
 ## Сколько всего различных материалов может выдать библиотека.
-## Используется тестом и в «Об игре»: 12 поверхностей × 16 оттенков × 7 UV.
+## Используется тестом и в «Об игре»: 24 поверхности × 16 оттенков × 7 UV.
 static func library_size() -> int:
 	return SURFACES.size() * PALETTE.size() * UV_STEPS.size()
 

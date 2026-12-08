@@ -24,6 +24,10 @@ const DENSITY := {
 	"ruins": {"crate": 16, "barrel": 12, "fence": 12, "stone": 100, "log": 14,
 		"stump": 10, "bush": 30, "cart": 9, "tent": 2, "rack": 6, "debris": 150,
 		"sack": 8, "bucket": 8, "sign": 6, "post": 24, "wall_chunk": 24},
+	# Обочина трассы: много мусора и знаков, мало крупных построек.
+	"road": {"crate": 12, "barrel": 18, "fence": 8, "stone": 40, "log": 10,
+		"stump": 6, "bush": 36, "cart": 5, "tent": 1, "rack": 4, "debris": 130,
+		"sack": 10, "bucket": 10, "sign": 14, "post": 34, "wall_chunk": 8},
 }
 
 static var _mesh_cache: Dictionary = {}
