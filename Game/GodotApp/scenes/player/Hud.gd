@@ -681,15 +681,25 @@ func _process(delta: float) -> void:
 	_check_progress_notice()
 	_check_carry()
 
+static func compass_bearing_from_north(direction: Vector2) -> float:
+	if direction.length_squared() < 0.000001:
+		return 0.0
+	return fposmod(rad_to_deg(atan2(direction.x, -direction.y)), 360.0)
+
+static func compass_index_for_world_direction(direction: Vector2) -> int:
+	return int(round(compass_bearing_from_north(direction) / 45.0)) % 8
+
 func _update_gps() -> void:
 	if player == null or not is_instance_valid(player):
 		return
-	var yaw := 0.0
+	var heading := Vector2(0.0, -1.0)
 	var pivot := player.get("pivot") as Node3D
 	if pivot:
-		yaw = rad_to_deg(pivot.rotation.y)
+		var forward := -pivot.global_transform.basis.z
+		heading = Vector2(forward.x, forward.z)
+	var yaw := compass_bearing_from_north(heading)
 	var dirs := ["С", "СВ", "В", "ЮВ", "Ю", "ЮЗ", "З", "СЗ"]
-	var idx := int(round(fposmod(yaw, 360.0) / 45.0)) % 8
+	var idx := compass_index_for_world_direction(heading)
 	var night := ""
 	var director := REG.node(get_tree(), "camp_defense")
 	if director and director.has_method("is_night") and director.is_night():
@@ -711,8 +721,7 @@ func _update_gps() -> void:
 		var target: Vector2 = waypoint["position"]
 		var delta := target - Vector2(player.global_position.x, player.global_position.z)
 		var distance := int(roundf(delta.length()))
-		var bearing := rad_to_deg(atan2(delta.x, delta.y))
-		var quest_dir := dirs[int(round(fposmod(bearing, 360.0) / 45.0)) % 8]
+		var quest_dir := dirs[compass_index_for_world_direction(delta)]
 		text += "  •  ЦЕЛЬ %s %d м · %s" % [
 			quest_dir, distance, String(waypoint["title"])]
 	elif not quest.is_empty() and String(quest.get("zone", "")) != "":

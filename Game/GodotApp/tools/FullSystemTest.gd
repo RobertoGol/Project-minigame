@@ -70,6 +70,8 @@ const REQUIRED_SCRIPTS := [
 	"res://scenes/ui/PaperMap.gd",
 ]
 
+const HudScript := preload("res://scenes/player/Hud.gd")
+
 const REQUIRED_SCENES := [
 	"res://scenes/ui/MainMenu.tscn",
 	"res://scenes/ui/CharacterCreate.tscn",
@@ -356,6 +358,12 @@ func _check_input() -> void:
 		_check("Действие ввода: " + action, InputMap.has_action(action))
 
 func _check_logic() -> void:
+	_check("HUD-компас: стороны света и направление цели совпадают с координатами",
+		HudScript.compass_index_for_world_direction(Vector2(0.0, -1.0)) == 0
+		and HudScript.compass_index_for_world_direction(Vector2(1.0, -1.0)) == 1
+		and HudScript.compass_index_for_world_direction(Vector2(1.0, 0.0)) == 2
+		and HudScript.compass_index_for_world_direction(Vector2(0.0, 1.0)) == 4
+		and HudScript.compass_index_for_world_direction(Vector2(-1.0, 0.0)) == 6)
 	# Выживание
 	var hunger := GameState.hunger
 	SurvivalManager._tick()

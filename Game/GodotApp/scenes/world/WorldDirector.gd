@@ -90,8 +90,13 @@ const LOCATION_LORE := {
 func location_title() -> String:
 	return String(LOCATION_NAMES.get(profile, "Неизвестная местность"))
 
-func _ready() -> void:
+func _enter_tree() -> void:
+	# Director is the scene root: set the global policy before child Player._ready()
+	# marks its collision layers, otherwise transitions from blocked areas can
+	# leave the player out of the camp-placement query layer.
 	WB.configure_build_blockers(supports_camp_building())
+
+func _ready() -> void:
 	SurvivalManager.set_rad_zone(false)
 	add_to_group("camp_defense")
 	_detect_player()
