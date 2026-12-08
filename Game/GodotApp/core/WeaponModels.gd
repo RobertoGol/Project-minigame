@@ -138,10 +138,10 @@ static func _build_firearm(root: Node3D, data: Dictionary, loadout: Dictionary,
 	if loadout.get("muzzle", "") == "muzzle_bayonet" or loadout.get("barrel", "") == "barrel_bayonet":
 		_box(root, "Bayonet", Vector3(0.055, 0.055, 0.52) * base_scale,
 			Vector3(0, -0.04, -0.82 * base_scale - barrel_len * 0.42), METAL)
-	var has_elemental_receiver := loadout.get("receiver", "") in [
+	var has_elemental_receiver: bool = String(loadout.get("receiver", "")) in [
 		"receiver_energy", "receiver_cryo", "receiver_flame", "receiver_crystal",
 		"receiver_plasma", "receiver_shock", "receiver_radiant"]
-	var has_elemental_magazine := loadout.get("magazine", "") in ["mag_ultracite", "mag_elemental"]
+	var has_elemental_magazine: bool = String(loadout.get("magazine", "")) in ["mag_ultracite", "mag_elemental"]
 	if has_elemental_receiver or has_elemental_magazine or loadout.get("nozzle", "") != "":
 		_box(root, "ElementalReceiver", Vector3(0.27, 0.13, 0.22) * base_scale,
 			Vector3(0, -0.005, 0.12), energy)
