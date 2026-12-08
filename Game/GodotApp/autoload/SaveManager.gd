@@ -57,6 +57,9 @@ func load_from_slot(slot: int = 0) -> bool:
 	# Мета-прогресс (фракции/кодекс/профессии/задания) — часть того же файла.
 	GameState.apply_character_data(data)
 	_restore_camp()
+	emit_signal("load_finished", slot, true)
+	GameState.log_msg("Загружен слот %d." % slot)
+	return true
 
 func _restore_camp() -> void:
 	# Постройки восстанавливаются в той же сцене, где сейчас стоит строитель.
@@ -66,9 +69,6 @@ func _restore_camp() -> void:
 	var builder := tree.get_first_node_in_group("camp_builder") if tree else null
 	if builder and builder.has_method("restore"):
 		builder.restore()
-	emit_signal("load_finished", slot, true)
-	GameState.log_msg("Загружен слот %d." % slot)
-	return true
 
 ## Удалить слот (используется кнопкой «Удалить все сохранения» в меню).
 func delete_slot(slot: int) -> bool:

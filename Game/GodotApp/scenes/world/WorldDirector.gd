@@ -122,6 +122,8 @@ func _ready() -> void:
 	_spawn_allies()
 	_spawn_quest_givers()
 	_spawn_knowledge_stones()
+	if profile == "vault_start" and QuestManager.begin_vault_intro():
+		SaveManager.autosave()
 	if spawn_boss:
 		_spawn_boss()
 	_set_day_time(day_time)

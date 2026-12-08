@@ -21,6 +21,8 @@ var hp: float = 60.0
 var aggro: float = 0.0
 var stagger: float = 0.0
 var gravity: float = 22.0
+var _taunt_target: Node3D = null
+var _taunt_time: float = 0.0
 var _player: Node3D = null
 var _retry: float = 0.0
 var _attack_cd: float = 0.0
@@ -40,7 +42,6 @@ var _hover: float = 0.0
 var _hover_now: float = 0.0
 var _circle_dir: float = 1.0
 var _body: Node3D
-var _hp_label: Label3D
 var _mesh_parts: Array[Node3D] = []
 
 const WB := preload("res://core/WorldBuilder.gd")
@@ -170,14 +171,15 @@ func _build_body() -> void:
 				WB.mesh_node(_body, WB.box_mesh(Vector3(0.3, 1.2, 0.3)), Vector3(side * 0.95, 1.7, 0), WB.mat(tint.darkened(0.25)))
 			WB.mesh_node(_body, WB.cyl_mesh(0.12, 1.6, 6), Vector3(1.1, 2.4, 0.2), WB.mat(Color(0.25, 0.25, 0.25), 0.7, 0.4))
 
-	_hp_label = WB.label3d(self, _label_text(), Vector3(0, 2.1 * maxf(scale_mult, 1.0), 0),
-		Color(1.0, 0.55, 0.45) if not is_boss else Color(1.0, 0.80, 0.35))
-
-func _label_text() -> String:
-	return "%s  %d/%d" % [enemy_id.to_upper(), maxi(0, int(hp)), int(max_hp)]
-
 func add_aggro(amount: float) -> void:
 	aggro = maxf(0.0, aggro + amount)
+
+func taunt(attacker: Node3D, duration: float = 3.2) -> void:
+	if not is_instance_valid(attacker) or bool(attacker.get("down")):
+		return
+	_taunt_target = attacker
+	_taunt_time = maxf(_taunt_time, duration)
+	aggro = maxf(aggro, 20.0)
 
 ## Слабости (Log Horizon: у каждого монстра свой тип): голем уязвим к магии
 ## (посох/MP-оружие), грифон — к дальнему бою, «убийца» — к тяжёлому оружию.
@@ -215,8 +217,6 @@ func take_damage(amount: float, part: String = "torso", aggro_gain: float = 20.0
 			10 if damage_type != "physical" else 6)
 	aggro += aggro_gain
 	stagger = minf(stagger + 0.12, 0.35)
-	if _hp_label:
-		_hp_label.text = _label_text()
 	if hp <= 0.0:
 		_die()
 
@@ -246,8 +246,6 @@ func _die() -> void:
 	AudioDirector.play("loot")
 	_spawn_loot()
 	emit_signal("died", self)
-	if _hp_label:
-		_hp_label.queue_free()
 	queue_free()
 
 func _spawn_loot() -> void:
@@ -281,6 +279,11 @@ func _physics_process(delta: float) -> void:
 	stagger = maxf(0.0, stagger - delta)
 	time_since_last_hit += delta
 	_attack_cd = maxf(0.0, _attack_cd - delta)
+	_taunt_time = maxf(0.0, _taunt_time - delta)
+	if _taunt_time <= 0.0 or not is_instance_valid(_taunt_target) \
+			or bool(_taunt_target.get("down")) or not bool(_taunt_target.get("visible")):
+		_taunt_target = null
+		_taunt_time = 0.0
 
 	var to_player := _player.global_position - global_position
 	to_player.y = 0.0
@@ -288,12 +291,18 @@ func _physics_process(delta: float) -> void:
 	# Акацуки в гильдии: скрытность работает с большего расстояния.
 	var stealth_bonus := GuildManager.building_bonus("detect") \
 		+ PerkManager.bonus("detect") * 10.0 + ProfessionManager.spec_value("stealth")
-	var hidden := GameState.is_crouching and dist > detect_range * 0.55 + stealth_bonus
+	var forced_taunt := _taunt_target != null and _taunt_time > 0.0
+	var hidden := GameState.is_crouching and dist > detect_range * 0.55 + stealth_bonus \
+		and not forced_taunt
 
 	if dist < detect_range and not hidden:
 		aggro = maxf(aggro, 8.0)
 
-	var target_node := _player
+	var target_node: Node3D = _taunt_target if forced_taunt else _player
+	if forced_taunt:
+		to_player = _taunt_target.global_position - global_position
+		to_player.y = 0.0
+		dist = to_player.length()
 	# Ссылку на напарника обновляем 4 раза/сек, а не каждый физический кадр.
 	_comp_check -= delta
 	if _comp_check <= 0.0:
@@ -306,7 +315,8 @@ func _physics_process(delta: float) -> void:
 	if aggro > 0.0 and not hidden:
 		# Напарник перехватывает агро, если он ближе и жив.
 		var companion := _companion
-		if companion and is_instance_valid(companion) and not bool(companion.get("down")):
+		if not forced_taunt and companion and is_instance_valid(companion) \
+				and not bool(companion.get("down")) and bool(companion.get("visible")):
 			var cd := global_position.distance_to(companion.global_position)
 			if cd < dist * 0.7 and cd < 6.0:
 				target_node = companion
@@ -366,8 +376,6 @@ func _tick_status_effects(delta: float) -> void:
 	if _burn_tick >= 1.0:
 		_burn_tick -= 1.0
 		hp -= burn_dps
-		if _hp_label:
-			_hp_label.text = _label_text()
 		if hp <= 0.0:
 			_die()
 
@@ -376,7 +384,7 @@ func _closest_ally() -> Node3D:
 	var best: Node3D = null
 	var best_d := 7.0
 	for a in get_tree().get_nodes_in_group("ally"):
-		if not is_instance_valid(a) or bool(a.get("down")):
+		if not is_instance_valid(a) or bool(a.get("down")) or not bool(a.get("visible")):
 			continue
 		var d := global_position.distance_to((a as Node3D).global_position)
 		if d < best_d:
@@ -436,5 +444,3 @@ func _animate(delta: float) -> void:
 		_body.rotation.z = sin(_anim_t * 40.0) * 0.06
 	else:
 		_body.rotation.z = lerp_angle(_body.rotation.z, 0.0, 8.0 * delta)
-	if _hp_label:
-		_hp_label.text = "" if hp >= max_hp else _label_text()

@@ -407,6 +407,11 @@ Game/GodotApp/
 
 Новая игра стартует снаружи Убежища 76 на процедурной локации в духе лесного
 Appalachia / Flatwoods: дверь убежища, лагерь у тропы, мост и поселение
-Responders. Сцена — `scenes/world/Vault76Start.tscn`, сборка окружения —
+Responders. Вход сопровождает обучающая цепочка (страж → припасы → верстак),
+после которой продолжается основная линия контрактов. Сцена —
+`scenes/world/Vault76Start.tscn`, сборка окружения —
 `core/Locations.gd::build_vault76_start`, справочные источники и устройство:
 [`docs/VAULT76_START.md`](docs/VAULT76_START.md).
+
+Побочные задания NPC, команды отряда, роли союзников и их сохранение описаны в
+[`docs/NPC_COMPANIONS.md`](docs/NPC_COMPANIONS.md).

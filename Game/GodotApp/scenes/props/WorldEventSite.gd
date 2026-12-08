@@ -185,6 +185,7 @@ func interact(_player_node: Node3D) -> void:
 func _finish() -> void:
 	finished = true
 	active = false
+	QuestManager.register_world_event(event_id)
 	var caps_bonus := 1.0 + PerkManager.bonus("trade") * 0.5
 	var caps := int(round(float(reward_caps) * caps_bonus))
 	GameState.add_gold(caps)

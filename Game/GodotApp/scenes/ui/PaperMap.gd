@@ -408,6 +408,7 @@ func _draw_overlay() -> void:
 	if r.size.x < 40.0:
 		return
 	_draw_landmarks(r)
+	_draw_quest_waypoint()
 	_draw_enemies(r)
 	_draw_world_objects(r)
 	_draw_player(r)
@@ -417,6 +418,26 @@ func _draw_landmarks(r: Rect2) -> void:
 		var gp := _to_screen(Vector2(float(lm[0]), float(lm[1])))
 		_draw_icon(gp, String(lm[3]))
 		_draw_text(gp + Vector2(11, 5), String(lm[2]), 12, INK)
+
+## Цель активного задания показывается только в той локации, где она достижима.
+func _draw_quest_waypoint() -> void:
+	var waypoint := QuestManager.current_waypoint()
+	if waypoint.is_empty():
+		return
+	var target_position: Vector2 = waypoint["position"]
+	var target := _to_screen(target_position)
+	var player := get_tree().get_first_node_in_group("player") as Node3D
+	if player:
+		var origin := _to_screen(Vector2(player.global_position.x, player.global_position.z))
+		draw_line(origin, target, Color(0.62, 0.18, 0.12, 0.62), 2.0)
+		draw_circle(origin, 3.0, PENCIL)
+	# Ромб с кольцом заметно отличается от статичных ориентиров и событий.
+	draw_arc(target, 11.0 + sin(pulse * 3.0) * 2.0, 0.0, TAU, 20, RED_PENCIL, 2.0)
+	draw_colored_polygon(PackedVector2Array([
+		target + Vector2(0, -7), target + Vector2(6, 0),
+		target + Vector2(0, 7), target + Vector2(-6, 0)]), RED_PENCIL)
+	_draw_text(target + Vector2(13, 4), "ЦЕЛЬ: " + String(waypoint["title"]),
+		11, RED_PENCIL)
 
 func _draw_icon(p: Vector2, kind: String) -> void:
 	match kind:

@@ -15,6 +15,7 @@ const ControlsScript := preload("res://core/MobileControls.gd")
 const WB := preload("res://core/WorldBuilder.gd")
 const WorkbenchScript := preload("res://scenes/props/Workbench.gd")
 const BuildableScript := preload("res://scenes/props/Buildable.gd")
+const QuestGiverScript := preload("res://scenes/props/QuestGiver.gd")
 
 var root: Control
 var controls: Control
@@ -34,6 +35,15 @@ var vats_panel: PanelContainer
 var vats_label: Label
 var fps_label: Label
 var crosshair: Control
+var target_panel: PanelContainer
+var target_name_label: Label
+var target_status_label: Label
+var target_hp_bar: ProgressBar
+var target_hp_fill: StyleBoxFlat
+var squad_panel: PanelContainer
+var squad_header: Label
+var squad_box: VBoxContainer
+var squad_rows: Dictionary = {}
 
 var modal: Control = null
 var paper_map: Control = null
@@ -42,6 +52,7 @@ var log_lines: Array[String] = []
 var _ui_tick: float = 0.0
 var _screens_visible: bool = false
 var _weapon_world_filter: String = "wasteland"
+var _squad_ids: Array[String] = []
 
 func _ready() -> void:
 	layer = 10
@@ -54,12 +65,14 @@ func _ready() -> void:
 	add_child(root)
 
 	_build_status_panel()
+	_build_squad_hud()
 	_build_top_right()
 	_build_prompt()
 	_build_log()
 	_build_crosshair()
 	_build_touch_controls()
 	_build_top_buttons()
+	_build_target_hud()
 	_build_fps()
 	_fit_to_viewport()
 	get_viewport().size_changed.connect(_fit_to_viewport)
@@ -168,6 +181,137 @@ func _refresh_status() -> void:
 		GameState.player_name, GameState.level, GameState.xp, GameState.xp_to_next,
 		GameState.profession]
 
+func _make_hud_bar_style(color: Color) -> StyleBoxFlat:
+	var style := StyleBoxFlat.new()
+	style.bg_color = color
+	style.set_corner_radius_all(2)
+	return style
+
+func _build_squad_hud() -> void:
+	squad_panel = UiKit.make_panel(Color(0.04, 0.05, 0.04, 0.78))
+	squad_panel.name = "SquadHud2D"
+	squad_panel.position = Vector2(16.0, 182.0)
+	squad_panel.custom_minimum_size = Vector2(252.0, 0.0)
+	squad_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(squad_panel)
+	squad_box = UiKit.make_vbox(4)
+	squad_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	squad_panel.add_child(squad_box)
+	squad_header = UiKit.make_label("ОТРЯД", 11, UiKit.BORDER_GOLD)
+	squad_header.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	squad_box.add_child(squad_header)
+	_update_squad_hud()
+
+func _update_squad_hud() -> void:
+	if squad_box == null:
+		return
+	var entries: Array[Dictionary] = []
+	var companion := REG.node(get_tree(), "companion")
+	if companion != null and is_instance_valid(companion):
+		entries.append({"id": "scribe", "node": companion, "name": "Писец"})
+	for member in get_tree().get_nodes_in_group("ally"):
+		if not is_instance_valid(member):
+			continue
+		var member_id := String(member.get("ally_id"))
+		var member_name := String(member.call("_short_name")) \
+			if member.has_method("_short_name") else member_id
+		entries.append({"id": member_id, "node": member, "name": member_name})
+	var ids: Array[String] = []
+	for entry in entries:
+		ids.append(String(entry["id"]))
+	if ids != _squad_ids:
+		for child in squad_box.get_children():
+			if child != squad_header:
+				child.queue_free()
+		squad_rows.clear()
+		_squad_ids = ids
+		for entry in entries:
+			var member_id := String(entry["id"])
+			var row := UiKit.make_vbox(2)
+			row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			squad_box.add_child(row)
+			var title := UiKit.make_label("", 10, UiKit.TEXT_MAIN)
+			title.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			row.add_child(title)
+			var ability := UiKit.make_label("", 9, UiKit.TEXT_DIM)
+			ability.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			row.add_child(ability)
+			var cooldown_bar := ProgressBar.new()
+			cooldown_bar.custom_minimum_size = Vector2(220.0, 3.0)
+			cooldown_bar.max_value = 100.0
+			cooldown_bar.show_percentage = false
+			cooldown_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			cooldown_bar.add_theme_stylebox_override("fill", _make_hud_bar_style(
+				Color(0.95, 0.72, 0.38, 1.0)))
+			cooldown_bar.add_theme_stylebox_override("background", _make_hud_bar_style(
+				Color(0.08, 0.09, 0.08, 1.0)))
+			row.add_child(cooldown_bar)
+			var bar := ProgressBar.new()
+			bar.custom_minimum_size = Vector2(220.0, 9.0)
+			bar.max_value = 100.0
+			bar.show_percentage = false
+			bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			var fill := StyleBoxFlat.new()
+			fill.bg_color = Color(0.35, 0.82, 0.42)
+			fill.set_corner_radius_all(3)
+			var empty := StyleBoxFlat.new()
+			empty.bg_color = Color(0.08, 0.09, 0.08)
+			empty.set_corner_radius_all(3)
+			bar.add_theme_stylebox_override("fill", fill)
+			bar.add_theme_stylebox_override("background", empty)
+			row.add_child(bar)
+			squad_rows[member_id] = {
+				"label": title, "ability": ability, "cooldown": cooldown_bar,
+				"bar": bar, "fill": fill,
+			}
+	squad_panel.visible = not entries.is_empty()
+	squad_header.text = "ОТРЯД · %d" % entries.size()
+	var order_names := {"follow": "СЛЕДУЕТ", "hold": "ДЕРЖИТ ПОЗИЦИЮ",
+		"passive": "ПАССИВНО"}
+	for entry in entries:
+		var member_id := String(entry["id"])
+		var member: Node = entry["node"]
+		var down := bool(member.get("down"))
+		var riding := GameState.active_vehicle != null \
+			and is_instance_valid(GameState.active_vehicle) and not bool(member.get("visible"))
+		var hp := float(member.get("hp"))
+		var max_hp := maxf(1.0, float(member.get("max_hp")))
+		var order := GuildManager._squad_order(member_id)
+		var row: Dictionary = squad_rows[member_id]
+		var title: Label = row["label"]
+		var ability: Label = row["ability"]
+		var cooldown_bar: ProgressBar = row["cooldown"]
+		var bar: ProgressBar = row["bar"]
+		var fill: StyleBoxFlat = row["fill"]
+		var member_status := "ПАЛ · НУЖЕН СТИМПАК" if down else (
+			"В ТРАНСПОРТЕ · %d/%d HP" % [int(hp), int(max_hp)] if riding else
+			"%d/%d HP · %s" % [int(hp), int(max_hp), String(order_names.get(order, "СЛЕДУЕТ"))])
+		title.text = "%s · %s" % [String(entry["name"]), member_status]
+		title.modulate = UiKit.TEXT_RED if down else UiKit.TEXT_MAIN
+		var ability_status := String(member.call("squad_status_text")) \
+			if member.has_method("squad_status_text") else ""
+		ability.text = ability_status
+		ability.visible = not down and not riding
+		if down:
+			ability.modulate = UiKit.TEXT_RED
+		elif ability_status.contains("ПАССИВНЫЙ"):
+			ability.modulate = UiKit.TEXT_BLUE
+		elif ability_status.ends_with("ГОТОВО"):
+			ability.modulate = UiKit.TEXT_GREEN
+		else:
+			ability.modulate = Color(0.95, 0.72, 0.38, 1.0)
+		var cooldown_ratio := float(member.call("squad_ability_cooldown_ratio")) \
+			if member.has_method("squad_ability_cooldown_ratio") else 0.0
+		cooldown_bar.value = 100.0 * (1.0 - clampf(cooldown_ratio, 0.0, 1.0))
+		cooldown_bar.visible = ability.visible and not ability_status.contains("ПАССИВНЫЙ")
+		var cooldown_fill := cooldown_bar.get_theme_stylebox("fill") as StyleBoxFlat
+		if cooldown_fill:
+			cooldown_fill.bg_color = UiKit.TEXT_GREEN if cooldown_ratio <= 0.0 \
+				else Color(0.95, 0.72, 0.38, 1.0)
+		bar.value = 0.0 if down else 100.0 * clampf(hp / max_hp, 0.0, 1.0)
+		fill.bg_color = Color(0.85, 0.25, 0.22) if down else (
+			Color(0.88, 0.64, 0.22) if hp / max_hp < 0.35 else Color(0.35, 0.82, 0.42))
+
 # ---------------------------------------------------------------- верх справа
 
 func _build_top_right() -> void:
@@ -246,6 +390,75 @@ func _build_crosshair() -> void:
 		crosshair.draw_circle(Vector2.ZERO, 3.0, Color(1.0, 0.85, 0.4, 0.6))
 		crosshair.draw_arc(Vector2.ZERO, 11.0, 0.0, TAU, 20, Color(1.0, 0.85, 0.4, 0.35), 1.5, true))
 	root.add_child(crosshair)
+
+func _build_target_hud() -> void:
+	target_panel = UiKit.make_panel(Color(0.04, 0.05, 0.04, 0.86))
+	target_panel.name = "TargetHud2D"
+	target_panel.anchor_left = 0.5
+	target_panel.anchor_right = 0.5
+	target_panel.offset_left = -170.0
+	target_panel.offset_right = 170.0
+	target_panel.offset_top = 110.0
+	target_panel.offset_bottom = 184.0
+	target_panel.custom_minimum_size = Vector2(340.0, 0.0)
+	target_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	target_panel.visible = false
+	root.add_child(target_panel)
+	var box := UiKit.make_vbox(3)
+	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	target_panel.add_child(box)
+	target_name_label = UiKit.make_label("", 13, UiKit.BORDER_GOLD)
+	target_name_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	target_name_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	box.add_child(target_name_label)
+	target_hp_bar = ProgressBar.new()
+	target_hp_bar.custom_minimum_size = Vector2(300.0, 12.0)
+	target_hp_bar.max_value = 100.0
+	target_hp_bar.show_percentage = false
+	target_hp_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	target_hp_fill = StyleBoxFlat.new()
+	target_hp_fill.bg_color = Color(0.85, 0.25, 0.22)
+	target_hp_fill.set_corner_radius_all(4)
+	var empty := StyleBoxFlat.new()
+	empty.bg_color = Color(0.08, 0.09, 0.08)
+	empty.set_corner_radius_all(4)
+	target_hp_bar.add_theme_stylebox_override("fill", target_hp_fill)
+	target_hp_bar.add_theme_stylebox_override("background", empty)
+	box.add_child(target_hp_bar)
+	target_status_label = UiKit.make_label("", 10, UiKit.TEXT_MAIN)
+	target_status_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	target_status_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	box.add_child(target_status_label)
+
+func _update_target_hud() -> void:
+	if target_panel == null or player == null or not is_instance_valid(player) \
+			or _screens_visible or get_tree().paused or VatsManager.is_active \
+			or not player.has_method("_find_target"):
+		if target_panel:
+			target_panel.visible = false
+		return
+	var target := player.call("_find_target") as Node3D
+	if target == null or not is_instance_valid(target) or not target.is_in_group("enemies"):
+		target_panel.visible = false
+		return
+	var max_hp := maxf(1.0, float(target.get("max_hp")))
+	var hp := clampf(float(target.get("hp")), 0.0, max_hp)
+	var enemy_id := String(target.get("enemy_id"))
+	var names := {"scorched": "Опалённый", "hound": "Дикий гончий",
+		"supermutant": "Супермутант", "behemoth": "Бегемот",
+		"golem": "Голем", "griffin": "Грифон", "assassin": "Убийца"}
+	var boss := bool(target.get("is_boss"))
+	var distance := int(roundf(player.global_position.distance_to(target.global_position)))
+	var taunt_status := " · ОТВЛЕЧЁН ТАНКОМ" \
+		if float(target.get("_taunt_time")) > 0.0 else ""
+	target_name_label.text = ("БОСС · " if boss else "ЦЕЛЬ · ") + \
+		String(names.get(enemy_id, enemy_id.to_upper()))
+	target_status_label.text = "HP %d / %d  ·  %d м%s" % [int(hp), int(max_hp), distance,
+		taunt_status]
+	target_hp_bar.value = 100.0 * hp / max_hp
+	target_hp_fill.bg_color = Color(0.95, 0.68, 0.25) if boss else (
+		Color(0.85, 0.25, 0.22) if hp / max_hp < 0.3 else Color(0.78, 0.38, 0.25))
+	target_panel.visible = true
 
 func _build_fps() -> void:
 	fps_label = UiKit.make_label("", 11, Color(0.55, 0.85, 0.55))
@@ -430,7 +643,21 @@ func _flash_damage() -> void:
 func _refresh_quest() -> void:
 	if quest_label == null:
 		return
-	quest_label.text = QuestManager.tracker_text()
+	var text := QuestManager.tracker_text()
+	for raw_id in QuestGiverScript.NPCS:
+		var npc_id := String(raw_id)
+		var data: Dictionary = QuestGiverScript.NPCS[raw_id]
+		var state := QuestManager._npc_quest_state(npc_id)
+		if not bool(state.get("accepted", false)) or bool(state.get("claimed", false)):
+			continue
+		var amount := int(data["amount"])
+		var progress := QuestManager._npc_quest_progress(npc_id, String(data["kind"]),
+			amount, String(data.get("item", "")))
+		var status := "ГОТОВО К СДАЧЕ" if progress >= amount else "%d / %d" % [progress, amount]
+		text += "\n\nПОРУЧЕНИЕ · %s\n%s · %s" % [String(data["name"]),
+			String(data["goal"]), status]
+		break
+	quest_label.text = text
 
 
 func _process(delta: float) -> void:
@@ -445,6 +672,8 @@ func _process(delta: float) -> void:
 	_update_gps()
 	_update_prompt()
 	_update_vats()
+	_update_squad_hud()
+	_update_target_hud()
 	_update_crosshair_visibility()
 	_check_progress_notice()
 	_check_carry()
@@ -468,6 +697,18 @@ func _update_gps() -> void:
 	var text := "КОМПАС %s (%d°)  •  %d,%d м%s  •  гильдия ур.%d  •  M — карта" % [
 		dirs[idx], int(yaw), int(player.global_position.x), int(player.global_position.z),
 		night, GuildManager.level]
+	var quest := QuestManager.current_quest()
+	var waypoint := QuestManager.current_waypoint()
+	if not waypoint.is_empty():
+		var target: Vector2 = waypoint["position"]
+		var delta := target - Vector2(player.global_position.x, player.global_position.z)
+		var distance := int(roundf(delta.length()))
+		var bearing := rad_to_deg(atan2(delta.x, delta.y))
+		var quest_dir := dirs[int(round(fposmod(bearing, 360.0) / 45.0)) % 8]
+		text += "  •  ЦЕЛЬ %s %d м · %s" % [
+			quest_dir, distance, String(waypoint["title"])]
+	elif not quest.is_empty() and String(quest.get("zone", "")) != "":
+		text += "  •  ЦЕЛЬ: %s" % QuestManager.zone_title(String(quest["zone"]))
 	if text != gps_label.text:
 		gps_label.text = text
 
@@ -487,8 +728,7 @@ func _update_prompt() -> void:
 	if target and is_instance_valid(target):
 		var dist: float = player.global_position.distance_to(target.global_position)
 		if dist <= 3.6:
-			if target != _prompt_target:
-				_set_prompt("[ДЕЙСТВИЕ] " + _interact_label(target), target)
+			_set_prompt("[ДЕЙСТВИЕ] " + _interact_label(target), target)
 			prompt_label.visible = true
 			return
 	_set_prompt("", null)
@@ -502,19 +742,51 @@ func _set_prompt(text: String, target: Variant) -> void:
 	prompt_label.visible = text != ""
 
 func _interact_label(node: Node) -> String:
-	var script = node.get_script()
-	var path := String(script.resource_path) if script else ""
-	if path.ends_with("Workbench.gd"):
-		return "Верстак — крафт"
-	if path.ends_with("LootItem.gd"):
-		return "Подобрать лут"
-	if path.ends_with("CampCore.gd"):
-		return "Запустить оборону C.A.M.P."
-	if path.ends_with("CampRestSpot.gd"):
-		return "Отдохнуть у костра"
-	if path.ends_with("VehicleBase.gd") or path.ends_with("Heli.gd"):
-		return "Сесть в «%s»" % String(node.get("vehicle_name"))
-	return "Взаимодействовать"
+	var label := "Взаимодействовать"
+	if node.is_in_group("quest_giver"):
+		label = _quest_giver_prompt(node)
+	elif node.is_in_group("ally") or node.is_in_group("companion"):
+		if bool(node.get("down")):
+			label = "Поднять союзника · 1 стимпак"
+		else:
+			var member_name := "Писец"
+			if node.has_method("_short_name"):
+				member_name = String(node.call("_short_name"))
+			label = "Поговорить · " + member_name
+	else:
+		var script = node.get_script()
+		var path := String(script.resource_path) if script else ""
+		if path.ends_with("Workbench.gd"):
+			label = "Верстак — крафт"
+		elif path.ends_with("LootItem.gd"):
+			label = "Подобрать лут"
+		elif path.ends_with("CampCore.gd"):
+			label = "Запустить оборону C.A.M.P."
+		elif path.ends_with("CampRestSpot.gd"):
+			label = "Отдохнуть у костра"
+		elif path.ends_with("VehicleBase.gd") or path.ends_with("Heli.gd"):
+			label = "Сесть в «%s»" % String(node.get("vehicle_name"))
+	return label
+
+func _quest_giver_prompt(node: Node) -> String:
+	var prompt := "Поговорить с жителем"
+	var npc_id := String(node.get("npc_id"))
+	var data: Dictionary = QuestGiverScript.NPCS.get(npc_id, {})
+	if not data.is_empty():
+		var state := QuestManager._npc_quest_state(npc_id)
+		if bool(state.get("claimed", false)):
+			prompt = "Поговорить · %s" % String(data["name"])
+		elif not bool(state.get("accepted", false)):
+			prompt = "Взять поручение · %s" % String(data["name"])
+		else:
+			var amount := int(data["amount"])
+			var progress := QuestManager._npc_quest_progress(npc_id, String(data["kind"]),
+				amount, String(data.get("item", "")))
+			if progress >= amount:
+				prompt = "Сдать поручение · %s" % String(data["name"])
+			else:
+				prompt = "Поручение %d/%d · %s" % [progress, amount, String(data["name"])]
+	return prompt
 
 func _update_vats() -> void:
 	var active := VatsManager.is_active and is_instance_valid(VatsManager.selected_target)
@@ -687,10 +959,21 @@ func _open_paper_map() -> void:
 	bar_host.add_child(bar_col)
 	var bar := UiKit.make_grid(4, 8, 6)
 	bar_col.add_child(bar)
+	var map_quest := QuestManager.current_quest()
+	var map_quest_zone := String(map_quest.get("zone", ""))
+	var map_director := get_tree().get_first_node_in_group("camp_defense")
+	var destination_differs := map_director == null \
+		or String(map_director.get("profile")) != map_quest_zone
+	var ruins_label := "К ЦЕЛИ: РУИНЫ" if map_quest_zone == "ruins" \
+		and destination_differs else "ИДТИ В РУИНЫ"
+	var vault_label := "К ЦЕЛИ: УБЕЖИЩЕ 76" if map_quest_zone == "vault_start" \
+		and destination_differs else "УБЕЖИЩЕ 76"
+	var camp_label := "К ЦЕЛИ: ЛАГЕРЬ" if map_quest_zone == "camp" \
+		and destination_differs else "В ЛАГЕРЬ"
 	var camp := UiKit.make_button("СЛОЖИТЬ КАРТУ", Vector2(168, 46))
 	camp.pressed.connect(close_paper_map)
 	bar.add_child(camp)
-	var ruins := UiKit.make_button("ИДТИ В РУИНЫ", Vector2(168, 46))
+	var ruins := UiKit.make_button(ruins_label, Vector2(168, 46))
 	ruins.pressed.connect(func() -> void:
 		close_paper_map()
 		_travel("res://scenes/world/Ruins.tscn"))
@@ -715,12 +998,12 @@ func _open_paper_map() -> void:
 		close_paper_map()
 		_travel("res://scenes/world/Road.tscn"))
 	bar.add_child(road)
-	var vault_start := UiKit.make_button("УБЕЖИЩЕ 76", Vector2(168, 46))
+	var vault_start := UiKit.make_button(vault_label, Vector2(168, 46))
 	vault_start.pressed.connect(func() -> void:
 		close_paper_map()
 		_travel("res://scenes/world/Vault76Start.tscn"))
 	bar.add_child(vault_start)
-	var back := UiKit.make_button("В ЛАГЕРЬ", Vector2(168, 46))
+	var back := UiKit.make_button(camp_label, Vector2(168, 46))
 	back.pressed.connect(func() -> void:
 		close_paper_map()
 		_travel("res://scenes/world/Camp.tscn"))
@@ -1068,7 +1351,8 @@ func _screen_quests() -> void:
 	var body := _open_modal("КОНТРАКТЫ ГИЛЬДИИ")
 	body.add_child(UiKit.make_wrapped(
 		"Задания идут цепочкой: каждое выдаёт награды и репутацию, а затем "
-		+ "открывает следующее. Прогресс сохраняется в сейве.", 14, UiKit.TEXT_DIM))
+		+ "открывает следующее. Выберите активный контракт, чтобы вести его по "
+		+ "GPS и бумажной карте. Прогресс сохраняется в сейве.", 14, UiKit.TEXT_DIM))
 	for id in QuestManager.all_ids():
 		var quest: Dictionary = QuestManager.QUESTS[id]
 		var done := QuestManager.is_completed(String(id))
@@ -1083,6 +1367,16 @@ func _screen_quests() -> void:
 		box.add_child(head)
 		head.add_child(UiKit.make_label("[%s]  %s" % [state, String(quest["title"])], 16,
 			state_color))
+		if active:
+			var is_tracked := QuestManager.current_quest().get("id", "") == String(id)
+			var track_button := UiKit.make_button(
+				"ОТСЛЕЖИВАЕТСЯ" if is_tracked else "ОТСЛЕЖИВАТЬ", Vector2(170, 42))
+			track_button.disabled = is_tracked
+			var quest_id := String(id)
+			track_button.pressed.connect(func() -> void:
+				QuestManager.track(quest_id)
+				open_screen("quests"))
+			box.add_child(track_button)
 		if active or done:
 			head.add_child(UiKit.make_label("%d / %d" % [
 				QuestManager.quest_progress(String(id)), int(quest["goal"])], 14, UiKit.TEXT_DIM))
@@ -1096,6 +1390,38 @@ func _screen_quests() -> void:
 			parts.append("репутация +%d" % int(rep[1]))
 		box.add_child(UiKit.make_label("Награда: " + ", ".join(PackedStringArray(parts)), 12,
 			UiKit.TEXT_BLUE))
+	_add_npc_quest_journal(body)
+
+func _add_npc_quest_journal(body: VBoxContainer) -> void:
+	body.add_child(UiKit.make_label("ПОРУЧЕНИЯ ЖИТЕЛЕЙ", 17, UiKit.BORDER_GOLD))
+	for raw_id in QuestGiverScript.NPCS:
+		var npc_id := String(raw_id)
+		var data: Dictionary = QuestGiverScript.NPCS[raw_id]
+		var state := QuestManager._npc_quest_state(npc_id)
+		var accepted := bool(state.get("accepted", false))
+		var claimed := bool(state.get("claimed", false))
+		var amount := int(data["amount"])
+		var kind := String(data["kind"])
+		var progress := QuestManager._npc_quest_progress(npc_id, kind, amount,
+			String(data.get("item", ""))) if accepted else 0
+		var ready_to_claim := accepted and not claimed and progress >= amount
+		var status := "ДОСТУПНО · поговорите с жителем"
+		var color := UiKit.TEXT_DIM
+		if claimed:
+			status = "ВЫПОЛНЕНО"
+			color = UiKit.TEXT_GREEN
+		elif ready_to_claim:
+			status = "ГОТОВО К СДАЧЕ · вернитесь к жителю"
+			color = UiKit.BORDER_GOLD
+		elif accepted:
+			status = "В РАБОТЕ · %d / %d" % [progress, amount]
+			color = UiKit.TEXT_BLUE
+		var card := UiKit.make_panel(Color(0.05, 0.06, 0.05, 0.9))
+		body.add_child(card)
+		var box := UiKit.make_vbox(3)
+		card.add_child(box)
+		box.add_child(UiKit.make_label("%s · %s" % [String(data["name"]), status], 15, color))
+		box.add_child(UiKit.make_wrapped(String(data["goal"]), 13, UiKit.TEXT_MAIN))
 
 func open_build() -> void:
 	var body := _open_modal("СТРОИТЕЛЬСТВО C.A.M.P.")
@@ -1150,27 +1476,61 @@ func open_build() -> void:
 	remove_row.add_child(repair)
 
 func _screen_companion() -> void:
-	var body := _open_modal("НАПАРНИК")
-	var companion := REG.node(get_tree(), "companion")
-	if companion == null:
-		body.add_child(UiKit.make_wrapped(
-			"Напарник есть только в лагере. Он сражается рядом, а в руинах ждёт вас.",
-			15, UiKit.TEXT_DIM))
-		return
-	body.add_child(UiKit.make_label("Писец — маг поддержки гильдии", 18, UiKit.BORDER_GOLD))
+	var body := _open_modal("ОТРЯД И НАПАРНИКИ")
 	body.add_child(UiKit.make_wrapped(
-		"Следует за вами, автоматически бьёт ближайших мутантов в радиусе 14 м "
-		+ "и перетягивает на себя часть атак. Если тяжело ранен — подойдите "
-		+ "и нажмите ДЕЙСТВИЕ (нужен 1 стимпак).", 14, UiKit.TEXT_MAIN))
-	body.add_child(UiKit.make_label("HP: %d / %d" % [int(companion.hp),
-		int(companion.max_hp)], 15, UiKit.TEXT_GREEN if not companion.down else UiKit.TEXT_RED))
-	if companion.down:
-		var revive := UiKit.make_button("ПОДНЯТЬ (1 стимпак)", Vector2(320, 54))
-		revive.pressed.connect(func() -> void:
-			companion.revive()
-			close_modal()
+		"Отдавайте каждому бойцу приказ отдельно. «Держать» — атаковать только "
+		+ "вблизи, не покидая позицию; «Пассивно» — следовать без нападения. "
+		+ "Танк держит удар и отвлекает врагов, лекарь лечит раненых, поддержка "
+		+ "замедляет цель. Павшего можно поднять стимпаком.", 14, UiKit.TEXT_DIM))
+	var companion := REG.node(get_tree(), "companion")
+	if companion:
+		_add_squad_order_card(body, companion, "scribe", "Писец")
+	for ally in get_tree().get_nodes_in_group("ally"):
+		if not is_instance_valid(ally):
+			continue
+		var member_id := String(ally.get("ally_id"))
+		_add_squad_order_card(body, ally, member_id, String(ally.call("_short_name")))
+	if companion == null and get_tree().get_nodes_in_group("ally").is_empty():
+		body.add_child(UiKit.make_wrapped(
+			"Пока в отряде никого нет. Участники присоединяются по мере роста уровня гильдии.",
+			15, UiKit.TEXT_DIM))
+
+func _add_squad_order_card(body: VBoxContainer, member: Node, member_id: String,
+		display_name: String) -> void:
+	var down := bool(member.get("down"))
+	var hp := int(member.get("hp"))
+	var max_hp := int(member.get("max_hp"))
+	var mode := GuildManager._squad_order(member_id)
+	var mode_name := {"follow": "СЛЕДОВАТЬ", "hold": "ДЕРЖАТЬ", "passive": "ПАССИВНО"}
+	var panel := UiKit.make_panel(Color(0.05, 0.06, 0.05, 0.92))
+	body.add_child(panel)
+	var box := UiKit.make_vbox(5)
+	panel.add_child(box)
+	var status := "ПАЛ" if down else "%d / %d HP" % [hp, max_hp]
+	box.add_child(UiKit.make_label("%s · %s · приказ: %s" % [display_name, status,
+		String(mode_name.get(mode, "СЛЕДОВАТЬ"))], 15,
+		UiKit.TEXT_RED if down else UiKit.BORDER_GOLD))
+	var row := UiKit.make_hbox(6)
+	box.add_child(row)
+	for order in GuildManager.SQUAD_ORDERS:
+		var order_id := String(order)
+		var button := UiKit.make_button(String(mode_name[order_id]), Vector2(112, 42))
+		button.disabled = mode == order_id
+		var member_copy := member_id
+		button.pressed.connect(func() -> void:
+			GuildManager.set_squad_order(member_copy, order_id)
 			open_screen("companion"))
-		body.add_child(revive)
+		row.add_child(button)
+	if down:
+		var revive := UiKit.make_button("ПОДНЯТЬ · 1 СТИМПАК", Vector2(260, 44))
+		revive.disabled = int(GameState.inventory.get("stimpak", 0)) < 1
+		revive.pressed.connect(func() -> void:
+			if member.has_method("revive"):
+				member.revive()
+			elif member.has_method("revive_with_stimpak"):
+				member.revive_with_stimpak()
+			open_screen("companion"))
+		box.add_child(revive)
 
 func _item_name(id: String) -> String:
 	var names := {"scrap": "хлам", "circuits": "электроника", "water": "вода",
