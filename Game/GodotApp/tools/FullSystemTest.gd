@@ -180,9 +180,9 @@ func _check_settings() -> void:
 	var required := ["water", "ice", "lava", "snow", "leather",
 		"lightwood", "shipwood", "blockstone", "slate", "plaid", "canvas"]
 	var absent := PackedStringArray()
-	for surf in required:
-		if not tex_script2.SURFACES.has(surf) or tex_script2.texture(surf) == null:
-			absent.append(surf)
+	for surface_name in required:
+		if not tex_script2.SURFACES.has(surface_name) or tex_script2.texture(surface_name) == null:
+			absent.append(surface_name)
 	_check("Разные материалы на месте (%d поверхностей)" % tex_script2.SURFACES.size(),
 		absent.is_empty(), "нет: " + ", ".join(absent))
 	var water_data: Dictionary = tex_script2.SURFACES.get("water", {})
@@ -202,10 +202,10 @@ func _check_settings() -> void:
 	var under = wb2.build_understory(floor_node, RandomNumberGenerator.new(), 40.0)
 	var layers := 0
 	var instances := 0
-	for child in under.get_children():
-		if child is MultiMeshInstance3D and child.multimesh != null:
+	for under_child in under.get_children():
+		if under_child is MultiMeshInstance3D and under_child.multimesh != null:
 			layers += 1
-			instances += child.multimesh.instance_count
+			instances += under_child.multimesh.instance_count
 	# Вода/лава/снег как отдельные объекты сцены.
 	var sc_root := Node3D.new()
 	var pond = scen.build_pond(sc_root, Vector3.ZERO, 4.0)
@@ -221,10 +221,10 @@ func _check_settings() -> void:
 			RandomNumberGenerator.new())
 	var scenery_collision_count := 0
 	var scenery_placement_blocker_count := 0
-	for child in collision_decor.get_children():
-		if child is StaticBody3D and child.get_node_or_null("CollisionShape3D") != null:
+	for decor_child in collision_decor.get_children():
+		if decor_child is StaticBody3D and decor_child.get_node_or_null("CollisionShape3D") != null:
 			scenery_collision_count += 1
-		if child.name == "PlacementBlocker":
+		if decor_child.name == "PlacementBlocker":
 			scenery_placement_blocker_count += 1
 	_check("Scenery: крупные обломки физические; кусты, мешки, вёдра и колья блокируют стройку",
 		scenery_collision_count == 3 and scenery_placement_blocker_count == 4,
@@ -250,8 +250,8 @@ func _check_settings() -> void:
 		gate_disc != null and gate_frame_shape != null and gate_frame_shape.shape is BoxShape3D
 		and (gate_frame_shape.shape as BoxShape3D).size.is_equal_approx(Vector3(11.0, 7.4, 1.4)))
 	var mountain_layers := 0
-	for child in mountains.get_children():
-		if child is MultiMeshInstance3D and child.multimesh != null:
+	for mountain_child in mountains.get_children():
+		if mountain_child is MultiMeshInstance3D and mountain_child.multimesh != null:
 			mountain_layers += 1
 	_check("Горы: 3 слоя MultiMesh", mountain_layers == 3, "%d" % mountain_layers)
 	var plaza = lm.build_plaza(lroot, Vector3(0, 0, 10), 8.0, 4)
@@ -343,12 +343,12 @@ func _check_scripts() -> void:
 			continue
 		var res := load(path)
 		_check("Скрипт компилируется: " + path.get_file(), res != null and res is Script)
-	for path in REQUIRED_SCENES:
-		if not FileAccess.file_exists(path):
-			_check("Сцена есть: " + path, false)
+	for scene_path in REQUIRED_SCENES:
+		if not FileAccess.file_exists(scene_path):
+			_check("Сцена есть: " + scene_path, false)
 			continue
-		var packed := load(path) as PackedScene
-		_check("Сцена загружается: " + path.get_file(), packed != null and packed.can_instantiate())
+		var packed := load(scene_path) as PackedScene
+		_check("Сцена загружается: " + scene_path.get_file(), packed != null and packed.can_instantiate())
 
 func _check_input() -> void:
 	for action in ["move_forward", "move_back", "move_left", "move_right", "sprint",
@@ -396,7 +396,7 @@ func _check_logic() -> void:
 	# Кодекс
 	CodexManager.kills.clear()
 	CodexManager.unlocked.clear()
-	for i in 3:
+	for codex_kill_index in 3:
 		CodexManager.register_kill("scorched")
 	_check("CodexManager: запись открывается после 3 убийств",
 		CodexManager.unlocked.has("scorched"))
@@ -692,7 +692,7 @@ func _check_logic() -> void:
 
 	# Квесты
 	QuestManager.reset()
-	for i in 3:
+	for quest_kill_index in 3:
 		QuestManager.register_kill(false)
 	_check("QuestManager: цепочка открывает 2-е задание",
 		QuestManager.is_completed("first_blood") and QuestManager.active.has("build_camp"))
@@ -798,9 +798,9 @@ func _check_logic() -> void:
 	await physics_frame
 	var pine_node := pine_test.get_child(0) as Node3D
 	var pine_trunk: StaticBody3D = null
-	for child in pine_node.get_children():
-		if child is StaticBody3D:
-			pine_trunk = child as StaticBody3D
+	for pine_child in pine_node.get_children():
+		if pine_child is StaticBody3D:
+			pine_trunk = pine_child as StaticBody3D
 			break
 	_check("WorldBuilder: ствол дерева физический, крона отдельно блокирует стройку",
 		pine_trunk != null and (pine_trunk.collision_layer & 1) != 0
@@ -848,9 +848,9 @@ func _check_logic() -> void:
 	var test_pond = scenery_script.build_pond(root, Vector3(4.0, 0.0, 4.0), 5.5)
 	await physics_frame
 	var pond_body: StaticBody3D = null
-	for child in test_pond.get_children():
-		if child is StaticBody3D:
-			pond_body = child as StaticBody3D
+	for pond_child in test_pond.get_children():
+		if pond_child is StaticBody3D:
+			pond_body = pond_child as StaticBody3D
 			break
 	var pond_collision := pond_body.get_node_or_null("CollisionShape3D") as CollisionShape3D \
 		if pond_body else null
@@ -946,8 +946,8 @@ func _check_logic() -> void:
 	core_state.free()
 
 	# Аномалия
-	var anomaly_script = load("res://scenes/props/RadiationAnomaly.gd")
-	var anomaly = anomaly_script.new()
+	var anomaly_lifecycle_script = load("res://scenes/props/RadiationAnomaly.gd")
+	var anomaly = anomaly_lifecycle_script.new()
 	anomaly.has_artifact = true
 	root.add_child(anomaly)
 	await process_frame
@@ -1230,11 +1230,11 @@ func _check_logic() -> void:
 	# События мира
 	var event_script = load("res://scenes/props/WorldEventSite.gd")
 	for eid in ["caravan_ambush", "supply_cache", "raid_portal", "pvp_caravan"]:
-		var site = event_script.new()
-		site.event_id = eid
-		var title: String = site._event_title()
+		var event_site = event_script.new()
+		event_site.event_id = eid
+		var title: String = event_site._event_title()
 		_check("Событие %s: есть название" % eid, title.length() > 3, title)
-		site.free()
+		event_site.free()
 
 	# Специализации профессий: текстовые бонусы стали числовыми
 	var prof_before: String = ProfessionManager.profession
