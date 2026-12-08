@@ -12,6 +12,8 @@ signal weather_changed(kind: String)
 
 const WB := preload("res://core/WorldBuilder.gd")
 const Scenery := preload("res://core/Scenery.gd")
+const Locations := preload("res://core/Locations.gd")
+const Landmarks := preload("res://core/Landmarks.gd")
 const EnemyScript := preload("res://scenes/enemies/Enemy.gd")
 const BossScript := preload("res://scenes/enemies/RaidBoss.gd")
 const LootScript := preload("res://scenes/props/LootItem.gd")
@@ -31,7 +33,12 @@ const RaidScript := preload("res://scenes/ui/RaidController.gd")
 const AllyScript := preload("res://scenes/allies/Ally.gd")
 const QuestGiverScript := preload("res://scenes/props/QuestGiver.gd")
 
-@export_enum("camp", "ruins") var profile: String = "camp"
+## профиль задаёт и геймплей (оборона/рейд), и облик локации.
+##   camp   — лагерь у пруда (дом, торговцы, гильдия)
+##   ruins  — руины с разливами лавы
+##   gate   — площадь у гигантских врат в скале
+##   overlook — обзорная площадка с аркой над ущельем
+@export_enum("camp", "ruins", "gate", "overlook") var profile: String = "camp"
 @export var enemy_count: int = 5
 @export var spawn_boss: bool = false
 @export var day_length_sec: float = 240.0
@@ -62,13 +69,13 @@ const SHADOW_LOD_DISTANCE := 34.0
 func _ready() -> void:
 	add_to_group("camp_defense")
 	_detect_player()
-	rng.seed = 7601 if profile == "camp" else 7619
+	rng.seed = 7601 if is_camp_like() else 7619
 	_build_environment()
-	WB.build_ground(self, 62.0, profile == "camp")
-	WB.build_nature(self, rng, 34 if profile == "camp" else 22)
+	WB.build_ground(self, 62.0, is_camp_like())
+	WB.build_nature(self, rng, 34 if is_camp_like() else 22)
 	# Подлесок: 420 пучков листвы в двух MultiMesh-слоях (2 draw call).
 	WB.build_understory(self, rng, 52.0)
-	if profile == "ruins":
+	if is_ruin_like():
 		WB.build_ruins(self, rng, 5)
 	else:
 		WB.build_camp(self, rng)
@@ -76,8 +83,19 @@ func _ready() -> void:
 	# щебень...). Мелочь уходит в MultiMesh-батчи, крупное — отдельными
 	# узлами с общими материалами.
 	var scenery := Scenery.populate(self, rng, profile, 44.0)
+	# Локация как место: узнаваемый силуэт издалека + детали вблизи.
+	match profile:
+		"gate":
+			Locations.build_gate_plaza(self, rng)
+		"overlook":
+			Locations.build_overlook(self, rng)
+		"camp":
+			# У лагеря уже есть пруд и снег — добавляем настил и рощу.
+			Locations.build_autumn_grove(self, rng, Vector3(22.0, 0.0, 14.0), 11.0, 26)
+		"ruins":
+			Locations.build_autumn_grove(self, rng, Vector3(-26.0, 0.0, -14.0), 9.0, 18)
 	# Вода, лава и снег: разные материалы в одном мире, а не только оттенки.
-	if profile == "camp":
+	if is_camp_like():
 		Scenery.build_pond(self, Vector3(-24.0, 0.0, 19.0), 5.5)
 		Scenery.build_snow_patch(self, Vector3(26.0, 0.0, -21.0), 7.0)
 	else:
@@ -101,6 +119,13 @@ func _ready() -> void:
 	_set_day_time(day_time)
 	collect_shadow_casters.call_deferred()
 
+## Геймплейные классы локаций: gate играет как руины, overlook — как лагерь.
+func is_camp_like() -> bool:
+	return profile == "camp" or profile == "overlook"
+
+func is_ruin_like() -> bool:
+	return profile == "ruins" or profile == "gate"
+
 func _build_environment() -> void:
 	world_env = WorldEnvironment.new()
 	world_env.name = "WorldEnv"
@@ -110,7 +135,7 @@ func _build_environment() -> void:
 	WB.make_stars(self)
 
 func _build_player_start() -> void:
-	if profile == "ruins":
+	if is_ruin_like():
 		return
 	var marker := Marker3D.new()
 	marker.name = "Spawn"
@@ -121,12 +146,12 @@ func _detect_player() -> void:
 	var player := get_node_or_null("Player") as Node3D
 	if player:
 		player.add_to_group("player")
-		if profile != "camp":
+		if not is_camp_like():
 			# В руинах игрок появляется у входа, а не в центре арены.
 			player.global_position = Vector3(0, 0.6, 24)
 
 func spawn_point() -> Vector3:
-	if profile == "ruins":
+	if is_ruin_like():
 		return Vector3(0, 0.3, 0)
 	return Vector3(0, 0.3, 8.0)
 
@@ -134,13 +159,13 @@ func _spawn_interactables() -> void:
 	# Верстак
 	var bench := WorkbenchScript.new()
 	bench.name = "Workbench"
-	var bench_pos := Vector3(4.2, 0.0, 3.2) if profile == "camp" else Vector3(2.5, 0.0, -2.0)
+	var bench_pos := Vector3(4.2, 0.0, 3.2) if is_camp_like() else Vector3(2.5, 0.0, -2.0)
 	bench.position = bench_pos
 	add_child(bench)
 	_stand_visual(bench, bench_pos, Color(0.30, 0.44, 0.58))
 
 	# Костёр (безопасная зона отдыха)
-	if profile == "camp":
+	if is_camp_like():
 		var rest := RestSpotScript.new()
 		rest.name = "Campfire"
 		rest.position = Vector3(-4.0, 0.0, 2.0)
@@ -180,7 +205,7 @@ func _spawn_interactables() -> void:
 		add_child(heli)
 
 	# Лут
-	for i in (6 if profile == "camp" else 9):
+	for i in (6 if is_camp_like() else 9):
 		var loot := LootScript.new()
 		loot.name = "Loot%d" % i
 		var p := WB.random_point(rng, 7.0, 30.0)
@@ -197,14 +222,14 @@ func _spawn_interactables() -> void:
 	var spawn_count := maxi(2, int(round(float(enemy_count) * DifficultyManager.enemy_count_mult())))
 	for i in spawn_count:
 		var p := WB.random_point(rng, 12.0, 34.0)
-		if profile == "camp":
+		if is_camp_like():
 			while p.length() < 16.0:
 				p = WB.random_point(rng, 12.0, 34.0)
 		_spawn_enemy(p, _pick_enemy_type(i))
 
 func _spawn_builder() -> void:
 	# Строитель только в лагере: в руинах он бессмысленен (и это экономит CPU).
-	if profile != "camp":
+	if not is_camp_like():
 		return
 	builder = BuilderScript.new()
 	builder.name = "CampBuilder"
@@ -218,7 +243,7 @@ func _spawn_builder() -> void:
 ## NPC-квестодатели: в лагере трое, в руинах один (страж у входа).
 func _spawn_quest_givers() -> void:
 	var spots: Array = []
-	if profile == "camp":
+	if is_camp_like():
 		spots = [["innkeeper", Vector3(6.5, 0.0, 8.0)],
 			["blacksmith", Vector3(-2.0, 0.0, -9.0)],
 			["architect", Vector3(-16.0, 0.0, 6.0)]]
@@ -233,7 +258,7 @@ func _spawn_quest_givers() -> void:
 
 func _spawn_allies() -> void:
 	var ids := GuildManager.party_member_ids()
-	if profile != "camp":
+	if not is_camp_like():
 		var filtered: Array[String] = []
 		for id in ids:
 			var role := GuildManager.member_role(String(id))
@@ -251,7 +276,7 @@ func _spawn_allies() -> void:
 		idx += 1
 
 func _spawn_guild_hall() -> void:
-	if profile != "camp":
+	if not is_camp_like():
 		return
 	var hall := GuildHallScript.new()
 	hall.name = "GuildHall"
@@ -263,7 +288,7 @@ func _spawn_guild_hall() -> void:
 	add_child(raid)
 
 func _spawn_events() -> void:
-	if profile == "camp":
+	if is_camp_like():
 		_spawn_event("caravan_ambush", Vector3(19.0, 0.0, -4.0))
 	else:
 		_spawn_event("caravan_ambush", Vector3(-14.0, 0.0, 14.0))
@@ -276,7 +301,7 @@ func _spawn_events() -> void:
 ## В лагере один осколок у таверны, в руинах — три у ориентиров.
 func _spawn_knowledge_stones() -> void:
 	var spots: Array = []
-	if profile == "camp":
+	if is_camp_like():
 		spots = [["eldeores_3", Vector3(-8.0, 0.0, 6.0)]]
 	else:
 		spots = [["eldeores_1", Vector3(4.0, 0.0, 16.0)],
@@ -306,7 +331,7 @@ func _spawn_companion() -> void:
 
 func _spawn_anomalies() -> void:
 	var zones: Array[Vector3] = []
-	if profile == "camp":
+	if is_camp_like():
 		zones = [Vector3(-24.0, 0.0, -18.0)]
 	else:
 		zones = [Vector3(-16.0, 0.0, -6.0), Vector3(18.0, 0.0, 12.0), Vector3(-20.0, 0.0, 20.0)]
@@ -314,14 +339,14 @@ func _spawn_anomalies() -> void:
 		var anomaly := AnomalyScript.new()
 		anomaly.name = "Anomaly_%d_%d" % [int(pos.x), int(pos.z)]
 		anomaly.position = pos
-		anomaly.radius = 5.0 if profile == "camp" else 6.0
+		anomaly.radius = 5.0 if is_camp_like() else 6.0
 		add_child(anomaly)
 
 ## Пул врагов расширен: в руинах появляются големы и «убийцы», в лагере —
 ## грифоны. Тип выбирается по индексу, чтобы состав волн был предсказуем.
 func _pick_enemy_type(index: int) -> String:
 	# В лагере — полегче, в руинах — элитные: големы и «убийцы».
-	if profile == "ruins":
+	if is_ruin_like():
 		match index % 6:
 			3:
 				return "golem"

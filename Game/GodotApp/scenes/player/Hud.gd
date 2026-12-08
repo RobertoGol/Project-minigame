@@ -685,6 +685,16 @@ func _open_paper_map() -> void:
 		close_paper_map()
 		_travel("res://scenes/world/Ruins.tscn"))
 	bar.add_child(ruins)
+	var gate := UiKit.make_button("К ВРАТАМ", Vector2(260, 54))
+	gate.pressed.connect(func() -> void:
+		close_paper_map()
+		_travel("res://scenes/world/Gate.tscn"))
+	bar.add_child(gate)
+	var overlook := UiKit.make_button("НА ОБЗОР", Vector2(260, 54))
+	overlook.pressed.connect(func() -> void:
+		close_paper_map()
+		_travel("res://scenes/world/Overlook.tscn"))
+	bar.add_child(overlook)
 	var back := UiKit.make_button("В ЛАГЕРЬ", Vector2(260, 54))
 	back.pressed.connect(func() -> void:
 		close_paper_map()

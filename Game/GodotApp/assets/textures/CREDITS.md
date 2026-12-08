@@ -25,6 +25,8 @@
 | `shipwood_tile.jpg` | корабельное дерево (тёмное) | godot-demo-projects (polyhaven) | MIT |
 | `blockstone_tile.jpg` | тёсаный камень | three.js (lightmap rocks) | MIT |
 | `snow_tile.jpg` | снежная корка | производный от `ice_tile` | MIT |
+| `paving_tile.jpg` | светлое мощение площади | производный от `blockstone_tile` | MIT |
+| `charred_tile.jpg` | выжженный тёмный металл | производный от `metal_tile` | MIT |
 | `leather_normal.jpg`, `metal_detail_normal.jpg`, `water_normal.jpg` | детальные нормали (кожа, металл, рябь) | glTF-Sample-Assets / three.js | CC BY 4.0 / MIT |
 
 Файлы `*_rough.jpg` — производные карты шероховатости (обеспечивание +

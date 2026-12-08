@@ -28,6 +28,7 @@ const NORMAL_STRENGTH := {
 	"lightwood": 0.6, "shipwood": 0.9, "sand": 0.35, "grass": 0.3,
 	"metal": 0.15, "plaid": 0.15, "canvas": 0.35, "leather": 0.5,
 	"ice": 0.3, "water": 0.8, "lava": 0.9, "snow": 0.2,
+	"paving": 0.45, "charred": 0.35,
 }
 
 ## Базовые поверхности: файл тайла, запасной цвет, металличность.
@@ -57,6 +58,9 @@ const SURFACES := {
 	"leather": {"file": "leather", "fallback": Color(0.32, 0.22, 0.16), "metallic": 0.0,
 		"normal_file": "leather_normal"},
 	"snow": {"file": "snow", "fallback": Color(0.86, 0.89, 0.93), "metallic": 0.0},
+	# Мощение площади (светлые плиты) и выжженный/тёмный металл для деталей.
+	"paving": {"file": "paving", "fallback": Color(0.62, 0.62, 0.60), "metallic": 0.0},
+	"charred": {"file": "charred", "fallback": Color(0.22, 0.21, 0.20), "metallic": 0.55},
 }
 
 ## Палитра оттенков. Цвет-множитель к альбедо: один и тот же кирпич даёт
@@ -127,6 +131,9 @@ const STYLES := {
 	"leather_couch": ["leather", "rust", 2.0, 0.7],
 	"leather_dark": ["leather", "charred", 1.5, 0.75],
 	"snow_ground": ["snow", "natural", 10.0, 0.9],
+	"plaza_paving": ["paving", "natural", 14.0, 0.9],
+	"metal_charred": ["charred", "natural", 2.0, 0.6],
+	"gate_brass": ["metal", "ochre", 2.0, 0.3],
 }
 
 static var _tex_cache: Dictionary = {}

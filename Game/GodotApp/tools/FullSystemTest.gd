@@ -34,6 +34,8 @@ const REQUIRED_SCRIPTS := [
 	"res://core/WorldBuilder.gd",
 	"res://core/Textures.gd",
 	"res://core/Scenery.gd",
+	"res://core/Landmarks.gd",
+	"res://core/Locations.gd",
 	"res://core/MobileControls.gd",
 	"res://core/Registry.gd",
 	"res://core/Fx.gd",
@@ -70,6 +72,8 @@ const REQUIRED_SCENES := [
 	"res://scenes/ui/CharacterCreate.tscn",
 	"res://scenes/world/Camp.tscn",
 	"res://scenes/world/Ruins.tscn",
+	"res://scenes/world/Gate.tscn",
+	"res://scenes/world/Overlook.tscn",
 	"res://scenes/player/Player.tscn",
 	"res://scenes/player/Hud.tscn",
 	"res://scenes/props/LootItem.tscn",
@@ -206,6 +210,30 @@ func _check_settings() -> void:
 	_check("Подлесок: 400+ кустов в 2 MultiMesh-слоях",
 		layers == 2 and instances >= 400, "%d слоёв, %d инстансов" % [layers, instances])
 	floor_node.free()
+	# Локации-лендмарки: горы, врата, площадь, обзорная арка, осенняя роща.
+	var lm = load("res://core/Landmarks.gd")
+	var loc = load("res://core/Locations.gd")
+	var lroot := Node3D.new()
+	var rng2 := RandomNumberGenerator.new()
+	rng2.seed = 5
+	var mountains = lm.build_mountain_rings(lroot, rng2)
+	var gate = lm.build_cliff_gate(lroot, Vector3.ZERO, 1.0)
+	var gate_disc = gate.get_node_or_null("GateDisc")
+	_check("Лендмарк: скала с вратами (диск и эмблема)", gate_disc != null)
+	var mountain_layers := 0
+	for child in mountains.get_children():
+		if child is MultiMeshInstance3D and child.multimesh != null:
+			mountain_layers += 1
+	_check("Горы: 3 слоя MultiMesh", mountain_layers == 3, "%d" % mountain_layers)
+	var plaza = lm.build_plaza(lroot, Vector3(0, 0, 10), 8.0, 4)
+	_check("Площадь: мощение и балюстрада",
+		plaza.get_node_or_null("Paving") != null and plaza.get_node_or_null("Balusters") != null)
+	var arch = lm.build_overlook_arch(lroot, Vector3(0, 0, -5), 0.0, "ТЕСТ")
+	_check("Обзорная арка со щитом", arch.get_node_or_null("Shield") != null)
+	var grove = loc.build_autumn_grove(lroot, rng2, Vector3(20, 0, 0), 8.0, 12)
+	_check("Осенняя роща: стволы и кроны в MultiMesh",
+		grove.get_node_or_null("Trunks") != null and grove.get_node_or_null("Crowns") != null)
+	lroot.free()
 	# Небо и звёзды: закат/ночь перекрашивают процедурное небо, звёзды есть.
 	var wb = load("res://core/WorldBuilder.gd")
 	var env: Environment = wb.make_environment()
