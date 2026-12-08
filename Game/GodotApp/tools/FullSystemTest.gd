@@ -208,6 +208,10 @@ func _check_settings() -> void:
 			instances += under_child.multimesh.instance_count
 	# Вода/лава/снег как отдельные объекты сцены.
 	var sc_root := Node3D.new()
+	get_tree().root.add_child(sc_root)
+	var world_builder_for_scenery = load("res://core/WorldBuilder.gd")
+	var blockers_were_enabled: bool = world_builder_for_scenery.placement_blockers_enabled
+	world_builder_for_scenery.configure_build_blockers(true)
 	var pond = scen.build_pond(sc_root, Vector3.ZERO, 4.0)
 	var lava = scen.build_lava(sc_root, Vector3(6, 0, 0), 2.0)
 	var snow = scen.build_snow_patch(sc_root, Vector3(-6, 0, 0), 5.0)
@@ -230,6 +234,7 @@ func _check_settings() -> void:
 		scenery_collision_count == 3 and scenery_placement_blocker_count == 4,
 		"физических: %d / строительных: %d" % [scenery_collision_count,
 			scenery_placement_blocker_count])
+	world_builder_for_scenery.configure_build_blockers(blockers_were_enabled)
 	sc_root.free()
 	_check("Подлесок: 400+ кустов в 2 MultiMesh-слоях",
 		layers == 2 and instances >= 400, "%d слоёв, %d инстансов" % [layers, instances])
