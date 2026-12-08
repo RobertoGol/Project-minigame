@@ -22,6 +22,7 @@ static func _live_count(tree: SceneTree) -> int:
 ## Вспышка искр в точке удара. color — цвет материала врага/крови.
 static func hit_sparks(tree: SceneTree, parent: Node3D, pos: Vector3,
 		color: Color = Color(1.0, 0.72, 0.30), count: int = 8) -> void:
+	print("[GameplayTest] Fx.hit_sparks entered")
 	var trace := parent != null and parent.find_child("GameplayKillProbe", true, false) != null
 	if trace:
 		print("[GameplayTest] Fx.hit_sparks entered")
