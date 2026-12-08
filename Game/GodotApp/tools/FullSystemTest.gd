@@ -1126,6 +1126,17 @@ func _check_logic() -> void:
 	_check("Enemy: CharacterBody имеет физическую форму для мира и попаданий",
 		enemy_collision != null and enemy_collision.shape is CapsuleShape3D
 		and (collidable_enemy.collision_layer & 1) != 0)
+	var enemy_hp_label: Label3D = collidable_enemy.get("_hp_label")
+	var hp_label_hidden_at_full := enemy_hp_label != null and enemy_hp_label.text.is_empty()
+	collidable_enemy.hp = collidable_enemy.max_hp * 0.5
+	collidable_enemy._refresh_hp_label()
+	var hp_label_shows_damage := enemy_hp_label != null \
+		and enemy_hp_label.text.contains("/")
+	collidable_enemy.hp = collidable_enemy.max_hp
+	collidable_enemy._refresh_hp_label()
+	_check("Enemy: прежняя надголовная шкала HP скрыта в покое и видна после урона",
+		hp_label_hidden_at_full and hp_label_shows_damage
+		and enemy_hp_label.text.is_empty())
 	collidable_enemy.queue_free()
 	await physics_frame
 	var enemy_test = enemy_script.new()

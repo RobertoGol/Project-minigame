@@ -42,6 +42,7 @@ var _hover: float = 0.0
 var _hover_now: float = 0.0
 var _circle_dir: float = 1.0
 var _body: Node3D
+var _hp_label: Label3D
 var _mesh_parts: Array[Node3D] = []
 
 const WB := preload("res://core/WorldBuilder.gd")
@@ -202,6 +203,16 @@ func _build_body() -> void:
 	var hover_offset := _hover * body_scale if enemy_id == "griffin" else 0.0
 	collision.position = Vector3(0, height * body_scale * 0.5 + hover_offset, 0)
 	add_child(collision)
+	_hp_label = WB.label3d(self, "", Vector3(0, 2.1 * maxf(body_scale, 1.0), 0),
+		Color(1.0, 0.55, 0.45) if not is_boss else Color(1.0, 0.80, 0.35))
+	_refresh_hp_label()
+
+func _label_text() -> String:
+	return "%s  %d/%d" % [enemy_id.to_upper(), maxi(0, int(hp)), int(max_hp)]
+
+func _refresh_hp_label() -> void:
+	if _hp_label:
+		_hp_label.text = "" if hp >= max_hp else _label_text()
 
 func add_aggro(amount: float) -> void:
 	aggro = maxf(0.0, aggro + amount)
@@ -241,6 +252,7 @@ func take_damage(amount: float, part: String = "torso", aggro_gain: float = 20.0
 	if part == "head":
 		dmg *= 1.5
 	hp -= dmg
+	_refresh_hp_label()
 	# Искры в точке попадания: дают «ощущение удара» без тяжёлых ассетов.
 	if time_since_last_hit > 0.14:
 		time_since_last_hit = 0.0
@@ -404,6 +416,7 @@ func _tick_status_effects(delta: float) -> void:
 	if _burn_tick >= 1.0:
 		_burn_tick -= 1.0
 		hp -= burn_dps
+		_refresh_hp_label()
 		if hp <= 0.0:
 			_die()
 
