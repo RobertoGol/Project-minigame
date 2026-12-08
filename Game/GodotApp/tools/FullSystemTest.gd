@@ -1,11 +1,11 @@
-extends SceneTree
+extends Node
 
 ## Единый валидатор перед сборкой .apk/.aab для Android 16.
 ## Проверяет настройки проекта, компиляцию всех скриптов, автозагрузки,
 ## действия ввода и логику систем (выживание, фракции, профессии, кодекс,
 ## V.A.T.S., сохранения).
 ##
-## Запуск: godot --headless --path . --script res://tools/FullSystemTest.gd
+## Запуск из каталога проекта: ./tools/run_tests.sh full
 
 var passed: int = 0
 var failed: int = 0
@@ -96,8 +96,8 @@ func _check(label: String, condition: bool, detail: String = "") -> void:
 		push_error("[FAIL] " + label + " " + detail)
 		print("[FAIL] ", label, " ", detail)
 
-func _initialize() -> void:
-	await process_frame
+func _ready() -> void:
+	await get_tree().process_frame
 	print("=== ПОЛНАЯ ПРОВЕРКА СИСТЕМ (ANDROID 16 / F76 x LOG HORIZON) ===")
 	_check_settings()
 	_check_autoloads()
@@ -110,7 +110,7 @@ func _initialize() -> void:
 		print("СТАТУС: ПРОЕКТ ГОТОВ К ЭКСПОРТУ .AAB ДЛЯ ANDROID 16 (API 36, arm64-v8a).")
 	else:
 		print("СТАТУС: ИСПРАВЬТЕ ОШИБКИ ВЫШЕ ПЕРЕД ЭКСПОРТОМ.")
-	quit(0 if failed == 0 else 1)
+	get_tree().quit(0 if failed == 0 else 1)
 
 func _check_settings() -> void:
 	_check("Рендерер mobile",
@@ -131,7 +131,7 @@ func _check_settings() -> void:
 	ProfileManager.set_setting("fps_limit", 30)
 	_check("Лимит FPS применяется к движку", Engine.max_fps == 30, "max_fps=%d" % Engine.max_fps)
 	ProfileManager.set_setting("render_scale", 50)
-	var vp := root.get_viewport()
+	var vp := get_tree().root.get_viewport()
 	_check("Разрешение 3D применяется", is_equal_approx(vp.scaling_3d_scale, 0.5),
 		"%.2f" % vp.scaling_3d_scale)
 	ProfileManager.reset_settings()
@@ -334,7 +334,7 @@ func _check_autoloads() -> void:
 			"PerkManager", "StatsManager", "GuildManager", "ChronicleManager",
 			"SaveManager", "PerfDirector", "AudioDirector"]:
 		_check("Автозагрузка %s подключена" % auto_name,
-			root.get_node_or_null(auto_name) != null)
+			get_tree().root.get_node_or_null(auto_name) != null)
 
 func _check_scripts() -> void:
 	for path in REQUIRED_SCRIPTS:
@@ -462,8 +462,8 @@ func _check_logic() -> void:
 	var ally_script = load("res://scenes/allies/Ally.gd")
 	var ally = ally_script.new()
 	ally.setup("naotsugu", "tank")
-	root.add_child(ally)
-	await process_frame
+	get_tree().root.add_child(ally)
+	await get_tree().process_frame
 	_check("Союзник: танк получает меньше урона", ally.max_hp >= 150.0)
 	var ally_hp := float(ally.hp)
 	ally.take_damage(100.0)
@@ -496,8 +496,8 @@ func _check_logic() -> void:
 		and not GuildManager.defense_ready())
 	_check("Рейд: кулдаун 30 минут", is_equal_approx(GuildManager.DEFENSE_COOLDOWN, 1800.0))
 	var raid = load("res://scenes/ui/RaidController.gd").new()
-	root.add_child(raid)
-	await process_frame
+	get_tree().root.add_child(raid)
+	await get_tree().process_frame
 	_check("Рейд: 3 волны", int(raid.TOTAL_WAVES) == 3)
 	_check("Рейд: заблокированный рейд не стартует", not raid.start(null))
 	# Сюжетная разблокировка
@@ -530,8 +530,8 @@ func _check_logic() -> void:
 		_check("Карта: слой «%s» есть" % method_name,
 			paper_script.has_method(method_name))
 	var paper = paper_script.new()
-	root.add_child(paper)
-	await process_frame
+	get_tree().root.add_child(paper)
+	await get_tree().process_frame
 	_check("Карта: лист создаётся и рисуется", paper.custom_minimum_size.y >= 400.0)
 	# Два слоя: статика террейна и динамика маркеров.
 	_check("Карта: два слоя (террейн + динамика)",
@@ -546,13 +546,13 @@ func _check_logic() -> void:
 	# Кэш групп (оптимизация)
 	var fake := Node3D.new()
 	fake.add_to_group("test_group_cache")
-	root.add_child(fake)
-	await process_frame
+	get_tree().root.add_child(fake)
+	await get_tree().process_frame
 	var reg_script = load("res://core/Registry.gd")
-	var cached = reg_script.node(root, "test_group_cache")
+	var cached = reg_script.node(get_tree().root, "test_group_cache")
 	_check("Registry: находит узел группы", cached == fake)
 	reg_script.invalidate("test_group_cache")
-	_check("Registry: кэш инвалидируется", reg_script.node(root, "test_group_cache") == fake)
+	_check("Registry: кэш инвалидируется", reg_script.node(get_tree().root, "test_group_cache") == fake)
 	fake.queue_free()
 
 	# PerfDirector: ручной режим качества
@@ -569,8 +569,8 @@ func _check_logic() -> void:
 	site.event_id = "supply_cache"
 	site.reward_caps = 100
 	site.reward_xp = 50
-	root.add_child(site)
-	await process_frame
+	get_tree().root.add_child(site)
+	await get_tree().process_frame
 	var gold_before_event := GameState.gold
 	site.interact(null)
 	_check("Событие мира: награда выдана", site.finished and GameState.gold > gold_before_event)
@@ -659,8 +659,8 @@ func _check_logic() -> void:
 	# Торговля
 	var trader_script = load("res://scenes/props/Trader.gd")
 	var trader = trader_script.new()
-	root.add_child(trader)
-	await process_frame
+	get_tree().root.add_child(trader)
+	await get_tree().process_frame
 	GameState.gold = 500
 	GameState.inventory["stimpak"] = 0
 	var price: int = int(trader.buy_price("stimpak"))
@@ -762,13 +762,13 @@ func _check_logic() -> void:
 	_check("CampBuilder: шаг сетки 4 м", float(builder_script.GRID) == 4.0)
 	var buildable_probe_parent := Node3D.new()
 	buildable_probe_parent.position = Vector3(48.0, 0.0, 48.0)
-	root.add_child(buildable_probe_parent)
+	get_tree().root.add_child(buildable_probe_parent)
 	var buildable_footprints_match := true
 	for build_kind in buildable_script.KINDS.keys():
 		var probe = buildable_script.new()
 		probe.setup(String(build_kind), 0, 0)
 		buildable_probe_parent.add_child(probe)
-		await process_frame
+		await get_tree().process_frame
 		var probe_shape := probe.get_node_or_null("CollisionShape3D") as CollisionShape3D
 		var expected_size: Vector3 = buildable_script.kind_data(String(build_kind))["footprint"]
 		buildable_footprints_match = buildable_footprints_match and probe_shape != null \
@@ -776,24 +776,24 @@ func _check_logic() -> void:
 			and (probe_shape.shape as BoxShape3D).size.is_equal_approx(expected_size) \
 			and is_equal_approx(probe_shape.position.y, expected_size.y * 0.5)
 	buildable_probe_parent.queue_free()
-	await physics_frame
+	await get_tree().physics_frame
 	_check("Buildable: коллизия и место призрака совпадают у всех типов",
 		buildable_footprints_match)
 	var core_anchor := Node3D.new()
 	core_anchor.add_to_group("camp_core")
 	core_anchor.position = Vector3(-6.5, 0.0, -5.5)
-	root.add_child(core_anchor)
+	get_tree().root.add_child(core_anchor)
 	var builder = builder_script.new()
-	root.add_child(builder)
+	get_tree().root.add_child(builder)
 	_check("CampBuilder: дальность считается от ядра, весь footprint остаётся в радиусе",
 		not builder._cell_is_valid(Vector2i(4, 0))
 		and builder._cell_is_valid(Vector2i(0, 0))
 		and not builder._cell_is_valid(Vector2i(3, -4))
 		and builder._cell_is_valid(Vector2i(3, 1)))
 	var pine_test := Node3D.new()
-	root.add_child(pine_test)
+	get_tree().root.add_child(pine_test)
 	world_builder_script._add_pine(pine_test, Vector3(30.0, 0.0, 30.0), 1.0)
-	await physics_frame
+	await get_tree().physics_frame
 	var pine_node := pine_test.get_child(0) as Node3D
 	var pine_trunk: StaticBody3D = null
 	for pine_child in pine_node.get_children():
@@ -805,7 +805,7 @@ func _check_logic() -> void:
 		and (pine_trunk.collision_layer & world_builder_script.BUILD_BLOCKER_LAYER) != 0
 		and pine_node.find_child("PlacementBlocker", true, false) != null)
 	pine_test.queue_free()
-	await physics_frame
+	await get_tree().physics_frame
 	var blocker := StaticBody3D.new()
 	blocker.position = Vector3(4.0, 0.8, 4.0)
 	var blocker_shape := CollisionShape3D.new()
@@ -815,12 +815,12 @@ func _check_logic() -> void:
 	blocker.add_child(blocker_shape)
 	blocker.add_to_group("build_blocker")
 	blocker.collision_layer = blocker.collision_layer | (1 << 19)
-	root.add_child(blocker)
-	await physics_frame
+	get_tree().root.add_child(blocker)
+	await get_tree().physics_frame
 	_check("CampBuilder: препятствие запрещает размещение",
 		not builder._placement_space_clear(Vector2i(1, 1)))
 	blocker.queue_free()
-	await physics_frame
+	await get_tree().physics_frame
 	var support_surface := StaticBody3D.new()
 	support_surface.position = Vector3(4.0, 0.06, 4.0)
 	var surface_shape := CollisionShape3D.new()
@@ -828,23 +828,23 @@ func _check_logic() -> void:
 	surface_box.size = Vector3(5.0, 0.12, 5.0)
 	surface_shape.shape = surface_box
 	support_surface.add_child(surface_shape)
-	root.add_child(support_surface)
-	await physics_frame
+	get_tree().root.add_child(support_surface)
+	await get_tree().physics_frame
 	_check("CampBuilder: обычная поверхность не считается препятствием",
 		builder._placement_space_clear(Vector2i(1, 1)))
 	support_surface.queue_free()
-	await physics_frame
-	var paving_body = world_builder_script.static_body(root, Vector3(5.0, 0.12, 5.0),
+	await get_tree().physics_frame
+	var paving_body = world_builder_script.static_body(get_tree().root, Vector3(5.0, 0.12, 5.0),
 		Vector3(4.0, 0.06, 4.0), false)
-	await physics_frame
+	await get_tree().physics_frame
 	_check("WorldBuilder: помеченная мощёная поверхность остаётся проходимой для стройки",
 		builder._placement_space_clear(Vector2i(1, 1))
 		and (paving_body.collision_layer & world_builder_script.BUILD_BLOCKER_LAYER) == 0)
 	paving_body.queue_free()
-	await physics_frame
+	await get_tree().physics_frame
 	var scenery_script = load("res://core/Scenery.gd")
-	var test_pond = scenery_script.build_pond(root, Vector3(4.0, 0.0, 4.0), 5.5)
-	await physics_frame
+	var test_pond = scenery_script.build_pond(get_tree().root, Vector3(4.0, 0.0, 4.0), 5.5)
+	await get_tree().physics_frame
 	var pond_body: StaticBody3D = null
 	for pond_child in test_pond.get_children():
 		if pond_child is StaticBody3D:
@@ -856,17 +856,17 @@ func _check_logic() -> void:
 		not builder._placement_space_clear(Vector2i(1, 1))
 		and pond_collision != null and pond_collision.shape is CylinderShape3D)
 	test_pond.queue_free()
-	await physics_frame
+	await get_tree().physics_frame
 	var anomaly_script = load("res://scenes/props/RadiationAnomaly.gd")
 	var build_avoid_zone = anomaly_script.new()
 	build_avoid_zone.position = Vector3(4.0, 0.0, 4.0)
 	build_avoid_zone.radius = 3.0
-	root.add_child(build_avoid_zone)
-	await physics_frame
+	get_tree().root.add_child(build_avoid_zone)
+	await get_tree().physics_frame
 	_check("RadiationAnomaly: зона не является стеной, но запрещает стройку",
 		build_avoid_zone is Area3D and not builder._placement_space_clear(Vector2i(1, 1)))
 	build_avoid_zone.queue_free()
-	await physics_frame
+	await get_tree().physics_frame
 	GameState.camp_objects.clear()
 	GameState.inventory["scrap"] = 200
 	GameState.inventory["circuits"] = 50
@@ -905,7 +905,7 @@ func _check_logic() -> void:
 		builder.occupied_count() == expected_restored_count
 		and builder.get_children().filter(func(child): return child.has_method("setup")).size()
 			== expected_restored_count)
-	await process_frame
+	await get_tree().process_frame
 	var restored_turret = builder._occupied.get(Vector2i(1, 1))
 	var turret_timer: Timer = null
 	if restored_turret:
@@ -923,12 +923,12 @@ func _check_logic() -> void:
 	var core_script = load("res://scenes/props/CampCore.gd")
 	GameState.camp_core_integrity = 64.0
 	var restored_core = core_script.new()
-	root.add_child(restored_core)
-	await process_frame
+	get_tree().root.add_child(restored_core)
+	await get_tree().process_frame
 	_check("CampCore: прочность применяется при создании ядра",
 		is_equal_approx(restored_core.integrity, 64.0))
 	restored_core.queue_free()
-	await process_frame
+	await get_tree().process_frame
 	var core_state = core_script.new()
 	core_state.integrity = 100.0
 	GameState.camp_core_integrity = 100.0
@@ -947,12 +947,12 @@ func _check_logic() -> void:
 	var anomaly_lifecycle_script = load("res://scenes/props/RadiationAnomaly.gd")
 	var anomaly = anomaly_lifecycle_script.new()
 	anomaly.has_artifact = true
-	root.add_child(anomaly)
-	await process_frame
+	get_tree().root.add_child(anomaly)
+	await get_tree().process_frame
 	GameState.rads = 0.0
 	var fake_player := Node3D.new()
 	fake_player.add_to_group("player")
-	root.add_child(fake_player)
+	get_tree().root.add_child(fake_player)
 	anomaly._on_body_entered(fake_player)
 	anomaly._tick()
 	_check("Аномалия: начисляет радиацию", GameState.rads > 0.0, "rads=%.1f" % GameState.rads)
@@ -965,8 +965,8 @@ func _check_logic() -> void:
 
 	# Напарник
 	var companion = load("res://scenes/player/Companion.gd").new()
-	root.add_child(companion)
-	await process_frame
+	get_tree().root.add_child(companion)
+	await get_tree().process_frame
 	GameState.inventory["stimpak"] = 2
 	companion.take_damage(999.0)
 	var was_down := bool(companion.down)
@@ -1118,8 +1118,8 @@ func _check_logic() -> void:
 	var enemy_script = load("res://scenes/enemies/Enemy.gd")
 	var collidable_enemy = enemy_script.new()
 	collidable_enemy.enemy_id = "scorched"
-	root.add_child(collidable_enemy)
-	await process_frame
+	get_tree().root.add_child(collidable_enemy)
+	await get_tree().process_frame
 	var enemy_collision := collidable_enemy.get_node_or_null("CollisionShape3D") as CollisionShape3D
 	_check("Enemy: CharacterBody имеет физическую форму для мира и попаданий",
 		enemy_collision != null and enemy_collision.shape is CapsuleShape3D
@@ -1136,7 +1136,7 @@ func _check_logic() -> void:
 		hp_label_hidden_at_full and hp_label_shows_damage
 		and enemy_hp_label.text.is_empty())
 	collidable_enemy.queue_free()
-	await physics_frame
+	await get_tree().physics_frame
 	var enemy_test = enemy_script.new()
 	enemy_test.enemy_id = "golem"
 	_check("Слабости: голем уязвим к магии", enemy_test._weakness_mult("magic") > 1.4,
@@ -1297,7 +1297,7 @@ func _check_logic() -> void:
 	_check("Лор: 4 осколка знания", lore_script.lore_count() == 4)
 	var stone = lore_script.new()
 	stone.stone_id = "eldeores_2"
-	get_root().add_child(stone)
+	get_tree().root.add_child(stone)
 	# Опыт за осколок не должен «выбить» уровень в тесте — поднимаем порог.
 	var xp_keep: int = GameState.xp
 	var next_keep: int = GameState.xp_to_next
@@ -1321,11 +1321,11 @@ func _check_logic() -> void:
 	var fx_script = load("res://core/Fx.gd")
 	_check("Fx: лимит одновременных эффектов", int(fx_script.EFFECTS_CAP) <= 16)
 	var fx_root := Node3D.new()
-	get_root().add_child(fx_root)
-	var fx_before := get_nodes_in_group("fx_burst").size()
+	get_tree().root.add_child(fx_root)
+	var fx_before := get_tree().get_nodes_in_group("fx_burst").size()
 	fx_script.hit_sparks(self, fx_root, Vector3.ZERO, Color(1, 1, 1), 5)
 	fx_script.death_puff(self, fx_root, Vector3.ZERO, Color(1, 1, 1), 5)
-	_check("Fx: частицы создаются", get_nodes_in_group("fx_burst").size() >= fx_before)
+	_check("Fx: частицы создаются", get_tree().get_nodes_in_group("fx_burst").size() >= fx_before)
 	fx_root.queue_free()
 
 	# Мобильный UI

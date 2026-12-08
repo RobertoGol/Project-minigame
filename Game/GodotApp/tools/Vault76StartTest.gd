@@ -1,10 +1,10 @@
-extends SceneTree
+extends Node
 
 const EnemyScript := preload("res://scenes/enemies/Enemy.gd")
 
 ## Smoke-тест стартового маршрута: загрузка, безопасный выход, NPC, верстак,
 ## точка снабжения и удалённая радиационная зона.
-## Запуск: godot --headless --path . --script res://tools/Vault76StartTest.gd
+## Запуск из каталога проекта: ./tools/run_tests.sh vault
 
 var failures := 0
 
@@ -28,8 +28,8 @@ func _waypoint_tracks_node(node: Node) -> bool:
 	target.global_position = original
 	return follows
 
-func _initialize() -> void:
-	await process_frame
+func _ready() -> void:
+	await get_tree().process_frame
 	QuestManager.reset()
 	GuildManager.reset()
 	GameState.inventory["scrap"] = 20
@@ -37,28 +37,28 @@ func _initialize() -> void:
 	var packed := load("res://scenes/world/Vault76Start.tscn") as PackedScene
 	if packed == null or not packed.can_instantiate():
 		push_error("[FAIL] Стартовая сцена не загружается")
-		quit(1)
+		get_tree().quit(1)
 		return
 
 	var scene := packed.instantiate()
-	root.add_child(scene)
-	current_scene = scene
+	get_tree().root.add_child(scene)
+	get_tree().current_scene = scene
 	for _frame in 8:
-		await process_frame
+		await get_tree().process_frame
 
 	var start: Vector3 = scene.spawn_point()
 	var player := scene.get_node_or_null("Player") as Node3D
 	_check("Профиль Vault 76 загружен", scene.profile == "vault_start")
 	var player_at_exit := player != null and player.global_position.distance_to(start) < 2.0
 	_check("Игрок размещён у выхода", player_at_exit)
-	var hud := get_first_node_in_group("hud")
+	var hud := get_tree().get_first_node_in_group("hud")
 	var squad_hud_2d := hud is CanvasLayer and \
 		hud.find_child("SquadHud2D", true, false) is PanelContainer
 	var target_hud_2d := hud is CanvasLayer and \
 		hud.find_child("TargetHud2D", true, false) is PanelContainer
 	_check("HUD отряда и цели — 2D-интерфейс поверх 3D-сцены",
 		squad_hud_2d and target_hud_2d)
-	var scribe := get_first_node_in_group("companion")
+	var scribe := get_tree().get_first_node_in_group("companion")
 	var order_preserves_hp := false
 	if scribe != null:
 		var max_scribe_hp := float(scribe.get("max_hp"))
@@ -106,7 +106,7 @@ func _initialize() -> void:
 	_check("Сейв с нулём HP не оставляет спутника живым", zero_hp_forces_down)
 	_check("Старый сейв без HP отряда не сохраняет случайное ранение",
 		legacy_vitals_reset)
-	var allies := get_nodes_in_group("ally")
+	var allies := get_tree().get_nodes_in_group("ally")
 	var ally_order_applied := not allies.is_empty() \
 		and GuildManager.set_squad_order("nyanta", "passive") \
 		and String(allies[0].get("command_mode")) == "passive"
@@ -198,7 +198,7 @@ func _initialize() -> void:
 		scene.find_child("CampCore", true, false) == null
 		and scene.find_child("GuildHall", true, false) == null)
 
-	var enemies := get_nodes_in_group("enemies")
+	var enemies := get_tree().get_nodes_in_group("enemies")
 	var tank_taunt_works := false
 	if not allies.is_empty():
 		var taunt_probe := EnemyScript.new()
@@ -212,7 +212,7 @@ func _initialize() -> void:
 		var scribe_was_down := bool(scribe.get("down"))
 		scribe.set("down", true)
 		var intercept_probe := EnemyScript.new()
-		root.add_child(intercept_probe)
+		get_tree().root.add_child(intercept_probe)
 		intercept_probe.global_position = (allies[0] as Node3D).global_position
 		var picked_interceptor := intercept_probe.call("_find_intercept_target") as Node3D
 		ally_intercepts_when_scribe_down = picked_interceptor == allies[0]
@@ -246,7 +246,7 @@ func _initialize() -> void:
 	var npc_3d_visuals := true
 	var npc_gestures_ready := true
 	var npc_props_follow_hands := true
-	for npc in get_nodes_in_group("quest_giver"):
+	for npc in get_tree().get_nodes_in_group("quest_giver"):
 		var npc_id := String(npc.get("npc_id"))
 		if npc_id != "": quest_ids.append(npc_id)
 		npc_3d_visuals = npc_3d_visuals and npc.find_child("Visual", false, false) is Node3D
@@ -288,7 +288,7 @@ func _initialize() -> void:
 		and no_duplicate_reward)
 
 	var workbench: Node = null
-	for node in get_nodes_in_group("interactable"):
+	for node in get_tree().get_nodes_in_group("interactable"):
 		if node.has_method("craft"):
 			workbench = node
 			_check("Верстак стоит у поселения", (node as Node3D).global_position.distance_to(start) > 30.0)
@@ -297,7 +297,7 @@ func _initialize() -> void:
 
 	var supply_cache: Node = null
 	var has_ambush := false
-	for event in get_nodes_in_group("world_event"):
+	for event in get_tree().get_nodes_in_group("world_event"):
 		var event_id := String(event.get("event_id"))
 		if event_id == "supply_cache": supply_cache = event
 		has_ambush = has_ambush or event_id == "caravan_ambush"
@@ -375,10 +375,10 @@ func _initialize() -> void:
 		and QuestManager.completed.count("vault_meet_guard") == 1)
 
 	var anomaly_is_remote := true
-	for anomaly in get_nodes_in_group("anomaly"):
+	for anomaly in get_tree().get_nodes_in_group("anomaly"):
 		if anomaly is Node3D and (anomaly as Node3D).global_position.distance_to(start) < 40.0:
 			anomaly_is_remote = false
 	_check("Радиационная зона удалена от выхода", anomaly_is_remote)
 
 	print("Vault 76 start test: %d failures" % failures)
-	quit(1 if failures > 0 else 0)
+	get_tree().quit(1 if failures > 0 else 0)

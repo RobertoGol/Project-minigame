@@ -1,10 +1,10 @@
-extends SceneTree
+extends Node
 
 ## Проверка игрового цикла на реальной сцене Camp.tscn:
 ## враги, лут, крафт, V.A.T.S., лечение, выживание, транспорт, оборона базы,
 ## сохранение/загрузка.
 ##
-## Запуск: godot --headless --path . --script res://tools/GameplayTest.gd
+## Запуск из каталога проекта: ./tools/run_tests.sh gameplay
 
 var failures: int = 0
 
@@ -15,21 +15,21 @@ func _check(label: String, condition: bool, detail: String = "") -> void:
 		failures += 1
 		print("  [FAIL] ", label, " ", detail)
 
-func _initialize() -> void:
-	await process_frame
+func _ready() -> void:
+	await get_tree().process_frame
 	var packed: PackedScene = load("res://scenes/world/Camp.tscn")
 	var camp := packed.instantiate()
-	root.add_child(camp)
-	current_scene = camp
+	get_tree().root.add_child(camp)
+	get_tree().current_scene = camp
 	for _i in 8:
-		await process_frame
+		await get_tree().process_frame
 
-	var player := get_first_node_in_group("player") as Node3D
-	var enemies := get_nodes_in_group("enemies")
+	var player := get_tree().get_first_node_in_group("player") as Node3D
+	var enemies := get_tree().get_nodes_in_group("enemies")
 	var loots: Array = []
 	var benches: Array = []
 	var vehicles: Array = []
-	for n in get_nodes_in_group("interactable"):
+	for n in get_tree().get_nodes_in_group("interactable"):
 		var path := _script_path(n)
 		if path.ends_with("LootItem.gd"):
 			loots.append(n)
@@ -53,7 +53,7 @@ func _initialize() -> void:
 		var scrap_before := int(GameState.inventory["scrap"])
 		var xp_before := GameState.xp
 		enemy.take_damage(1000.0, "head")
-		await process_frame
+		await get_tree().process_frame
 		_check("Враг убит и удалён", not is_instance_valid(enemy))
 		_check("Хлам за убийство", int(GameState.inventory["scrap"]) > scrap_before)
 		_check("Опыт за убийство", GameState.xp > xp_before or GameState.level > 1)
@@ -65,7 +65,7 @@ func _initialize() -> void:
 		var scrap := int(GameState.inventory["scrap"])
 		var ammo := int(GameState.inventory["ammo"])
 		loot.interact(player)
-		await process_frame
+		await get_tree().process_frame
 		_check("Лут: хлам", int(GameState.inventory["scrap"]) > scrap)
 		_check("Лут: патроны", int(GameState.inventory["ammo"]) > ammo)
 
@@ -84,7 +84,7 @@ func _initialize() -> void:
 	GameState.ap = 100.0
 	GameState.inventory["ammo"] = 40
 	var target: Node3D = null
-	for e in get_nodes_in_group("enemies"):
+	for e in get_tree().get_nodes_in_group("enemies"):
 		if is_instance_valid(e):
 			target = e
 			break
@@ -128,9 +128,9 @@ func _initialize() -> void:
 		_check("Игрок вышел из транспорта", GameState.active_vehicle == null)
 
 	# --- оборона базы (редкое событие: запускается вручную, не с ядра)
-	var core = get_first_node_in_group("camp_core")
+	var core = get_tree().get_first_node_in_group("camp_core")
 	_check("Ядро C.A.M.P. существует", core != null)
-	var director = get_first_node_in_group("camp_defense")
+	var director = get_tree().get_first_node_in_group("camp_defense")
 	_check("Директор лагеря существует", director != null)
 	if director:
 		# В начале игры оборона закрыта — это проверяем отдельно.
@@ -154,7 +154,7 @@ func _initialize() -> void:
 			GameState.level, int(GameState.inventory["scrap"])])
 
 	print("=== RESULT: ", "PASS" if failures == 0 else "FAIL (%d)" % failures, " ===")
-	quit(0 if failures == 0 else 1)
+	get_tree().quit(0 if failures == 0 else 1)
 
 func _script_path(node: Node) -> String:
 	var script = node.get_script()
