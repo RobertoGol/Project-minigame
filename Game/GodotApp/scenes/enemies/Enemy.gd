@@ -254,13 +254,19 @@ func take_damage(amount: float, part: String = "torso", aggro_gain: float = 20.0
 	if part == "head":
 		dmg *= 1.5
 	hp -= dmg
+	if name == "GameplayKillProbe":
+		print("[GameplayTest] damage applied: hp=%.1f" % hp)
 	_refresh_hp_label()
+	if name == "GameplayKillProbe":
+		print("[GameplayTest] hp label refreshed")
 	# Искры в точке попадания: дают «ощущение удара» без тяжёлых ассетов.
 	if time_since_last_hit > 0.14:
 		time_since_last_hit = 0.0
 		FX.hit_sparks(get_tree(), get_parent(), global_position + Vector3(0, 1.0, 0),
 			HIT_COLOR.get(enemy_id, Color(1.0, 0.72, 0.30)),
 			10 if damage_type != "physical" else 6)
+	if name == "GameplayKillProbe":
+		print("[GameplayTest] hit FX complete")
 	aggro += aggro_gain
 	stagger = minf(stagger + 0.12, 0.35)
 	if hp <= 0.0:
