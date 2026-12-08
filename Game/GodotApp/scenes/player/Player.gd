@@ -517,9 +517,40 @@ func attack() -> void:
 			var dist := global_position.distance_to(target.global_position)
 			dmg *= clampf(1.0 - (dist / WeaponManager.range()) * 0.45, 0.55, 1.0)
 		dmg *= WeaponManager.target_damage_mult(target)
+		var hit_targets: Array[Node] = [target]
 		if target.has_method("take_damage"):
 			target.take_damage(dmg, "torso", 18.0, WeaponManager.damage_type())
+			WeaponManager.apply_hit_status(target)
 			WeaponManager.on_hit(dmg)
+		# Взрывные/тяжёлые атаки задевают врагов рядом с основной целью.
+		var splash_radius := WeaponManager.current_aoe_radius()
+		if splash_radius > 0.0:
+			for enemy in get_tree().get_nodes_in_group("enemies"):
+				if not is_instance_valid(enemy) or enemy == target or not enemy.has_method("take_damage"):
+					continue
+				if target.global_position.distance_to(enemy.global_position) <= splash_radius:
+					var splash_damage := dmg * 0.45
+					enemy.take_damage(splash_damage, "torso", 10.0, WeaponManager.damage_type())
+					WeaponManager.apply_hit_status(enemy)
+					hit_targets.append(enemy)
+		# Эффект цепной молнии/цепного попадания (тесла и будущие моды).
+		var chains_left := WeaponManager.current_chain_count()
+		while chains_left > 0:
+			var chain_target: Node3D = null
+			var best_distance := 7.5
+			for enemy in get_tree().get_nodes_in_group("enemies"):
+				if not is_instance_valid(enemy) or hit_targets.has(enemy) or not enemy.has_method("take_damage"):
+					continue
+				var distance := target.global_position.distance_to(enemy.global_position)
+				if distance < best_distance:
+					best_distance = distance
+					chain_target = enemy as Node3D
+			if chain_target == null:
+				break
+			chain_target.take_damage(dmg * 0.35, "torso", 8.0, WeaponManager.damage_type())
+			WeaponManager.apply_hit_status(chain_target)
+			hit_targets.append(chain_target)
+			chains_left -= 1
 		GameState.log_msg("%s: %d урона." % [WeaponManager.current_name(), int(dmg)])
 	else:
 		GameState.log_msg("Промах — цель вне радиуса.")

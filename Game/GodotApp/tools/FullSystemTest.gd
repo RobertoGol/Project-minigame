@@ -740,7 +740,7 @@ func _check_logic() -> void:
 
 	# Оружие
 	var wm_script = load("res://autoload/WeaponManager.gd")
-	_check("WeaponManager: каталог расширен, старые ID сохранены", wm_script.WEAPONS.size() >= 30 and wm_script.WEAPONS.has("rifle") and wm_script.WEAPONS.has("bow"))
+	_check("WeaponManager: расширенный каталог и legacy ID", wm_script.WEAPONS.size() >= 60 and wm_script.WEAPONS.has("rifle") and wm_script.WEAPONS.has("bow"))
 	WeaponManager.reset()
 	var fists_dmg: float = WeaponManager.damage()
 	GameState.equipment["weapon_lvl"] = 3
@@ -754,8 +754,14 @@ func _check_logic() -> void:
 	WeaponManager.equip("rifle")
 	_check("WeaponManager: винтовка стреляет патронами", WeaponManager.ammo_kind() == "ammo"
 		and WeaponManager.can_fire())
+	WeaponManager.loaded_rounds["rifle"] = 1
 	WeaponManager.spend_shot()
 	_check("WeaponManager: выстрел тратит патрон", int(GameState.inventory["ammo"]) == 4)
+	_check("WeaponManager: магазин опустел и запрашивает перезарядку",
+		WeaponManager.ammo_in_magazine("rifle") == 0 and not WeaponManager.can_fire()
+		and WeaponManager.reload_remaining > 0.0)
+	WeaponManager.reload_remaining = 0.0
+	WeaponManager._reloading_weapon = ""
 	GameState.inventory["ammo"] = 0
 	_check("WeaponManager: без патронов не стреляет", not WeaponManager.can_fire())
 	GameState.mp = 12.0
@@ -778,6 +784,15 @@ func _check_logic() -> void:
 	WeaponManager.from_dict(weapon_save)
 	_check("WeaponManager: моды сохраняются и загружаются",
 		WeaponManager.current == "rifle" and WeaponManager.current_mods().has("receiver"))
+	WeaponManager.owned.append("cremator")
+	WeaponManager.equip("cremator")
+	_check("WeaponManager: крематор даёт огненный урон по площади",
+		WeaponManager.damage_type() == "fire" and WeaponManager.current_aoe_radius() >= 4.0)
+	WeaponManager.owned.append("gauss_rifle")
+	WeaponManager.equip("gauss_rifle")
+	WeaponManager.legendary_effects["gauss_rifle"] = "quad"
+	_check("WeaponManager: легендарный Quad увеличивает ёмкость магазина",
+		WeaponManager.magazine_capacity() == int(WeaponManager.WEAPONS["gauss_rifle"]["mag"]) * 4)
 	var class_weapon_coverage := true
 	for class_id in ["guardian", "samurai", "monk", "assassin", "swashbuckler", "bard",
 			"cleric", "druid", "kannagi", "sorcerer", "summoner", "enchanter"]:

@@ -28,6 +28,9 @@ var _comp_check: float = 0.0
 var _companion: Node3D = null
 var slow_timer: float = 0.0
 var slow_factor: float = 1.0
+var burn_timer: float = 0.0
+var burn_dps: float = 0.0
+var _burn_tick: float = 0.0
 var _anim_t: float = 0.0
 var time_since_last_hit: float = 1.0
 ## Тактика: melee (обычный), slam (голем — удар по площади),
@@ -260,6 +263,9 @@ func _spawn_loot() -> void:
 func _physics_process(delta: float) -> void:
 	if not is_on_floor():
 		velocity.y -= gravity * delta
+	_tick_status_effects(delta)
+	if hp <= 0.0 or is_queued_for_deletion():
+		return
 
 	_retry -= delta
 	if _retry <= 0.0:
@@ -289,7 +295,6 @@ func _physics_process(delta: float) -> void:
 
 	var target_node := _player
 	# Ссылку на напарника обновляем 4 раза/сек, а не каждый физический кадр.
-	slow_timer = maxf(0.0, slow_timer - delta)
 	_comp_check -= delta
 	if _comp_check <= 0.0:
 		_comp_check = 0.25
@@ -339,10 +344,32 @@ func _physics_process(delta: float) -> void:
 	_animate(delta)
 	move_and_slide()
 
-## Замедление от союзника-саппорта (Сироэ/Тэтора).
+## Замедление от союзника-саппорта или крио-оружия.
 func apply_slow(factor: float, duration: float) -> void:
-	slow_factor = clampf(factor, 0.2, 1.0)
+	slow_factor = minf(slow_factor, clampf(factor, 0.2, 1.0))
 	slow_timer = maxf(slow_timer, duration)
+
+## Горение: периодический урон, максимальный активный DPS, без частых нод/таймеров.
+func apply_burn(dps: float, duration: float) -> void:
+	burn_dps = maxf(burn_dps, maxf(0.0, dps))
+	burn_timer = maxf(burn_timer, duration)
+
+func _tick_status_effects(delta: float) -> void:
+	slow_timer = maxf(0.0, slow_timer - delta)
+	if slow_timer <= 0.0: slow_factor = 1.0
+	burn_timer = maxf(0.0, burn_timer - delta)
+	if burn_timer <= 0.0:
+		burn_dps = 0.0
+		_burn_tick = 0.0
+		return
+	_burn_tick += delta
+	if _burn_tick >= 1.0:
+		_burn_tick -= 1.0
+		hp -= burn_dps
+		if _hp_label:
+			_hp_label.text = _label_text()
+		if hp <= 0.0:
+			_die()
 
 ## Ближайший живой союзник из отряда в радиусе 7 м.
 func _closest_ally() -> Node3D:

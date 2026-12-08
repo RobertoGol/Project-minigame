@@ -1317,6 +1317,21 @@ func _add_weapon_mod_bench(body: VBoxContainer) -> void:
 	var box := UiKit.make_vbox(5)
 	panel.add_child(box)
 	box.add_child(UiKit.make_label("ВЕРСТАК МОДОВ · %s" % WeaponManager.current_name(), 16, UiKit.BORDER_GOLD))
+	var ammo_kind := WeaponManager.ammo_kind()
+	if ammo_kind in ["ammo", "arrow"]:
+		var ammo_row := UiKit.make_hbox(8)
+		box.add_child(ammo_row)
+		ammo_row.add_child(UiKit.make_label("Магазин %d/%d · запас %d%s" % [
+			WeaponManager.ammo_in_magazine(), WeaponManager.magazine_capacity(),
+			int(GameState.inventory.get(ammo_kind, 0)),
+			" · перезарядка %.1f с" % WeaponManager.reload_remaining if WeaponManager.reload_remaining > 0.0 else ""],
+			13, UiKit.TEXT_BLUE))
+		var reload_button := UiKit.make_button("ПЕРЕЗАРЯДИТЬ", Vector2(190, 42))
+		reload_button.disabled = WeaponManager.reload_remaining > 0.0 or int(GameState.inventory.get(ammo_kind, 0)) <= 0
+		reload_button.pressed.connect(func() -> void:
+			WeaponManager.reload()
+			open_screen("weapons"))
+		ammo_row.add_child(reload_button)
 	var slots: Array = data.get("slots", [])
 	if slots.is_empty():
 		box.add_child(UiKit.make_label("У этого оружия нет слотов модификации.", 12, UiKit.TEXT_DIM))
