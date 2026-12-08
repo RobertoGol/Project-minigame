@@ -1,10 +1,10 @@
-extends SceneTree
+extends Node
 
 ## Прогон интерфейса: меню -> создание персонажа -> лагерь -> HUD ->
 ## все экраны паузы -> закрытие. Проверяет, что ни один экран не падает
 ## и что игра возвращается из паузы.
 ##
-## Запуск: godot --headless --path . --script res://tools/UiFlowTest.gd
+## Запуск: godot --headless --path . res://tools/UiFlowTest.tscn
 
 var failures: int = 0
 
@@ -15,51 +15,51 @@ func _check(label: String, condition: bool, detail: String = "") -> void:
 		failures += 1
 		print("  [FAIL] ", label, " ", detail)
 
-func _initialize() -> void:
-	await process_frame
+func _ready() -> void:
+	await get_tree().process_frame
 
 	print("=== UI FLOW TEST ===")
 	var menu_scene := load("res://scenes/ui/MainMenu.tscn") as PackedScene
 	var menu := menu_scene.instantiate()
-	root.add_child(menu)
-	current_scene = menu
+	get_tree().root.add_child(menu)
+	get_tree().current_scene = menu
 	for _i in 4:
-		await process_frame
+		await get_tree().process_frame
 	_check("Главное меню открылось", menu.get_child_count() > 0)
 	_check("Кнопка «Продолжить» существует", menu.get("continue_button") != null)
 	_check("Меню: счётчик FPS создан", menu.get("_fps_label") != null)
 	# Настройки и «Об игре» открываются модальными окнами и не падают.
 	menu._show_settings()
-	await process_frame
+	await get_tree().process_frame
 	_check("Меню: окно настроек открылось", menu.get("overlay") != null)
 	menu._show_credits()
-	await process_frame
+	await get_tree().process_frame
 	_check("Меню: окно «Об игре» открылось", menu.get("overlay") != null)
 	menu.queue_free()
-	await process_frame
+	await get_tree().process_frame
 
 	var create_scene := load("res://scenes/ui/CharacterCreate.tscn") as PackedScene
 	var create := create_scene.instantiate()
-	root.add_child(create)
-	current_scene = create
+	get_tree().root.add_child(create)
+	get_tree().current_scene = create
 	for _i in 4:
-		await process_frame
+		await get_tree().process_frame
 	_check("Экран создания персонажа открылся", create.get("points_label") != null)
 	create._change_special("S", 1)
 	_check("SPECIAL: очко потрачено", int(create.get("special")["S"]) == 6)
 	_create_character(create)
 	_check("Персонаж создан в профиле", ProfileManager.has_character)
 	create.queue_free()
-	await process_frame
+	await get_tree().process_frame
 
 	var camp_scene := load("res://scenes/world/Camp.tscn") as PackedScene
 	var camp := camp_scene.instantiate()
-	root.add_child(camp)
-	current_scene = camp
+	get_tree().root.add_child(camp)
+	get_tree().current_scene = camp
 	for _i in 10:
-		await process_frame
+		await get_tree().process_frame
 
-	var player := get_first_node_in_group("player")
+	var player := get_tree().get_first_node_in_group("player")
 	_check("Игрок в лагере", player != null)
 	var hud: Node = null
 	if player:
@@ -73,31 +73,31 @@ func _initialize() -> void:
 
 	# Карта — отдельный физический лист (PaperMap), не модальное окно Pip-Boy.
 	hud.open_screen("map")
-	await process_frame
-	await process_frame
-	_check("Карта в руках открыта", hud.paper_map != null and paused)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	_check("Карта в руках открыта", hud.paper_map != null and get_tree().paused)
 	hud.close_paper_map()
-	await process_frame
-	_check("Карта в руках сложена", hud.paper_map == null and not paused)
+	await get_tree().process_frame
+	_check("Карта в руках сложена", hud.paper_map == null and not get_tree().paused)
 
 	for screen_id in ["inventory", "character", "skills", "codex", "dailies",
 			"factions", "professions", "settings", "save", "craft", "quests",
 			"perks", "stats"]:
 		hud.open_screen(screen_id)
-		await process_frame
-		await process_frame
+		await get_tree().process_frame
+		await get_tree().process_frame
 		_check("Экран «%s» открыт" % screen_id, hud.modal != null)
-		_check("Экран «%s» ставит игру на паузу" % screen_id, paused)
+		_check("Экран «%s» ставит игру на паузу" % screen_id, get_tree().paused)
 		hud.close_modal()
-		await process_frame
-		_check("Экран «%s» закрыт" % screen_id, hud.modal == null and not paused)
+		await get_tree().process_frame
+		_check("Экран «%s» закрыт" % screen_id, hud.modal == null and not get_tree().paused)
 
 	hud._toggle_pause()
-	await process_frame
-	_check("Пауза открыта", hud.pause_layer != null and paused)
+	await get_tree().process_frame
+	_check("Пауза открыта", hud.pause_layer != null and get_tree().paused)
 	hud._resume()
-	await process_frame
-	_check("Пауза закрыта", hud.pause_layer == null and not paused)
+	await get_tree().process_frame
+	_check("Пауза закрыта", hud.pause_layer == null and not get_tree().paused)
 
 	# Камера 1/3 лица
 	player.toggle_camera()
@@ -108,7 +108,7 @@ func _initialize() -> void:
 	# Атака и навык
 	GameState.inventory["ammo"] = 10
 	player.attack()
-	await process_frame
+	await get_tree().process_frame
 	_check("Атака сработала (патрон потрачен)", int(GameState.inventory["ammo"]) <= 10)
 	player._use_skill(1)
 	_check("Навык класса применён", true)
@@ -117,7 +117,7 @@ func _initialize() -> void:
 
 func _finish() -> void:
 	print("=== RESULT: ", "PASS" if failures == 0 else "FAIL (%d)" % failures, " ===")
-	quit(0 if failures == 0 else 1)
+	get_tree().quit(0 if failures == 0 else 1)
 
 func _create_character(create: Node) -> void:
 	var special := {"S": 6, "P": 7, "E": 8, "C": 5, "I": 5, "A": 9, "L": 6}

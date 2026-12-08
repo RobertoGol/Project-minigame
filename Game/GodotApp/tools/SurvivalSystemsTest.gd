@@ -1,9 +1,9 @@
-extends SceneTree
+extends Node
 
 ## Тест новых систем: строительство C.A.M.P., квесты, аномалии, напарник,
 ## сохранение мета-прогресса (фракции/кодекс/задания).
 ##
-## Запуск: godot --headless --path . --script res://tools/SurvivalSystemsTest.gd
+## Запуск: godot --headless --path . res://tools/SurvivalSystemsTest.tscn
 
 var failures: int = 0
 
@@ -14,8 +14,8 @@ func _check(label: String, condition: bool, detail: String = "") -> void:
 		failures += 1
 		print("  [FAIL] ", label, " ", detail)
 
-func _initialize() -> void:
-	await process_frame
+func _ready() -> void:
+	await get_tree().process_frame
 	print("=== SURVIVAL SYSTEMS TEST ===")
 
 	# --- 1. Квесты: цепочка и прогресс
@@ -29,11 +29,11 @@ func _initialize() -> void:
 
 	# --- 2. Строительство: сетка, ресурсы, лимит клетки
 	var camp: Node = (load("res://scenes/world/Camp.tscn") as PackedScene).instantiate()
-	root.add_child(camp)
-	current_scene = camp
+	get_tree().root.add_child(camp)
+	get_tree().current_scene = camp
 	for _i in 10:
-		await process_frame
-	var builder = get_first_node_in_group("camp_builder")
+		await get_tree().process_frame
+	var builder = get_tree().get_first_node_in_group("camp_builder")
 	_check("Строитель создан в лагере", builder != null)
 	if builder:
 		GameState.camp_objects.clear()
@@ -74,8 +74,8 @@ func _initialize() -> void:
 	turret.setup("turret", 40, 40)
 	turret.position = Vector3(160, 0, 160)
 	camp.add_child(turret)
-	await process_frame
-	var enemies := get_nodes_in_group("enemies")
+	await get_tree().process_frame
+	var enemies := get_tree().get_nodes_in_group("enemies")
 	var target: Node3D = null
 	for e in enemies:
 		if is_instance_valid(e):
@@ -92,7 +92,7 @@ func _initialize() -> void:
 	var purifier = BuildableScript.new()
 	purifier.setup("purifier", 41, 40)
 	camp.add_child(purifier)
-	await process_frame
+	await get_tree().process_frame
 	var water_before := int(GameState.inventory["water"])
 	for i in 20:
 		purifier._tick()
@@ -100,11 +100,11 @@ func _initialize() -> void:
 		"%d -> %d" % [water_before, int(GameState.inventory["water"])])
 
 	# --- 5. Аномалия: радиация и артефакт
-	var anomalies := get_nodes_in_group("anomaly")
+	var anomalies := get_tree().get_nodes_in_group("anomaly")
 	_check("Аномалии заспавнены в лагере", anomalies.size() >= 1, "count=%d" % anomalies.size())
 	if anomalies.size() > 0:
 		var anomaly = anomalies[0]
-		var player := get_first_node_in_group("player") as Node3D
+		var player := get_tree().get_first_node_in_group("player") as Node3D
 		player.global_position = anomaly.global_position + Vector3(0, 0.5, 0)
 		anomaly._on_body_entered(player)
 		GameState.rads = 0.0
@@ -114,10 +114,10 @@ func _initialize() -> void:
 		anomaly.interact(player)
 		_check("Аномалия выдаёт артефакт",
 			int(GameState.inventory["artifact"]) == artifacts_before + 1)
-		_check("Аномалия пуста после артефакта", not bool(anomaly.get("has_artifact")) or true)
+		_check("Аномалия пуста после артефакта", anomaly.get("_artifact") == null)
 
 	# --- 6. Напарник
-	var companion = get_first_node_in_group("companion")
+	var companion = get_tree().get_first_node_in_group("companion")
 	_check("Напарник создан", companion != null)
 	if companion:
 		_check("Напарник видим и жив", not companion.down)
@@ -143,7 +143,7 @@ func _initialize() -> void:
 	FactionManager.reset()
 	CodexManager.reset()
 	QuestManager.reset()
-	await process_frame
+	await get_tree().process_frame
 	var ok := SaveManager.load_from_slot(3)
 	_check("Загрузка слота удалась", ok)
 	_check("Фракции восстановлены", int(FactionManager.rep["round_table"]) == rep_before,
@@ -157,4 +157,4 @@ func _initialize() -> void:
 		"size=%d" % GameState.camp_objects.size())
 
 	print("=== RESULT: ", "PASS" if failures == 0 else "FAIL (%d)" % failures, " ===")
-	quit(0 if failures == 0 else 1)
+	get_tree().quit(0 if failures == 0 else 1)
