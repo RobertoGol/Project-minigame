@@ -262,9 +262,14 @@ func take_damage(amount: float, part: String = "torso", aggro_gain: float = 20.0
 	aggro += aggro_gain
 	stagger = minf(stagger + 0.12, 0.35)
 	if hp <= 0.0:
+		if bool(get_meta("_gameplay_test_trace", false)):
+			print("[GameplayTest] lethal branch: hp=%.1f in_tree=%s queued=%s" % [
+				hp, str(is_inside_tree()), str(is_queued_for_deletion())])
 		_die()
 
 func _die() -> void:
+	if bool(get_meta("_gameplay_test_trace", false)):
+		print("[GameplayTest] entered Enemy._die")
 	GameState.register_kill()
 	CodexManager.register_kill(enemy_id)
 	QuestManager.register_kill(is_boss)
@@ -291,6 +296,8 @@ func _die() -> void:
 	_spawn_loot()
 	emit_signal("died", self)
 	queue_free()
+	if bool(get_meta("_gameplay_test_trace", false)):
+		print("[GameplayTest] death handler complete: queued=%s" % str(is_queued_for_deletion()))
 
 func _spawn_loot() -> void:
 	var scene: PackedScene = load("res://scenes/props/LootItem.tscn")
