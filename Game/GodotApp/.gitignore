@@ -1,0 +1,10 @@
+# Godot 4+ импорт-кэш и экспорт
+.godot/
+build/
+*.tmp
+.import/
+
+# Android-сборка (Gradle/подписи)
+android/
+*.keystore
+*.jks

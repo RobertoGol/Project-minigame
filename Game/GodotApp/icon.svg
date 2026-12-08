@@ -1,0 +1,40 @@
+<svg width="128" height="128" viewBox="0 0 128 128" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#0b1018"/>
+      <stop offset="0.55" stop-color="#232a2a"/>
+      <stop offset="1" stop-color="#6b4a22"/>
+    </linearGradient>
+    <linearGradient id="gold" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffd873"/>
+      <stop offset="1" stop-color="#e08a2a"/>
+    </linearGradient>
+  </defs>
+  <rect width="128" height="128" rx="22" fill="url(#sky)"/>
+  <!-- луна -->
+  <circle cx="94" cy="34" r="15" fill="#ffe9b0" opacity="0.18"/>
+  <circle cx="94" cy="34" r="9" fill="url(#gold)"/>
+  <!-- силуэт Акибы -->
+  <g fill="#0c1014">
+    <rect x="10" y="72" width="13" height="46"/>
+    <rect x="28" y="58" width="15" height="60"/>
+    <rect x="48" y="78" width="11" height="40"/>
+    <rect x="63" y="50" width="16" height="68"/>
+    <rect x="84" y="70" width="12" height="48"/>
+    <rect x="100" y="62" width="14" height="56"/>
+  </g>
+  <!-- огни окон -->
+  <g fill="#ffc95a" opacity="0.85">
+    <rect x="32" y="66" width="3" height="4"/><rect x="38" y="80" width="3" height="4"/>
+    <rect x="67" y="58" width="4" height="5"/><rect x="73" y="76" width="4" height="5"/>
+    <rect x="104" y="70" width="3" height="4"/><rect x="14" y="82" width="3" height="4"/>
+  </g>
+  <!-- холмы -->
+  <path d="M0 118c18-12 34-14 52-8s32 10 48 4 24-4 28-2v16H0z" fill="#070a0b"/>
+  <!-- меч/перо гильдии -->
+  <g stroke="url(#gold)" stroke-width="4" stroke-linecap="round" fill="none">
+    <path d="M52 108l16-42 6-8"/>
+    <path d="M74 58l8-10"/>
+  </g>
+  <circle cx="86" cy="44" r="3" fill="#6ef08a"/>
+</svg>
