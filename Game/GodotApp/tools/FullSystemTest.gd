@@ -663,12 +663,12 @@ func _check_logic() -> void:
 	await process_frame
 	GameState.gold = 500
 	GameState.inventory["stimpak"] = 0
-	var price := trader.buy_price("stimpak")
+	var price: int = int(trader.buy_price("stimpak"))
 	_check("Торговец: покупка стимпака", trader.buy("stimpak")
 		and int(GameState.inventory["stimpak"]) >= 1 and GameState.gold <= 500 - price)
 	GameState.special["C"] = 9
 	PerkManager.equip("hard_bargain")
-	var discounted := trader.buy_price("stimpak")
+	var discounted: int = int(trader.buy_price("stimpak"))
 	_check("Торговец: перк даёт скидку", PerkManager.is_equipped("hard_bargain")
 		and discounted <= price, "%d vs %d" % [discounted, price])
 	PerkManager.unequip("hard_bargain")
@@ -698,17 +698,15 @@ func _check_logic() -> void:
 		QuestManager.is_completed("first_blood") and QuestManager.active.has("build_camp"))
 	_check("QuestManager: трекер содержит цель", QuestManager.tracker_text().length() > 3)
 	QuestManager.reset()
-	var survey_gate_goal := int(QuestManager.QUESTS["survey_gate"]["goal"])
-	QuestManager.QUESTS["survey_gate"]["goal"] = 2
 	QuestManager.active = ["survey_gate"]
 	QuestManager.progress = {"survey_gate": 0}
 	QuestManager.register_location("ruins")
 	var unrelated_location_ignored := QuestManager.quest_progress("survey_gate") == 0
 	QuestManager.register_location("gate")
 	_check("QuestManager: экспедиция считает только нужный регион и ведёт дальше",
-		unrelated_location_ignored and QuestManager.quest_progress("survey_gate") == 1
+		unrelated_location_ignored and QuestManager.is_completed("survey_gate")
+		and QuestManager.active.has("survey_overlook")
 		and String(QuestManager.QUESTS["survey_gate"]["next"]) == "survey_overlook")
-	QuestManager.QUESTS["survey_gate"]["goal"] = survey_gate_goal
 	QuestManager.from_dict({"active": [], "progress": {}, "completed": ["alpha_hunt"]})
 	_check("QuestManager: старый сейв после босса получает экспедиционную цепочку",
 		QuestManager.active.has("survey_gate"))
@@ -722,18 +720,18 @@ func _check_logic() -> void:
 		director.profile = camp_profile
 		camp_profiles_ok = camp_profiles_ok and director.supports_camp_building()
 	director.profile = "vault_start"
-	var vault_building_disabled := not director.supports_camp_building()
+	var vault_building_disabled: bool = not director.supports_camp_building()
 	director.profile = "ruins"
-	var combat_building_disabled := not director.supports_camp_building()
+	var combat_building_disabled: bool = not director.supports_camp_building()
 	_check("WorldDirector: C.A.M.P. доступен в мирных регионах, кроме обучения и руин",
 		camp_profiles_ok and vault_building_disabled and combat_building_disabled)
 	director.profile = "camp"
 	_check("WorldDirector: профиль имеет название области",
 		director.location_title() == "Лагерь у Изумрудного озера")
 	director.profile = "vault_start"
-	var safe_weather := director.weather_thresholds()
+	var safe_weather: Vector2 = director.weather_thresholds()
 	director.profile = "ruins"
-	var ruin_weather := director.weather_thresholds()
+	var ruin_weather: Vector2 = director.weather_thresholds()
 	_check("WorldDirector: убежище защищено от рад-бурь, руины опаснее",
 		is_equal_approx(safe_weather.x, safe_weather.y)
 		and ruin_weather.x < safe_weather.x
@@ -876,7 +874,7 @@ func _check_logic() -> void:
 	builder._ghost_cell = Vector2i(1, 1)
 	builder._placement_checked_cell = builder._ghost_cell
 	builder._ghost_valid = true
-	var placed_ok := builder.try_place()
+	var placed_ok: bool = builder.try_place()
 	_check("CampBuilder: турель построена", placed_ok and GameState.camp_objects.size() == 1)
 	_check("CampBuilder: квест строек засчитан", QuestManager.quest_progress("build_camp") >= 1)
 	var scrap_after_build := int(GameState.inventory["scrap"])
@@ -1034,8 +1032,8 @@ func _check_logic() -> void:
 
 	# Оружие
 	var wm_script = load("res://autoload/WeaponManager.gd")
-	var has_expanded_catalog := wm_script.WEAPONS.size() >= 64
-	var keeps_legacy_ids := wm_script.WEAPONS.has("rifle") and wm_script.WEAPONS.has("bow")
+	var has_expanded_catalog: bool = wm_script.WEAPONS.size() >= 64
+	var keeps_legacy_ids: bool = wm_script.WEAPONS.has("rifle") and wm_script.WEAPONS.has("bow")
 	_check("WeaponManager: 64+ вида оружия и legacy ID",
 		has_expanded_catalog and keeps_legacy_ids)
 	_check("WeaponManager: 90+ модов по десяти слотам", wm_script.MODS.size() >= 90
