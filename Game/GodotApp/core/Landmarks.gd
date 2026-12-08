@@ -75,14 +75,22 @@ static func build_cliff_gate(parent: Node3D, pos: Vector3, scale_mul: float = 1.
 			Vector3(-6.0 + float(i) * 2.4, h * 0.32 - 2.0, -7.0 - float(i % 2) * 1.5),
 			rock_mat, float(i) * 0.7)
 		node.scale = Vector3(w, h, 5.0)
+		# Многослойная скала — физическая граница, не декорация, сквозь которую
+		# можно пройти. Коробка немного ужата относительно сферического меша.
+		WB.static_body(root, Vector3(w * 1.7, h * 1.5, 8.0),
+			Vector3(-6.0 + float(i) * 2.4, h * 0.32 - 2.0, -7.0 - float(i % 2) * 1.5))
 
-	# Бетонная рама врат: две боковые «губы» и корпус.
+	# Сохраняем исходный сплошной бетонный фасад: портал — декорация в скале,
+	# а не проход в соседнюю локацию. Физическая форма точно совпадает с мешем.
 	var frame_mat := Textures.style("ruin_floor")
 	WB.mesh_node(root, WB.box_mesh(Vector3(11.0, 7.4, 1.4)), Vector3(0, 3.7, -1.6), frame_mat)
+	var frame_body := WB.static_body(root, Vector3(11.0, 7.4, 1.4), Vector3(0, 3.7, -1.6))
+	frame_body.name = "GateFrameCollision"
 	for side in [-1.0, 1.0]:
 		var fin := WB.mesh_node(root, WB.box_mesh(Vector3(4.4, 5.0, 1.0)),
 			Vector3(side * 7.2, 3.2, -1.2), frame_mat)
 		fin.rotation.z = side * 0.03
+		WB.static_body(root, Vector3(4.4, 5.0, 1.0), Vector3(side * 7.2, 3.2, -1.2))
 		# Три горизонтальные прорези в «губах» — характерный силуэт врат.
 		for k in 3:
 			WB.mesh_node(root, WB.box_mesh(Vector3(3.6, 0.55, 0.2)),
@@ -147,7 +155,7 @@ static func build_plaza(parent: Node3D, pos: Vector3, radius: float = 16.0,
 	floor_mi.material_override = Textures.style("plaza_paving")
 	floor_mi.name = "Paving"
 	root.add_child(floor_mi)
-	WB.static_body(root, Vector3(radius * 1.9, 0.12, radius * 1.9), Vector3(0, 0.06, 0))
+	WB.static_cylinder_body(root, radius, 0.12, Vector3(0, 0.06, 0), false)
 
 	# Балюстрада: балясины в MultiMesh (одна draw call), поручень — цилиндрами.
 	var baluster := MultiMesh.new()
@@ -172,9 +180,11 @@ static func build_plaza(parent: Node3D, pos: Vector3, radius: float = 16.0,
 	for i in seg:
 		var ang0 := TAU * float(i) / float(seg)
 		var p0 := Vector3(cos(ang0) * (radius - 0.6), 0.9, sin(ang0) * (radius - 0.6))
+		var rail_yaw := -ang0 + PI * 0.5
 		var rail := WB.mesh_node(root, WB.box_mesh(Vector3(1.05, 0.12, 0.26)),
-			p0, stone, -ang0 + PI * 0.5, false)
+			p0, stone, rail_yaw, false)
 		rail.name = "Rail"
+		WB.static_body(root, Vector3(1.05, 0.12, 0.26), p0, true, rail_yaw)
 
 	# Фонари на столбах по кругу: столб + стекло + точечный свет.
 	var lamp_mat := Textures.style("metal_rust")
@@ -182,6 +192,7 @@ static func build_plaza(parent: Node3D, pos: Vector3, radius: float = 16.0,
 		var ang := TAU * float(i) / float(lights) + 0.2
 		var base := Vector3(cos(ang) * (radius - 1.9), 0.0, sin(ang) * (radius - 1.9))
 		WB.mesh_node(root, WB.cyl_mesh(0.1, 3.0, 6), base + Vector3(0, 1.5, 0), lamp_mat)
+		WB.static_body(root, Vector3(0.3, 3.0, 0.3), base + Vector3(0, 1.5, 0))
 		var head := WB.mesh_node(root, WB.sphere_mesh(0.26, 6, 4), base + Vector3(0, 3.1, 0),
 			WB.unshaded(Color(1.0, 0.88, 0.62)), 0.0, false)
 		head.name = "LampGlass"
@@ -310,11 +321,14 @@ static func build_park_gate(parent: Node3D, pos: Vector3, yaw: float = 0.0) -> N
 		WB.unshaded(Color(1.0, 0.9, 0.6)), 0.0, false)
 
 	# Билетная стойка и турникет справа.
-	WB.mesh_node(root, WB.cyl_mesh(0.95, 1.15, 10), Vector3(10.2, 0.58, 1.6), white)
+	var ticket_pos := Vector3(10.2, 0.58, 1.6)
+	WB.mesh_node(root, WB.cyl_mesh(0.95, 1.15, 10), ticket_pos, white)
+	WB.static_cylinder_body(root, 0.95, 1.15, ticket_pos)
 	WB.mesh_node(root, WB.cyl_mesh(0.55, 0.1, 10), Vector3(10.2, 1.2, 1.6), red)
 	for i in 3:
-		WB.mesh_node(root, WB.cyl_mesh(0.07, 1.25, 6),
-			Vector3(8.9 + float(i) * 0.55, 0.62, -1.8), red)
+		var turnstile_pos := Vector3(8.9 + float(i) * 0.55, 0.62, -1.8)
+		WB.mesh_node(root, WB.cyl_mesh(0.07, 1.25, 6), turnstile_pos, red)
+		WB.static_body(root, Vector3(0.14, 1.25, 0.14), turnstile_pos)
 
 	# Разметка въезда и два шлагбаума (один опущен, второй поднят).
 	for i in 9:
@@ -327,8 +341,9 @@ static func build_park_gate(parent: Node3D, pos: Vector3, yaw: float = 0.0) -> N
 	# Бетонная стена-ограждение по краям, как у настоящего парка.
 	for side in [-1.0, 1.0]:
 		for i in 4:
-			WB.mesh_node(root, WB.box_mesh(Vector3(3.6, 2.4, 0.5)),
-				Vector3(side * (13.5 + float(i) * 3.7), 1.2, -6.0), concrete)
+			var wall_pos := Vector3(side * (13.5 + float(i) * 3.7), 1.2, -6.0)
+			WB.mesh_node(root, WB.box_mesh(Vector3(3.6, 2.4, 0.5)), wall_pos, concrete)
+			WB.static_body(root, Vector3(3.6, 2.4, 0.5), wall_pos)
 	return root
 
 ## Шлагбаум: тумба и стрела в бело-красную полоску.
@@ -338,6 +353,7 @@ static func _barrier(parent: Node3D, pos: Vector3, angle: float) -> void:
 	parent.add_child(post)
 	WB.mesh_node(post, WB.cyl_mesh(0.24, 1.2, 8), Vector3(0, 0.6, 0),
 		Textures.style("metal_snow"))
+	WB.static_cylinder_body(post, 0.24, 1.2, Vector3(0, 0.6, 0))
 	var arm := WB.mesh_node(post, WB.box_mesh(Vector3(6.6, 0.16, 0.16)),
 		Vector3(0, 1.06, 0), WB.unshaded(Color(0.95, 0.95, 0.92)))
 	for i in 5:
@@ -345,6 +361,9 @@ static func _barrier(parent: Node3D, pos: Vector3, angle: float) -> void:
 			Vector3(-2.7 + float(i) * 1.35, 0, 0), WB.unshaded(Color(0.80, 0.19, 0.15)),
 			0.0, false)
 	arm.rotation.z = angle
+	var arm_body := WB.static_body(post, Vector3(6.6, 0.2, 0.2),
+		Vector3(0, 1.06, 0))
+	arm_body.rotation.z = angle
 
 ## Открытая объёмная надпись: каждая буква собрана из брусков (P, A, R, K).
 ## Никаких шрифтов — только геометрия, поэтому силуэт читается на телефоне.
@@ -441,7 +460,7 @@ static func build_parking_lot(parent: Node3D, pos: Vector3, cols: int = 6,
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	mi.name = "Asphalt"
 	root.add_child(mi)
-	WB.static_body(root, Vector3(w + 2.0, 0.1, d + 2.0), Vector3(0, -0.05, 0))
+	WB.static_body(root, Vector3(w + 2.0, 0.1, d + 2.0), Vector3(0, -0.05, 0), false)
 	# Разметка: линии между местами (MultiMesh, одна draw call).
 	var lines := MultiMesh.new()
 	lines.transform_format = MultiMesh.TRANSFORM_3D

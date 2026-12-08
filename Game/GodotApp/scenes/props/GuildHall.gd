@@ -18,6 +18,7 @@ var _banner: MeshInstance3D
 func _ready() -> void:
 	add_to_group("interactable")
 	add_to_group("guild_hall")
+	WB.mark_build_blocker(self)
 	_build_hall()
 	var timer := Timer.new()
 	timer.wait_time = 1.0

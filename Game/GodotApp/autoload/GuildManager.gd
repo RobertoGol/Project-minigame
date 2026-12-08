@@ -74,7 +74,10 @@ const MEMBERS := [
 ## внутриигрового времени, и первый рейд доступен только по сюжету.
 const DEFENSE_COOLDOWN := 1800.0   # 30 минут
 const DEFENSE_UNLOCK_LEVEL := 2    # гильдия должна дорасти до 2 уровня
+const SQUAD_ORDERS := ["follow", "hold", "passive"]
 
+var squad_orders: Dictionary = {"scribe": "follow"}
+var squad_vitals: Dictionary = {}
 var guild_name: String = "Акиба"
 var level: int = 1
 var xp: int = 0
@@ -209,6 +212,68 @@ func party_member_ids() -> Array[String]:
 		out.append(String(id))
 	return out
 
+func _is_known_member(member_id: String) -> bool:
+	for entry in MEMBERS:
+		if String(entry["id"]) == member_id:
+			return true
+	return false
+
+func _squad_order(member_id: String) -> String:
+	return String(squad_orders.get(member_id, "follow"))
+
+func _squad_vitals(member_id: String) -> Dictionary:
+	var state = squad_vitals.get(member_id, {})
+	return state.duplicate(true) if state is Dictionary else {}
+
+func _record_squad_vitals(member_id: String, hp_ratio: float, is_down: bool) -> void:
+	if member_id != "scribe" and not _is_known_member(member_id):
+		return
+	var down := is_down or hp_ratio <= 0.0
+	squad_vitals[member_id] = {
+		"hp_ratio": 0.0 if down else clampf(hp_ratio, 0.0, 1.0),
+		"down": down,
+	}
+
+## Приказ действует сразу и остаётся сохранённым при переходе между сценами.
+func set_squad_order(member_id: String, order: String) -> bool:
+	if order not in SQUAD_ORDERS:
+		return false
+	if member_id != "scribe" and not _is_known_member(member_id):
+		return false
+	squad_orders[member_id] = order
+	_apply_squad_orders()
+	guild_changed.emit()
+	return true
+
+func _apply_squad_orders() -> void:
+	var tree := Engine.get_main_loop() as SceneTree
+	if tree == null:
+		return
+	for group_name in ["companion", "ally"]:
+		for node in tree.get_nodes_in_group(group_name):
+			if not is_instance_valid(node) or not node.has_method("set_command_mode"):
+				continue
+			var node_id := (
+				String(node.get("squad_id")) if group_name == "companion"
+				else String(node.get("ally_id")))
+			node.call("set_command_mode", _squad_order(node_id))
+
+func _apply_squad_vitals() -> void:
+	var tree := Engine.get_main_loop() as SceneTree
+	if tree == null:
+		return
+	for group_name in ["companion", "ally"]:
+		for node in tree.get_nodes_in_group(group_name):
+			if not is_instance_valid(node) or not node.has_method("restore_squad_vitals"):
+				continue
+			var node_id := (
+				String(node.get("squad_id")) if group_name == "companion"
+				else String(node.get("ally_id")))
+			var vitals := _squad_vitals(node_id)
+			if vitals.is_empty():
+				vitals = {"hp_ratio": 1.0, "down": false}
+			node.call("restore_squad_vitals", vitals)
+
 func has_member(member_id: String) -> bool:
 	return members.has(member_id)
 
@@ -219,7 +284,8 @@ func can_build(id: String) -> bool:
 
 func build(id: String) -> bool:
 	if not can_build(id):
-		GameState.log_msg("Не хватает материалов на «%s»." % String(BUILDINGS.get(id, {}).get("name", id)))
+		var building_name := String(BUILDINGS.get(id, {}).get("name", id))
+		GameState.log_msg("Не хватает материалов на «%s»." % building_name)
 		return false
 	GameState.spend_items(BUILDINGS[id]["cost"])
 	buildings.append(id)
@@ -272,6 +338,8 @@ func to_dict() -> Dictionary:
 		"buildings": buildings.duplicate(), "gold": gold,
 		"last_defense_time": last_defense_time,
 		"defense_unlocked": defense_unlocked,
+		"squad_orders": squad_orders.duplicate(),
+		"squad_vitals": squad_vitals.duplicate(true),
 	}
 
 func from_dict(data: Dictionary) -> void:
@@ -281,6 +349,28 @@ func from_dict(data: Dictionary) -> void:
 	gold = int(float(data.get("gold", 0)))
 	last_defense_time = float(data.get("last_defense_time", -99999.0))
 	defense_unlocked = bool(data.get("defense_unlocked", false))
+	squad_orders = {"scribe": "follow"}
+	var saved_orders = data.get("squad_orders", {})
+	if saved_orders is Dictionary:
+		for member_id in saved_orders.keys():
+			var id := String(member_id)
+			var order := String(saved_orders[member_id])
+			if order in SQUAD_ORDERS and (id == "scribe" or _is_known_member(id)):
+				squad_orders[id] = order
+	squad_vitals.clear()
+	var saved_vitals = data.get("squad_vitals", {})
+	if saved_vitals is Dictionary:
+		for member_id in saved_vitals.keys():
+			var id := String(member_id)
+			var state = saved_vitals[member_id]
+			if (id != "scribe" and not _is_known_member(id)) or not (state is Dictionary):
+				continue
+			var hp_ratio := clampf(float(state.get("hp_ratio", 1.0)), 0.0, 1.0)
+			var is_down := bool(state.get("down", false)) or hp_ratio <= 0.0
+			squad_vitals[id] = {
+				"hp_ratio": 0.0 if is_down else hp_ratio,
+				"down": is_down,
+			}
 	var b = data.get("buildings", [])
 	if b is Array:
 		buildings.clear()
@@ -290,6 +380,8 @@ func from_dict(data: Dictionary) -> void:
 	GameState.guild_name = guild_name
 	GameState.guild_level = level
 	_sync_members()
+	_apply_squad_orders()
+	_apply_squad_vitals()
 	guild_changed.emit()
 
 func reset() -> void:
@@ -300,7 +392,11 @@ func reset() -> void:
 	gold = 0
 	last_defense_time = -99999.0
 	defense_unlocked = false
+	squad_orders = {"scribe": "follow"}
+	squad_vitals.clear()
 	_sync_members()
+	_apply_squad_orders()
+	_apply_squad_vitals()
 	guild_changed.emit()
 
 func summary_line() -> String:

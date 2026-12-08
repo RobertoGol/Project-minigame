@@ -20,6 +20,9 @@ var _geiger_accum: float = 0.0
 
 func _ready() -> void:
 	add_to_group("anomaly")
+	# Зона опасна для строительства, но не должна становиться физической стеной.
+	WB.placement_box(self, Vector3(radius * 2.0, 2.5, radius * 2.0),
+		Vector3(0, 1.25, 0))
 	if get_node_or_null("CollisionShape3D") == null:
 		var cs := CollisionShape3D.new()
 		cs.name = "CollisionShape3D"

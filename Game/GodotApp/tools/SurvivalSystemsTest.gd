@@ -45,6 +45,7 @@ func _initialize() -> void:
 		var built := 0
 		for cell in [Vector2i(2, 0), Vector2i(-2, 1), Vector2i(0, 3)]:
 			builder._ghost_cell = cell
+			builder._placement_checked_cell = cell
 			builder._ghost_valid = true
 			if builder.try_place():
 				built += 1

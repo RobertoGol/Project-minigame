@@ -20,6 +20,8 @@ const WB := preload("res://core/WorldBuilder.gd")
 
 func _ready() -> void:
 	add_to_group("interactable")
+	add_to_group("vehicle")
+	WB.mark_build_blocker(self)
 	_build_visual()
 
 func _build_visual() -> void:

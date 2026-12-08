@@ -15,9 +15,40 @@ const Textures := preload("res://core/Textures.gd")
 const GRASS_TUFTS := 560
 ## Сколько кустов/молодой поросли в слое (одна draw call на батч).
 const BUSH_CLUSTERS := 420
+# Слой 20: только запросы размещения; луч взаимодействия игрока его исключает.
+const BUILD_BLOCKER_LAYER := 1 << 19
 
 static var _mat_cache: Dictionary = {}
 static var _mesh_cache: Dictionary = {}
+static var placement_blockers_enabled: bool = true
+
+static func configure_build_blockers(enabled: bool) -> void:
+	placement_blockers_enabled = enabled
+
+static func mark_build_blocker(body: CollisionObject3D) -> void:
+	if not placement_blockers_enabled:
+		return
+	body.add_to_group("build_blocker")
+	body.collision_layer |= BUILD_BLOCKER_LAYER
+
+static func placement_box(parent: Node, size: Vector3, position: Vector3,
+		rotation_y: float = 0.0) -> StaticBody3D:
+	if not placement_blockers_enabled:
+		return null
+	var body := StaticBody3D.new()
+	body.name = "PlacementBlocker"
+	body.add_to_group("build_blocker")
+	body.collision_layer = BUILD_BLOCKER_LAYER
+	body.collision_mask = 0 # только для запроса, не сталкивается с персонажами
+	body.position = position
+	body.rotation.y = rotation_y
+	var shape := CollisionShape3D.new()
+	var box := BoxShape3D.new()
+	box.size = size
+	shape.shape = box
+	body.add_child(shape)
+	parent.add_child(body)
+	return body
 
 # ---------------------------------------------------------------- материалы
 
@@ -106,12 +137,31 @@ static func mesh_node(parent: Node, mesh: Mesh, position: Vector3,
 	parent.add_child(mi)
 	return mi
 
-static func static_body(parent: Node, size: Vector3, position: Vector3) -> StaticBody3D:
+static func static_body(parent: Node, size: Vector3, position: Vector3,
+		blocks_building: bool = true, rotation_y: float = 0.0) -> StaticBody3D:
 	var body := StaticBody3D.new()
+	if blocks_building:
+		mark_build_blocker(body)
 	body.position = position
+	body.rotation.y = rotation_y
 	var cs := CollisionShape3D.new()
 	var shape := BoxShape3D.new()
 	shape.size = size
+	cs.shape = shape
+	body.add_child(cs)
+	parent.add_child(body)
+	return body
+
+static func static_cylinder_body(parent: Node, radius: float, height: float,
+		position: Vector3, blocks_building: bool = true) -> StaticBody3D:
+	var body := StaticBody3D.new()
+	if blocks_building:
+		mark_build_blocker(body)
+	body.position = position
+	var cs := CollisionShape3D.new()
+	var shape := CylinderShape3D.new()
+	shape.radius = maxf(0.01, radius)
+	shape.height = maxf(0.01, height)
 	cs.shape = shape
 	body.add_child(cs)
 	parent.add_child(body)
@@ -245,6 +295,7 @@ static func build_ground(parent: Node3D, radius: float = 64.0, camp: bool = true
 	# Утоптанная тропа: песок/глина, сильно вытянутый тайл вдоль полосы.
 	path.material_override = tex_mat("sand", 12.0, Color(0.72, 0.66, 0.58), 0.97)
 	parent.add_child(path)
+	placement_box(parent, Vector3(radius * 1.8, 0.12, 4.2), Vector3(0, 0.06, 0))
 
 # ---------------------------------------------------------------- природа
 
@@ -450,6 +501,12 @@ static func _add_pine(parent: Node3D, pos: Vector3, scale: float) -> void:
 		cone.radial_segments = 7
 		mesh_node(tree, cone, Vector3(0, (1.9 + float(i) * 0.9) * scale, 0),
 			mat(Color(0.20, 0.34, 0.22)), 0.0, false)
+	# Ствол физически останавливает персонажей; широкая крона остаётся
+	# только строительным запретом, чтобы постройки не возникали в дереве.
+	static_body(tree, Vector3(0.42 * scale, 2.0 * scale, 0.42 * scale),
+		Vector3(0, 1.0 * scale, 0))
+	placement_box(tree, Vector3(2.2 * scale, 4.8 * scale, 2.2 * scale),
+		Vector3(0, 2.4 * scale, 0))
 
 static func _add_dead_tree(parent: Node3D, pos: Vector3, scale: float) -> void:
 	var tree := Node3D.new()
@@ -461,6 +518,10 @@ static func _add_dead_tree(parent: Node3D, pos: Vector3, scale: float) -> void:
 		var br := mesh_node(tree, cyl_mesh(0.06 * scale, 1.0 * scale),
 			Vector3(0, (1.6 + float(i) * 0.45) * scale, 0), mat(Color(0.26, 0.22, 0.18)))
 		br.rotation = Vector3(0.7, float(i) * 2.1, 0.5)
+	static_body(tree, Vector3(0.38 * scale, 2.8 * scale, 0.38 * scale),
+		Vector3(0, 1.4 * scale, 0))
+	placement_box(tree, Vector3(2.4 * scale, 3.4 * scale, 2.4 * scale),
+		Vector3(0, 1.7 * scale, 0))
 
 # ---------------------------------------------------------------- руины
 
@@ -500,7 +561,7 @@ static func _build_ruin_building(parent: Node3D, pos: Vector3, rot: float, s: fl
 	var h := 3.2 * s
 	# Пол
 	mesh_node(b, box_mesh(Vector3(w, 0.16, d)), Vector3(0, 0.08, 0), floor_mat)
-	static_body(b, Vector3(w, 0.16, d), Vector3(0, 0.08, 0))
+	static_body(b, Vector3(w, 0.16, d), Vector3(0, 0.08, 0), false)
 	# Три стены и одна обрушенная
 	mesh_node(b, box_mesh(Vector3(w, h, 0.22)), Vector3(0, h * 0.5, -d * 0.5), wall_mat)
 	static_body(b, Vector3(w, h, 0.22), Vector3(0, h * 0.5, -d * 0.5))
@@ -541,7 +602,8 @@ static func build_camp(parent: Node3D, rng: RandomNumberGenerator) -> Node3D:
 		var post := mesh_node(camp, box_mesh(Vector3(0.9, 2.2, 0.35)), pos + Vector3(0, 1.1, 0),
 			fence_mat, -ang + PI * 0.5)
 		post.rotation.x = 0.0
-		static_body(camp, Vector3(0.9, 2.2, 0.35), pos + Vector3(0, 1.1, 0))
+		static_body(camp, Vector3(0.9, 2.2, 0.35), pos + Vector3(0, 1.1, 0),
+			true, -ang + PI * 0.5)
 
 	# Ворота Акибы
 	var gate := Node3D.new()
@@ -552,8 +614,10 @@ static func build_camp(parent: Node3D, rng: RandomNumberGenerator) -> Node3D:
 			tex_mat("metal", 2.0, Color(0.42, 0.55, 0.92), 0.42))
 		mesh_node(gate, box_mesh(Vector3(0.8, 0.4, 0.8)), Vector3(side * 2.6, 3.4, 0),
 			unshaded(Color(0.96, 0.76, 0.18)))
+		static_body(gate, Vector3(0.8, 4.0, 0.8), Vector3(side * 2.6, 2.0, 0))
 	mesh_node(gate, box_mesh(Vector3(6.0, 0.7, 0.9)), Vector3(0, 3.9, 0),
 		mat(Color(0.22, 0.32, 0.54), 0.6, 0.35))
+	static_body(gate, Vector3(6.0, 0.7, 0.9), Vector3(0, 3.9, 0))
 
 	# Кострище + свет
 	var fire_pos := Vector3(-4.0, 0, 2.0)
@@ -570,17 +634,21 @@ static func build_camp(parent: Node3D, rng: RandomNumberGenerator) -> Node3D:
 		if p.length() < 3.0:
 			continue
 		if i % 2 == 0:
+			var yaw := rng.randf()
 			mesh_node(camp, box_mesh(Vector3(0.9, 0.8, 0.9)), p,
-			tex_mat("planks", 1.0, Color(1.0, 0.96, 0.9), 0.9), rng.randf())
+			tex_mat("planks", 1.0, Color(1.0, 0.96, 0.9), 0.9), yaw)
+			static_body(camp, Vector3(0.95, 0.85, 0.95), p)
 		else:
 			mesh_node(camp, cyl_mesh(0.42, 0.95), p,
 				tex_mat("metal", 1.5, Color(0.62, 0.78, 0.62), 0.5))
+			static_body(camp, Vector3(0.9, 0.95, 0.9), p)
 
 	# Прожектор на мачте
 	var mast := Node3D.new()
 	mast.position = Vector3(-11.0, 0, -11.0)
 	camp.add_child(mast)
 	mesh_node(mast, cyl_mesh(0.12, 6.0), Vector3(0, 3.0, 0), mat(Color(0.22, 0.22, 0.22)))
+	static_body(mast, Vector3(0.35, 6.0, 0.35), Vector3(0, 3.0, 0))
 	var lamp := OmniLight3D.new()
 	lamp.position = Vector3(0, 6.2, 0)
 	lamp.light_color = Color(1.0, 0.82, 0.55)
@@ -595,6 +663,7 @@ static func _add_fire(parent: Node3D, pos: Vector3) -> void:
 	var fire := Node3D.new()
 	fire.position = pos
 	parent.add_child(fire)
+	placement_box(fire, Vector3(1.8, 0.7, 1.8), Vector3(0, 0.35, 0))
 	for i in 8:
 		var ang := TAU * float(i) / 8.0
 		mesh_node(fire, sphere_mesh(0.20, 5, 3), Vector3(cos(ang) * 0.66, 0.10, sin(ang) * 0.66),
@@ -671,6 +740,7 @@ static func _add_workbench_stand(parent: Node3D, pos: Vector3) -> void:
 	var stand := Node3D.new()
 	stand.position = pos
 	parent.add_child(stand)
+	static_body(stand, Vector3(2.5, 1.2, 1.2), Vector3(0, 0.6, 0))
 	mesh_node(stand, box_mesh(Vector3(2.4, 0.14, 1.1)), Vector3(0, 1.0, 0), mat(Color(0.34, 0.28, 0.20)))
 	for sx in [-1.0, 1.0]:
 		for sz in [-1.0, 1.0]:

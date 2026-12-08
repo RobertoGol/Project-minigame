@@ -8,3 +8,5 @@ build/
 android/
 *.keystore
 *.jks
+*.p12
+*.pfx

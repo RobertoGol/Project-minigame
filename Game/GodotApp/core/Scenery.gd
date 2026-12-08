@@ -149,6 +149,8 @@ static func _place(root: Node3D, kind: String, pos: Vector3, rng: RandomNumberGe
 			var m := Textures.variant("lightwood", seed_value, 1.0, 0.9)
 			var box := WB.mesh_node(root, _crate_mesh(s), pos + Vector3(0, 0.31 * s, 0), m, yaw)
 			box.name = "Crate"
+			WB.static_body(root, Vector3(0.84 * s, 0.68 * s, 0.84 * s),
+				pos + Vector3(0, 0.31 * s, 0), true, yaw)
 			# Обвязка ящика металлической полосой — две детали вместо одной.
 			WB.mesh_node(box, WB.box_mesh(Vector3(0.84 * s, 0.06 * s, 0.84 * s)),
 				Vector3(0, 0.05, 0), Textures.style("metal_rust"), 0.0, false)
@@ -157,6 +159,8 @@ static func _place(root: Node3D, kind: String, pos: Vector3, rng: RandomNumberGe
 			var b := WB.mesh_node(root, _barrel_mesh(s2), pos + Vector3(0, 0.43 * s2, 0),
 				Textures.variant("metal", seed_value, 1.5, 0.55), yaw)
 			b.name = "Barrel"
+			WB.static_body(root, Vector3(0.76 * s2, 0.9 * s2, 0.76 * s2),
+				pos + Vector3(0, 0.43 * s2, 0), true, yaw)
 			WB.mesh_node(b, WB.cyl_mesh(0.37 * s2, 0.05 * s2, 10), Vector3(0, 0.2 * s2, 0),
 				Textures.style("metal_rust"), 0.0, false)
 			WB.mesh_node(b, WB.cyl_mesh(0.37 * s2, 0.05 * s2, 10), Vector3(0, -0.2 * s2, 0),
@@ -167,7 +171,8 @@ static func _place(root: Node3D, kind: String, pos: Vector3, rng: RandomNumberGe
 				var off := Vector3(cos(yaw), 0.0, sin(yaw)) * float(seg) * 0.95
 				WB.mesh_node(root, WB.box_mesh(Vector3(0.86, 1.5, 0.14)),
 					pos + off + Vector3(0, 0.75, 0), fm, yaw)
-			WB.static_body(root, Vector3(2.9, 1.5, 0.4), pos + Vector3(0, 0.75, 0))
+			WB.static_body(root, Vector3(2.9, 1.5, 0.4),
+				pos + Vector3(0, 0.75, 0), true, yaw)
 		"stone":
 			var rock_mesh := WB.sphere_mesh(0.5, 6, 4)
 			var s3 := rng.randf_range(0.45, 1.24)
@@ -176,16 +181,25 @@ static func _place(root: Node3D, kind: String, pos: Vector3, rng: RandomNumberGe
 					s3 * rng.randf_range(0.8, 1.2))),
 				pos + Vector3(0, 0.12, 0))
 			_batch(rock_mesh, Textures.variant("blockstone", seed_value, 1.5, 0.92), xf)
+			# Крупный валун батчится визуально, но получает отдельную простую
+			# форму: не даём проходить сквозь камень и строить поверх него.
+			WB.static_body(root, Vector3(s3, s3 * 0.75, s3),
+				pos + Vector3(0, 0.12, 0), true, yaw)
 		"log":
+			var log_scale := rng.randf_range(0.9, 1.6)
 			var basis := Basis(Vector3.UP, yaw) * Basis(Vector3.FORWARD, PI * 0.5)
-			basis = basis.scaled(Vector3(1, 1, rng.randf_range(0.9, 1.6)))
+			basis = basis.scaled(Vector3(1, 1, log_scale))
 			_batch(WB.cyl_mesh(0.16, 1.0, 8), Textures.style("wood_charred"),
 				Transform3D(basis, pos + Vector3(0, 0.16, 0)))
+			WB.static_body(root, Vector3(log_scale + 0.12, 0.4, 0.4),
+				pos + Vector3(0, 0.16, 0), true, yaw)
 		"stump":
 			var st_sc := rng.randf_range(0.9, 1.4)
 			_batch(_stump_mesh(1.0), Textures.style("wood_charred"),
 				Transform3D(Basis(Vector3.UP, yaw).scaled(Vector3(st_sc, st_sc, st_sc)),
 					pos + Vector3(0, 0.2, 0)))
+			WB.static_body(root, Vector3(0.68 * st_sc, 0.48 * st_sc, 0.68 * st_sc),
+				pos + Vector3(0, 0.2, 0), true, yaw)
 		"bush":
 			var bm := Textures.variant("grass", seed_value, 8.0, 0.95)
 			for i in 3:
@@ -194,6 +208,9 @@ static func _place(root: Node3D, kind: String, pos: Vector3, rng: RandomNumberGe
 				_batch(WB.sphere_mesh(0.5, 6, 4), bm,
 					Transform3D(Basis().scaled(Vector3(bs, bs * 0.7, bs)),
 						pos + off2 + Vector3(0, 0.28, 0)))
+			# Кусты остаются проходимыми, но стройка не должна появляться
+			# внутри заметного кластера листвы.
+			WB.placement_box(root, Vector3(1.8, 0.9, 1.8), pos + Vector3(0, 0.45, 0))
 		"cart":
 			var cm := Textures.style("hull_wood_old")
 			var body := WB.mesh_node(root, WB.box_mesh(Vector3(1.5, 0.4, 2.2)),
@@ -203,7 +220,8 @@ static func _place(root: Node3D, kind: String, pos: Vector3, rng: RandomNumberGe
 				var wheel := WB.mesh_node(body, WB.cyl_mesh(0.42, 0.12, 10),
 					Vector3(side * 0.82, -0.2, 0.55), Textures.style("wood_charred"))
 				wheel.rotation.z = PI * 0.5
-			WB.static_body(root, Vector3(1.6, 1.0, 2.3), pos + Vector3(0, 0.5, 0))
+			WB.static_body(root, Vector3(1.6, 1.0, 2.3),
+				pos + Vector3(0, 0.5, 0), true, yaw)
 		"tent":
 			var tm := Textures.variant("canvas", seed_value, 2.0, 0.95)
 			var tent := WB.mesh_node(root, WB.box_mesh(Vector3(2.2, 0.1, 2.6)),
@@ -218,6 +236,8 @@ static func _place(root: Node3D, kind: String, pos: Vector3, rng: RandomNumberGe
 			WB.static_body(root, Vector3(2.2, 1.2, 2.6), pos + Vector3(0, 0.6, 0))
 		"rack":
 			var rm := Textures.style("camp_pole")
+			WB.static_body(root, Vector3(1.6, 2.0, 0.25),
+				pos + Vector3(0, 1.0, 0), true, yaw)
 			WB.mesh_node(root, WB.cyl_mesh(0.06, 1.9, 6), pos + Vector3(-0.6, 0.95, 0), rm)
 			WB.mesh_node(root, WB.cyl_mesh(0.06, 1.9, 6), pos + Vector3(0.6, 0.95, 0), rm)
 			WB.mesh_node(root, WB.box_mesh(Vector3(1.5, 0.08, 0.08)),
@@ -236,25 +256,32 @@ static func _place(root: Node3D, kind: String, pos: Vector3, rng: RandomNumberGe
 				Textures.variant("leather", seed_value, 2.0, 0.85), yaw, false)
 			sk.name = "Sack"
 			sk.scale = Vector3(0.9, 1.25, 0.9)
+			WB.placement_box(root, Vector3(0.52, 0.68, 0.52), pos + Vector3(0, 0.28, 0), yaw)
 		"bucket":
 			var bk := WB.mesh_node(root, WB.cyl_mesh(0.2, 0.28, 8), pos + Vector3(0, 0.14, 0),
 				Textures.style("metal_rust"), yaw, false)
 			bk.name = "Bucket"
+			WB.placement_box(root, Vector3(0.42, 0.32, 0.42), pos + Vector3(0, 0.16, 0), yaw)
 		"sign":
 			var sm := Textures.style("camp_planks_old")
+			WB.static_body(root, Vector3(0.9, 1.6, 0.2),
+				pos + Vector3(0, 0.8, 0), true, yaw)
 			WB.mesh_node(root, WB.cyl_mesh(0.05, 1.4, 5), pos + Vector3(0, 0.7, 0), sm)
 			WB.mesh_node(root, WB.box_mesh(Vector3(0.7, 0.34, 0.06)),
 				pos + Vector3(0, 1.35, 0), sm, yaw)
 		"post":
 			_batch(WB.box_mesh(Vector3(0.16, 1.1, 0.16)), Textures.style("camp_fence"),
 				Transform3D(Basis(Vector3.UP, yaw), pos + Vector3(0, 0.55, 0)))
+			WB.placement_box(root, Vector3(0.24, 1.1, 0.24),
+				pos + Vector3(0, 0.55, 0), yaw)
 		"wall_chunk":
 			var wc := WB.mesh_node(root, WB.box_mesh(Vector3(
 				rng.randf_range(1.0, 2.4), rng.randf_range(0.5, 1.6),
 				rng.randf_range(0.3, 0.5))), pos + Vector3(0, 0.4, 0),
 				Textures.style("block_wall_moss"), yaw)
 			wc.name = "WallChunk"
-			WB.static_body(root, Vector3(1.6, 1.2, 0.5), pos + Vector3(0, 0.6, 0))
+			WB.static_body(root, Vector3(1.6, 1.2, 0.5),
+				pos + Vector3(0, 0.6, 0), true, yaw)
 
 # ------------------------------------------------------------------ вода/лава/снег
 
@@ -293,8 +320,9 @@ static func build_pond(parent: Node3D, pos: Vector3, radius: float = 5.0) -> Nod
 	water.name = "Water"
 	water.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	root.add_child(water)
-	# Коллизия-«дно»: в пруд нельзя провалиться, но и пройти по воде нельзя.
-	WB.static_body(root, Vector3(radius * 1.9, 0.08, radius * 1.9), Vector3(0, 0.04, 0))
+	# Круглая низкая плита совпадает с уровнем воды: игрок может пересечь
+	# мелкий пруд, но строительство за его видимую кромку не уходит.
+	WB.static_cylinder_body(root, radius * 0.95, 0.08, Vector3(0, 0.04, 0))
 	return root
 
 ## Разлив лавы: светящаяся поверхность + точечный свет, чтобы подсвечивала

@@ -14,6 +14,7 @@ signal camera_mode_changed(first_person: bool)
 
 const WB := preload("res://core/WorldBuilder.gd")
 const WeaponModels := preload("res://core/WeaponModels.gd")
+const INTERACTION_COLLISION_MASK := 0xFFFFFFFF ^ WB.BUILD_BLOCKER_LAYER
 
 @export var walk_speed: float = 5.0
 @export var run_speed: float = 8.6
@@ -57,6 +58,7 @@ var interact_target: Node3D = null
 
 func _ready() -> void:
 	add_to_group("player")
+	WB.mark_build_blocker(self)
 	motion_mode = CharacterBody3D.MOTION_MODE_GROUNDED
 	floor_snap_length = 0.4
 	_build_rig()
@@ -215,7 +217,7 @@ func _build_camera() -> void:
 	interact_ray = RayCast3D.new()
 	interact_ray.name = "InteractRay"
 	interact_ray.target_position = Vector3(0, 0, -4.0)
-	interact_ray.collision_mask = 0xFFFFFFFF
+	interact_ray.collision_mask = INTERACTION_COLLISION_MASK
 	interact_ray.collide_with_areas = true
 	interact_ray.enabled = true
 	camera.add_child(interact_ray)
