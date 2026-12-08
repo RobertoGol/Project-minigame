@@ -58,8 +58,9 @@ func _ready() -> void:
 	enemy.position = Vector3(40.0, 0.2, 40.0)
 	camp.add_child(enemy)
 	await get_tree().process_frame
-	print("[GameplayTest] probe=%s trace=%s hp=%.1f" % [
-		String(enemy.get_script().resource_path), str(enemy.is_in_group("gameplay_test_trace")),
+	print("[GameplayTest] probe=%s name=%s trace=%s hp=%.1f" % [
+		String(enemy.get_script().resource_path), String(enemy.name),
+		str(enemy.is_in_group("gameplay_test_trace")),
 		float(enemy.get("hp"))])
 	var scrap_before := int(GameState.inventory["scrap"])
 	var xp_before := GameState.xp

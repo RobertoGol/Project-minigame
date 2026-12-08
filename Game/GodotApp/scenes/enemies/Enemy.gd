@@ -246,6 +246,8 @@ func _weakness_mult(damage_type: String) -> float:
 
 func take_damage(amount: float, part: String = "torso", aggro_gain: float = 20.0,
 		damage_type: String = "physical") -> void:
+	if name == "GameplayKillProbe":
+		print("[GameplayTest] take_damage entered: hp=%.1f part=%s" % [hp, part])
 	if hp <= 0.0 or is_queued_for_deletion():
 		return
 	var dmg := amount * _weakness_mult(damage_type)
