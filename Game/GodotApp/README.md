@@ -205,22 +205,55 @@ godot --path Game/GodotApp
 
 ## Сборка .aab / .apk для Android 16
 
-Самый короткий путь — скрипт (он сам прогоняет тесты и правит `targetSdk`):
+Самый короткий путь — скрипт (он прогоняет системные тесты перед экспортом):
 
 ```bash
-GODOT=/путь/к/godot ./tools/build_android.sh apk   # .apk для теста на телефоне
-GODOT=/путь/к/godot ./tools/build_android.sh aab   # .aab для Google Play / RuStore
+GODOT=/путь/к/godot ./tools/build_android.sh apk   # debug APK для установки/проверки на телефоне
 ./tools/build_android.sh test                      # FullSystemTest + проверка Vault76Start
 ```
+
+Debug APK подписывается локальным debug-ключом Godot — этого достаточно для
+первой установки и тестирования вне магазина. Android всё равно может показать
+подтверждение установки неизвестного приложения; подпись не отключает Play Protect
+и не гарантирует отсутствие предупреждений при sideload.
+
+Для APK/AAB с постоянной release-подписью сначала создайте собственный keystore
+и **сохраните резервную копию ключа и пароля вне репозитория**. Один и тот же ключ
+нужен для обновления уже установленного release-приложения; потерянный ключ нельзя
+восстановить из APK. Передавать его в чат или коммитить в Git нельзя.
+
+```bash
+mkdir -p "$HOME/signing"
+keytool -genkeypair -v -keystore "$HOME/signing/akiba-release.keystore" \
+  -alias akiba -keyalg RSA -keysize 2048 -validity 10000
+```
+
+Скрипт принимает секреты только из переменных текущего shell, временно добавляет
+их в параметры экспорта и восстанавливает `export_presets.cfg` после завершения:
+
+```bash
+export ANDROID_KEYSTORE="$HOME/signing/akiba-release.keystore"
+read -r -p "Key alias: " ANDROID_KEY_ALIAS
+read -r -s -p "Keystore password: " ANDROID_KEYSTORE_PASSWORD; echo
+export ANDROID_KEY_ALIAS ANDROID_KEYSTORE_PASSWORD
+./tools/build_android.sh release-apk  # подписанный APK для телефона
+./tools/build_android.sh aab          # подписанный AAB для магазина
+unset ANDROID_KEYSTORE ANDROID_KEY_ALIAS ANDROID_KEYSTORE_PASSWORD
+```
+
+`release-apk` и `aab` остановятся, если ключ или пароль не заданы либо файл
+keystore не найден; скрипт не подменяет release-подпись debug-ключом. При смене
+компьютера или загрузке чистой копии настройте переменные снова. Не сохраняйте
+пароль в командной истории.
 
 Вручную:
 
 1. `Project → Install Android Build Template…` (для Godot 4.7.2).
-2. Настройки экспорта уже в `export_presets.cfg`: `target_sdk=36`, `min_sdk=24`,
-   только `arm64-v8a`, пакет `com.appalachia.ashfall`, landscape.
-3. `Project → Export → Android → Export Project` → `build/appalachia.aab`.
-4. Для магазина: подпишите release-keystore, загрузите `.aab` в Google Play / RuStore.
-5. Быстрая установка на телефон: **Remote Deploy** (иконка Android в редакторе).
+2. Настройки экспорта в `export_presets.cfg`: `target_sdk=36`, `min_sdk=24`,
+   только `arm64-v8a`, пакет `com.akiba.edgeofland`, landscape.
+3. `Project → Export → Android → Export Project`; для публикации выберите release
+   keystore. Не распространяйте debug APK как магазинную сборку.
+4. Для первой установки на телефон можно использовать debug APK или **Remote Deploy**.
 
 Если параметры проекта нужно пересоздать: `SetupProject.gd` (см. ниже) —
 он заново прописывает рендерер, физику, автозагрузки и раскладку ввода.
