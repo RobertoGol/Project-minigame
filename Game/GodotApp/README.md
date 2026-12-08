@@ -288,9 +288,9 @@ F5/F9 — быстрые сохранение/загрузка, Esc — пауз
 ## Тесты и инструменты
 
 ```bash
-godot --headless --path . --script res://tools/FullSystemTest.gd   # всё: настройки, компиляция, логика
+godot --headless --path . res://tools/FullSystemTest.tscn   # всё: настройки, компиляция, логика
 godot --headless --path . --script res://tools/GameplayTest.gd     # бой, лут, крафт, V.A.T.S., транспорт, оборона, сейвы
-godot --headless --path . --script res://tools/Vault76StartTest.gd # выход, спавны, NPC, события и безопасность старта
+godot --headless --path . res://tools/Vault76StartTest.tscn # выход, спавны, NPC, события и безопасность старта
 godot --headless --path . --script res://tools/SurvivalSystemsTest.gd  # стройка, задания, аномалии, напарник, мета-сейвы
 godot --headless --path . --script res://tools/UiFlowTest.gd       # меню → персонаж → лагерь → все экраны HUD
 godot --headless --path . --script res://tools/WalkthroughTest.gd  # ходьба, прыжок, бой, V.A.T.S., оборона, руины с боссом

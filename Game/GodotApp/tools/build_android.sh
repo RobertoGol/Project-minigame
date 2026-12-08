@@ -58,9 +58,9 @@ info "Godot $GODOT_VERSION"
 case "$TARGET" in
 	test)
 		info "Запуск FullSystemTest..."
-		"$GODOT" --headless --path . --script res://tools/FullSystemTest.gd
+		"$GODOT" --headless --path . res://tools/FullSystemTest.tscn
 		info "Проверка стартовой локации Vault 76..."
-		"$GODOT" --headless --path . --script res://tools/Vault76StartTest.gd
+		"$GODOT" --headless --path . res://tools/Vault76StartTest.tscn
 		exit 0
 		;;
 	apk|release-apk|aab) ;;
@@ -95,9 +95,9 @@ fi
 
 # Всегда проверяем обе системные тестовые сцены до экспорта.
 info "Проверка систем перед сборкой..."
-"$GODOT" --headless --path . --script res://tools/FullSystemTest.gd \
+"$GODOT" --headless --path . res://tools/FullSystemTest.tscn \
 	|| fail "FullSystemTest вернул ошибки — экспорт остановлен."
-"$GODOT" --headless --path . --script res://tools/Vault76StartTest.gd \
+"$GODOT" --headless --path . res://tools/Vault76StartTest.tscn \
 	|| fail "Vault76StartTest вернул ошибки — экспорт остановлен."
 
 # Экспортный пресет хранится как AAB для публикации; временно переключаем

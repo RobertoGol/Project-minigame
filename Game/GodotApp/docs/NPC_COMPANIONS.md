@@ -62,5 +62,5 @@
 из состояния гильдии. Запускать в Godot 4 из каталога приложения:
 
 ```sh
-godot --headless --path . --script res://tools/Vault76StartTest.gd
+godot --headless --path . res://tools/Vault76StartTest.tscn
 ```
