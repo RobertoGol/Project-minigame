@@ -332,10 +332,16 @@ func _scenery_total(plan: Dictionary) -> int:
 func _scenery_collision_counts(root: Node) -> Vector2i:
 	var counts := Vector2i.ZERO
 	for child in root.get_children():
-		if child is StaticBody3D and child.get_node_or_null("CollisionShape3D") != null:
-			counts.x += 1
-		if child.name == "PlacementBlocker":
-			counts.y += 1
+		if child is StaticBody3D:
+			var has_shape := false
+			for body_child in child.get_children():
+				if body_child is CollisionShape3D and body_child.shape != null:
+					has_shape = true
+					break
+			if has_shape and child.collision_mask != 0:
+				counts.x += 1
+			elif has_shape and child.is_in_group("build_blocker"):
+				counts.y += 1
 		counts += _scenery_collision_counts(child)
 	return counts
 
