@@ -53,11 +53,14 @@ func _ready() -> void:
 	var enemy_script: Script = load("res://scenes/enemies/Enemy.gd")
 	var enemy: Node3D = enemy_script.new() as Node3D
 	enemy.set("enemy_id", "scorched")
-	enemy.set_meta("_gameplay_test_trace", true)
+	enemy.set_meta("gameplay_test_trace", true)
 	enemy.name = "GameplayKillProbe"
 	enemy.position = Vector3(40.0, 0.2, 40.0)
 	camp.add_child(enemy)
 	await get_tree().process_frame
+	print("[GameplayTest] probe=%s trace=%s hp=%.1f" % [
+		String(enemy.get_script().resource_path), str(enemy.get_meta("gameplay_test_trace", false)),
+		float(enemy.get("hp"))])
 	var scrap_before := int(GameState.inventory["scrap"])
 	var xp_before := GameState.xp
 	var defeats_before := GameState.enemies_defeated
