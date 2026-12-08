@@ -4,7 +4,7 @@ extends Node
 ## стабильна (нет ошибок NaN, игрок на земле, враги двигаются к цели),
 ## затем бой с боссом, оборона базы, смена сцены на руины и обратно.
 ##
-## Запуск: godot --headless --path . res://tools/WalkthroughTest.tscn
+## Запуск из каталога проекта: ./tools/run_tests.sh walkthrough
 
 var failures: int = 0
 
@@ -64,12 +64,18 @@ func _ready() -> void:
 			"delta=%.2f" % enemy.global_position.distance_to(e_start))
 
 	# Бой: навык по области и обычная атака
-	GameState.mp = 100.0
+	GameState.mp = GameState.max_mp
 	GameState.inventory["ammo"] = 50
+	var skill_mp_before := GameState.mp
 	player._use_skill(2)
+	_check("Классовый навык расходует MP", GameState.mp < skill_mp_before,
+		"MP %.1f -> %.1f" % [skill_mp_before, GameState.mp])
+	player.attack_cd = 0.0
+	var attack_ammo_before := int(GameState.inventory["ammo"])
 	player.attack()
 	await get_tree().process_frame
-	_check("Навык и атака не падают", true)
+	_check("Обычная атака выполняется", player.attack_cd > 0.0
+		or int(GameState.inventory["ammo"]) < attack_ammo_before)
 
 	# V.A.T.S. по ближайшему
 	var target: Node3D = null
@@ -78,29 +84,40 @@ func _ready() -> void:
 			target = e
 			break
 	if target:
+		GameState.ap = GameState.max_ap
+		GameState.inventory["ammo"] = 50
+		var vats_ammo_before := int(GameState.inventory["ammo"])
 		VatsManager.toggle_vats(target)
+		var vats_activated := VatsManager.is_active
 		VatsManager.execute_shot(player.global_position)
 		VatsManager.toggle_vats(null)
-		_check("V.A.T.S. выстрел выполнен", true)
+		_check("V.A.T.S. активируется и расходует патрон/AP",
+			vats_activated and int(GameState.inventory["ammo"]) == vats_ammo_before - 1
+			and GameState.ap < GameState.max_ap)
+	else:
+		_check("V.A.T.S. находит цель", false, "врагов нет")
 
-	# Оборона базы: 3 волны (запуск вручную — событие редкое)
+	# Оборона базы: стартуем рейд вручную и проверяем завершение всех волн.
 	var core = get_tree().get_first_node_in_group("camp_core")
-	if core:
+	var defense_director = get_tree().get_first_node_in_group("camp_defense")
+	_check("Ядро и директор обороны существуют", core != null and defense_director != null)
+	var defense_finished := false
+	var defense_waited := 0.0
+	if core != null and defense_director != null and defense_director.has_method("start_defense"):
 		GameState.inventory["scrap"] = 10
 		GuildManager.unlock_defense()
-		var director_node = get_tree().get_first_node_in_group("camp_defense")
-		if director_node and director_node.has_method("start_defense"):
-			director_node.start_defense(player)
+		defense_director.start_defense(player)
 		await get_tree().process_frame
-		var director = get_tree().get_first_node_in_group("camp_defense")
-		_check("Волны обороны запущены", director != null and director.is_defense_active())
-		for _wave in 3:
-			await get_tree().create_timer(0.2).timeout
-			for e in get_tree().get_nodes_in_group("enemies"):
-				if is_instance_valid(e):
-					e.take_damage(9999.0, "torso")
-			await get_tree().create_timer(0.3).timeout
-		_check("Оборона завершается без ошибок", true)
+		_check("Оборона запускает волну", defense_director.is_defense_active())
+		while defense_director.is_defense_active() and defense_waited < 12.0:
+			for wave_enemy in get_tree().get_nodes_in_group("enemies"):
+				if is_instance_valid(wave_enemy):
+					wave_enemy.take_damage(9999.0, "torso")
+			await get_tree().create_timer(0.1).timeout
+			defense_waited += 0.1
+		defense_finished = not defense_director.is_defense_active()
+	_check("Оборона завершает все три волны", defense_finished,
+		"время ожидания %.1f с" % defense_waited)
 
 	# Руины с боссом
 	camp.queue_free()

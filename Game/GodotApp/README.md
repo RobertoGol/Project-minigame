@@ -209,7 +209,7 @@ godot --path Game/GodotApp
 
 ```bash
 GODOT=/путь/к/godot ./tools/build_android.sh apk   # debug APK для установки/проверки на телефоне
-./tools/build_android.sh test                      # FullSystemTest + проверка Vault76Start
+./tools/build_android.sh test                      # все тестовые сценарии
 ```
 
 Debug APK подписывается локальным debug-ключом Godot — этого достаточно для
@@ -288,17 +288,22 @@ F5/F9 — быстрые сохранение/загрузка, Esc — пауз
 ## Тесты и инструменты
 
 ```bash
-godot --headless --path . res://tools/FullSystemTest.tscn   # всё: настройки, компиляция, логика
-godot --headless --path . res://tools/GameplayTest.tscn     # бой, лут, крафт, V.A.T.S., транспорт, оборона, сейвы
-godot --headless --path . res://tools/Vault76StartTest.tscn # выход, спавны, NPC, события и безопасность старта
-godot --headless --path . res://tools/SurvivalSystemsTest.tscn  # стройка, задания, аномалии, напарник, мета-сейвы
-godot --headless --path . res://tools/UiFlowTest.tscn       # меню → персонаж → лагерь → все экраны HUD
-godot --headless --path . res://tools/WalkthroughTest.tscn  # ходьба, прыжок, бой, V.A.T.S., оборона, руины с боссом
-godot --headless --path . --script res://tools/SetupProject.gd     # перезаписать project.godot
+./tools/run_tests.sh all          # все 6 системных, игровых и UI сценариев
+./tools/run_tests.sh pre-export   # проверки, обязательные перед Android-экспортом
+./tools/run_tests.sh full         # только полный системный тест
+./tools/run_tests.sh ui           # только UI-поток
+./tools/build_android.sh test     # полный набор перед сборкой
 ```
 
-`FullSystemTest.gd` выводит отчёт `[PASS]/[FAIL]` и код возврата: `0` — проект
-готов к экспорту, `1` — есть ошибки.
+Тестовый runner создаёт временную копию проекта с отдельным `user://`, чтобы
+тестовые сохранения и профиль не затрагивали данные обычной игры. Каждый runner
+выводит `[PASS]/[FAIL]` и возвращает код `0` при успехе или `1` при ошибке.
+
+Перезаписать настройки проекта можно отдельно:
+
+```bash
+godot --headless --path . --script res://tools/SetupProject.gd
+```
 
 ---
 

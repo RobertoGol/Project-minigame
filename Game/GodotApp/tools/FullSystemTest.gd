@@ -5,7 +5,7 @@ extends Node
 ## действия ввода и логику систем (выживание, фракции, профессии, кодекс,
 ## V.A.T.S., сохранения).
 ##
-## Запуск: godot --headless --path . res://tools/FullSystemTest.tscn
+## Запуск из каталога проекта: ./tools/run_tests.sh full
 
 var passed: int = 0
 var failed: int = 0

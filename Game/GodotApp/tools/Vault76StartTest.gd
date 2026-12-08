@@ -4,7 +4,7 @@ const EnemyScript := preload("res://scenes/enemies/Enemy.gd")
 
 ## Smoke-тест стартового маршрута: загрузка, безопасный выход, NPC, верстак,
 ## точка снабжения и удалённая радиационная зона.
-## Запуск: godot --headless --path . res://tools/Vault76StartTest.tscn
+## Запуск из каталога проекта: ./tools/run_tests.sh vault
 
 var failures := 0
 

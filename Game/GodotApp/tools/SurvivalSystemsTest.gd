@@ -3,7 +3,7 @@ extends Node
 ## Тест новых систем: строительство C.A.M.P., квесты, аномалии, напарник,
 ## сохранение мета-прогресса (фракции/кодекс/задания).
 ##
-## Запуск: godot --headless --path . res://tools/SurvivalSystemsTest.tscn
+## Запуск из каталога проекта: ./tools/run_tests.sh survival
 
 var failures: int = 0
 

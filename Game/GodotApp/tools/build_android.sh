@@ -57,10 +57,8 @@ info "Godot $GODOT_VERSION"
 
 case "$TARGET" in
 	test)
-		info "Запуск FullSystemTest..."
-		"$GODOT" --headless --path . res://tools/FullSystemTest.tscn
-		info "Проверка стартовой локации Vault 76..."
-		"$GODOT" --headless --path . res://tools/Vault76StartTest.tscn
+		info "Запуск полного набора тестов в изолированном user://..."
+		GODOT="$GODOT" ./tools/run_tests.sh all
 		exit 0
 		;;
 	apk|release-apk|aab) ;;
@@ -93,12 +91,11 @@ if [ "$TARGET" != "apk" ]; then
 	export ANDROID_KEYSTORE
 fi
 
-# Всегда проверяем обе системные тестовые сцены до экспорта.
+# Проверяем системные тесты в копии с отдельным user://; пользовательские
+# профили и сохранения не меняются даже при запуске тестов перед экспортом.
 info "Проверка систем перед сборкой..."
-"$GODOT" --headless --path . res://tools/FullSystemTest.tscn \
-	|| fail "FullSystemTest вернул ошибки — экспорт остановлен."
-"$GODOT" --headless --path . res://tools/Vault76StartTest.tscn \
-	|| fail "Vault76StartTest вернул ошибки — экспорт остановлен."
+GODOT="$GODOT" ./tools/run_tests.sh pre-export \
+	|| fail "Системные тесты вернули ошибки — экспорт остановлен."
 
 # Экспортный пресет хранится как AAB для публикации; временно переключаем
 # его на APK для телефонного теста. Исходный tracked preset всегда восстанавливается.

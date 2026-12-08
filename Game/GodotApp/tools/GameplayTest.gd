@@ -4,7 +4,7 @@ extends Node
 ## враги, лут, крафт, V.A.T.S., лечение, выживание, транспорт, оборона базы,
 ## сохранение/загрузка.
 ##
-## Запуск: godot --headless --path . res://tools/GameplayTest.tscn
+## Запуск из каталога проекта: ./tools/run_tests.sh gameplay
 
 var failures: int = 0
 

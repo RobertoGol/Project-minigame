@@ -4,7 +4,7 @@ extends Node
 ## все экраны паузы -> закрытие. Проверяет, что ни один экран не падает
 ## и что игра возвращается из паузы.
 ##
-## Запуск: godot --headless --path . res://tools/UiFlowTest.tscn
+## Запуск из каталога проекта: ./tools/run_tests.sh ui
 
 var failures: int = 0
 
@@ -16,6 +16,7 @@ func _check(label: String, condition: bool, detail: String = "") -> void:
 		print("  [FAIL] ", label, " ", detail)
 
 func _ready() -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS
 	await get_tree().process_frame
 
 	print("=== UI FLOW TEST ===")
@@ -107,11 +108,17 @@ func _ready() -> void:
 
 	# Атака и навык
 	GameState.inventory["ammo"] = 10
+	player.attack_cd = 0.0
+	var ammo_before_attack := int(GameState.inventory["ammo"])
 	player.attack()
 	await get_tree().process_frame
-	_check("Атака сработала (патрон потрачен)", int(GameState.inventory["ammo"]) <= 10)
+	_check("Атака обработана", player.attack_cd > 0.0
+		or int(GameState.inventory["ammo"]) < ammo_before_attack)
+	GameState.mp = GameState.max_mp
+	var skill_mp_before := GameState.mp
 	player._use_skill(1)
-	_check("Навык класса применён", true)
+	_check("Навык класса расходует MP", GameState.mp < skill_mp_before,
+		"MP %.1f -> %.1f" % [skill_mp_before, GameState.mp])
 
 	_finish()
 
