@@ -59,6 +59,7 @@ const HIT_COLOR := {
 }
 
 func _ready() -> void:
+	WB.mark_build_blocker(self)
 	add_to_group("enemies")
 	# Сложность применяется до построения тела: HP/урон масштабируются один раз.
 	max_hp *= DifficultyManager.enemy_hp_mult()
@@ -170,6 +171,37 @@ func _build_body() -> void:
 				WB.mesh_node(_body, WB.box_mesh(Vector3(0.36, 1.3, 0.36)), Vector3(side * 0.42, 0.7, 0), WB.mat(tint.darkened(0.3)))
 				WB.mesh_node(_body, WB.box_mesh(Vector3(0.3, 1.2, 0.3)), Vector3(side * 0.95, 1.7, 0), WB.mat(tint.darkened(0.25)))
 			WB.mesh_node(_body, WB.cyl_mesh(0.12, 1.6, 6), Vector3(1.1, 2.4, 0.2), WB.mat(Color(0.25, 0.25, 0.25), 0.7, 0.4))
+
+	# CharacterBody3D без CollisionShape3D проходит сквозь мир и не участвует
+	# в запросах попадания. Размеры ниже охватывают торс, но не оружие/крылья.
+	var radius := 0.32
+	var height := 1.7
+	match enemy_id:
+		"hound":
+			radius = 0.34
+			height = 1.0
+		"supermutant":
+			radius = 0.56
+			height = 2.2
+		"golem":
+			radius = 0.66
+			height = 2.5
+		"griffin":
+			radius = 0.48
+			height = 1.5
+		"behemoth":
+			radius = 0.9
+			height = 3.2
+	var body_scale := maxf(0.1, scale_mult)
+	var collision := CollisionShape3D.new()
+	collision.name = "CollisionShape3D"
+	var capsule := CapsuleShape3D.new()
+	capsule.radius = radius * body_scale
+	capsule.height = maxf(height * body_scale, capsule.radius * 2.0)
+	collision.shape = capsule
+	var hover_offset := _hover * body_scale if enemy_id == "griffin" else 0.0
+	collision.position = Vector3(0, height * body_scale * 0.5 + hover_offset, 0)
+	add_child(collision)
 
 func add_aggro(amount: float) -> void:
 	aggro = maxf(0.0, aggro + amount)
@@ -307,11 +339,7 @@ func _physics_process(delta: float) -> void:
 	_comp_check -= delta
 	if _comp_check <= 0.0:
 		_comp_check = 0.25
-		_companion = REG.node3d(get_tree(), "companion")
-		# Союзники-танки перетягивают агро не хуже напарника.
-		var ally := _closest_ally()
-		if ally != null and (_companion == null or not is_instance_valid(_companion)):
-			_companion = ally
+		_companion = _find_intercept_target()
 	if aggro > 0.0 and not hidden:
 		# Напарник перехватывает агро, если он ближе и жив.
 		var companion := _companion
@@ -380,11 +408,25 @@ func _tick_status_effects(delta: float) -> void:
 			_die()
 
 ## Ближайший живой союзник из отряда в радиусе 7 м.
+func _find_intercept_target() -> Node3D:
+	var target := REG.node3d(get_tree(), "companion")
+	var ally := _closest_ally()
+	if ally == null:
+		return target
+	if (target == null or not is_instance_valid(target) or target.is_queued_for_deletion()
+			or bool(target.get("down"))
+			or not bool(target.get("visible"))):
+		return ally
+	var ally_distance := global_position.distance_squared_to(ally.global_position)
+	var target_distance := global_position.distance_squared_to(target.global_position)
+	return ally if ally_distance < target_distance else target
+
 func _closest_ally() -> Node3D:
 	var best: Node3D = null
 	var best_d := 7.0
 	for a in get_tree().get_nodes_in_group("ally"):
-		if not is_instance_valid(a) or bool(a.get("down")) or not bool(a.get("visible")):
+		if (not is_instance_valid(a) or a.is_queued_for_deletion()
+				or bool(a.get("down")) or not bool(a.get("visible"))):
 			continue
 		var d := global_position.distance_to((a as Node3D).global_position)
 		if d < best_d:

@@ -11,6 +11,7 @@ const WB := preload("res://core/WorldBuilder.gd")
 
 func _ready() -> void:
 	add_to_group("interactable")
+	WB.placement_box(self, Vector3(0.65, 0.65, 0.65), Vector3(0, -0.1, 0))
 	if get_node_or_null("CollisionShape3D") == null:
 		var cs := CollisionShape3D.new()
 		cs.name = "CollisionShape3D"

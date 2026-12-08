@@ -29,6 +29,7 @@ const WB := preload("res://core/WorldBuilder.gd")
 
 func _ready() -> void:
 	add_to_group("interactable")
+	WB.mark_build_blocker(self)
 	# Навесной фонарь на стойке: виден издалека и подсвечивает зону крафта.
 	var bulb := MeshInstance3D.new()
 	var mesh := SphereMesh.new()

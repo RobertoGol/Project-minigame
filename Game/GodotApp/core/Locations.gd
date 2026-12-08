@@ -45,6 +45,11 @@ static func build_autumn_grove(parent: Node3D, rng: RandomNumberGenerator,
 			p + Vector3(0, h + crown_r * 0.55, 0))
 		crowns.set_instance_transform(i, crown_xf)
 		crowns.set_instance_color(i, autumn_colors[rng.randi_range(0, autumn_colors.size() - 1)])
+		var blocker_size := Vector3(crown_r * 2.4, h + crown_r * 1.5, crown_r * 2.4)
+		WB.placement_box(root, blocker_size, p + Vector3(0, blocker_size.y * 0.5, 0))
+		# У батченного ствола нет собственной коллизии: отдельный узкий
+		# физический бокс, не дублирующий строительный запрет кроны.
+		WB.static_body(root, Vector3(0.28, h, 0.28), p + Vector3(0, h * 0.5, 0), false)
 	var trunk_node := MultiMeshInstance3D.new()
 	trunk_node.name = "Trunks"
 	trunk_node.multimesh = trunks
@@ -172,8 +177,10 @@ static func build_park_entrance(parent: Node3D, rng: RandomNumberGenerator) -> N
 	# Подъездная дорога от врат к парковке и дальше к горизонту.
 	WB.mesh_node(root, WB.box_mesh(Vector3(9.0, 0.06, 26.0)), Vector3(0, 0.08, 20.0),
 		Textures.style("ground_waste", 3.0), 0.0, false)
+	WB.placement_box(root, Vector3(9.0, 0.12, 26.0), Vector3(0, 0.08, 20.0))
 	WB.mesh_node(root, WB.box_mesh(Vector3(7.0, 0.05, 22.0)), Vector3(0, 0.07, -8.0),
 		Textures.style("ground_waste", 3.0), 0.0, false)
+	WB.placement_box(root, Vector3(7.0, 0.12, 22.0), Vector3(0, 0.07, -8.0))
 	# Обочины: редкие столбики и кучи гравия.
 	for i in 6:
 		var side := -1.0 if i % 2 == 0 else 1.0
@@ -200,6 +207,7 @@ static func build_roadside_stop(parent: Node3D, rng: RandomNumberGenerator) -> N
 	var road_len := 76.0
 	WB.mesh_node(root, WB.box_mesh(Vector3(9.0, 0.06, road_len)), Vector3(0, 0.05, 0),
 		Textures.style("ground_waste", 3.0), 0.0, false)
+	WB.placement_box(root, Vector3(9.0, 0.12, road_len), Vector3(0, 0.05, 0))
 	for i in 26:
 		WB.mesh_node(root, WB.box_mesh(Vector3(0.34, 0.04, 1.4)),
 			Vector3(0, 0.12, -road_len * 0.5 + 1.6 + float(i) * 2.9),
@@ -283,8 +291,16 @@ static func build_vault76_start(parent: Node3D, rng: RandomNumberGenerator) -> N
 		Textures.style("block_wall", 3.0))
 	cliff.scale = Vector3(17.0, 8.0, 7.0)
 	cliff.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	# Скала и облицовка — закрытая физическая граница убежища: игрок не должен
+	# проходить сквозь огромный меш и дверь только потому, что это декорация.
+	var cliff_body := WB.static_body(root, Vector3(30.0, 13.0, 12.0),
+		Vector3(0.0, 5.0, -40.0))
+	cliff_body.name = "VaultCliffCollision"
 	WB.mesh_node(root, WB.box_mesh(Vector3(13.0, 9.0, 1.2)), Vector3(0, 4.5, -33.0),
 		Textures.style("ruin_floor"))
+	var door_body := WB.static_body(root, Vector3(13.0, 9.0, 1.2),
+		Vector3(0.0, 4.5, -33.0))
+	door_body.name = "VaultDoorCollision"
 	var vault_ring := WB.mesh_node(root, WB.cyl_mesh(3.7, 0.7, 32), Vector3(0, 4.5, -32.0),
 		WB.mat(Color(0.26, 0.32, 0.35), 0.75, 0.45))
 	vault_ring.rotation.x = PI * 0.5

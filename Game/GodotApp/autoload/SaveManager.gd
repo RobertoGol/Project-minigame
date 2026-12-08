@@ -53,7 +53,12 @@ func load_from_slot(slot: int = 0) -> bool:
 		GameState.log_msg("Файл сохранения повреждён.")
 		emit_signal("load_finished", slot, false)
 		return false
-	var data: Dictionary = parsed.get("character", {})
+	var raw_character = parsed.get("character", null)
+	if not (raw_character is Dictionary):
+		GameState.log_msg("Файл сохранения повреждён.")
+		emit_signal("load_finished", slot, false)
+		return false
+	var data: Dictionary = raw_character
 	# Мета-прогресс (фракции/кодекс/профессии/задания) — часть того же файла.
 	GameState.apply_character_data(data)
 	_restore_camp()
@@ -66,6 +71,12 @@ func _restore_camp() -> void:
 	var tree := Engine.get_main_loop() as SceneTree
 	if tree == null:
 		return
+	var director := tree.get_first_node_in_group("camp_defense")
+	if director and director.has_method("get"):
+		QuestManager.register_location(String(director.get("profile")))
+	var core := tree.get_first_node_in_group("camp_core") if tree else null
+	if core and core.has_method("restore_integrity"):
+		core.restore_integrity()
 	var builder := tree.get_first_node_in_group("camp_builder") if tree else null
 	if builder and builder.has_method("restore"):
 		builder.restore()

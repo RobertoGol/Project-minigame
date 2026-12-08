@@ -49,6 +49,7 @@ var _t: float = 0.0
 func _ready() -> void:
 	add_to_group("interactable")
 	add_to_group("knowledge_stone")
+	WB.mark_build_blocker(self)
 	if get_node_or_null("CollisionShape3D") == null:
 		var cs := CollisionShape3D.new()
 		cs.name = "CollisionShape3D"

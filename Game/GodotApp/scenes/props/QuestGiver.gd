@@ -60,6 +60,7 @@ var _idle_time: float = 0.0
 func _ready() -> void:
 	add_to_group("interactable")
 	add_to_group("quest_giver")
+	WB.mark_build_blocker(self)
 	_player = get_tree().get_first_node_in_group("player") as Node3D
 	_data = NPCS.get(npc_id, NPCS["innkeeper"])
 	var state := QuestManager._npc_quest_state(npc_id)

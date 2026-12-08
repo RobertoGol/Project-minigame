@@ -228,9 +228,10 @@ func _squad_vitals(member_id: String) -> Dictionary:
 func _record_squad_vitals(member_id: String, hp_ratio: float, is_down: bool) -> void:
 	if member_id != "scribe" and not _is_known_member(member_id):
 		return
+	var down := is_down or hp_ratio <= 0.0
 	squad_vitals[member_id] = {
-		"hp_ratio": clampf(hp_ratio, 0.0, 1.0),
-		"down": is_down,
+		"hp_ratio": 0.0 if down else clampf(hp_ratio, 0.0, 1.0),
+		"down": down,
 	}
 
 ## Приказ действует сразу и остаётся сохранённым при переходе между сценами.
@@ -252,12 +253,26 @@ func _apply_squad_orders() -> void:
 		for node in tree.get_nodes_in_group(group_name):
 			if not is_instance_valid(node) or not node.has_method("set_command_mode"):
 				continue
-			var node_id := String(node.get("squad_id")) if group_name == "companion" \
-				else String(node.get("ally_id"))
+			var node_id := (
+				String(node.get("squad_id")) if group_name == "companion"
+				else String(node.get("ally_id")))
 			node.call("set_command_mode", _squad_order(node_id))
+
+func _apply_squad_vitals() -> void:
+	var tree := Engine.get_main_loop() as SceneTree
+	if tree == null:
+		return
+	for group_name in ["companion", "ally"]:
+		for node in tree.get_nodes_in_group(group_name):
+			if not is_instance_valid(node) or not node.has_method("restore_squad_vitals"):
+				continue
+			var node_id := (
+				String(node.get("squad_id")) if group_name == "companion"
+				else String(node.get("ally_id")))
 			var vitals := _squad_vitals(node_id)
-			if not vitals.is_empty() and node.has_method("restore_squad_vitals"):
-				node.call("restore_squad_vitals", vitals)
+			if vitals.is_empty():
+				vitals = {"hp_ratio": 1.0, "down": false}
+			node.call("restore_squad_vitals", vitals)
 
 func has_member(member_id: String) -> bool:
 	return members.has(member_id)
@@ -350,9 +365,11 @@ func from_dict(data: Dictionary) -> void:
 			var state = saved_vitals[member_id]
 			if (id != "scribe" and not _is_known_member(id)) or not (state is Dictionary):
 				continue
+			var hp_ratio := clampf(float(state.get("hp_ratio", 1.0)), 0.0, 1.0)
+			var is_down := bool(state.get("down", false)) or hp_ratio <= 0.0
 			squad_vitals[id] = {
-				"hp_ratio": clampf(float(state.get("hp_ratio", 1.0)), 0.0, 1.0),
-				"down": bool(state.get("down", false)),
+				"hp_ratio": 0.0 if is_down else hp_ratio,
+				"down": is_down,
 			}
 	var b = data.get("buildings", [])
 	if b is Array:
@@ -364,6 +381,7 @@ func from_dict(data: Dictionary) -> void:
 	GameState.guild_level = level
 	_sync_members()
 	_apply_squad_orders()
+	_apply_squad_vitals()
 	guild_changed.emit()
 
 func reset() -> void:
@@ -378,6 +396,7 @@ func reset() -> void:
 	squad_vitals.clear()
 	_sync_members()
 	_apply_squad_orders()
+	_apply_squad_vitals()
 	guild_changed.emit()
 
 func summary_line() -> String:

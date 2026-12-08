@@ -15,10 +15,16 @@ signal quest_updated
 signal quest_completed(id: String)
 signal quest_started(id: String)
 
+const EXPLORATION_QUEST_IDS := ["survey_gate", "survey_overlook", "survey_park", "survey_road"]
+
 const ZONE_TITLES := {
 	"vault_start": "Убежище 76",
 	"camp": "Лагерь",
 	"ruins": "Руины",
+	"gate": "Врата Акибы",
+	"overlook": "Смотровая арка",
+	"park": "Старый парк",
+	"road": "Развилка 76",
 }
 
 const QUESTS := {
@@ -101,6 +107,42 @@ const QUESTS := {
 		"zone": "ruins", "target": "boss", "waypoint": [0.0, -22.0],
 		"reward": {"xp": 400, "gold": 250, "fusion_core": 1, "stimpak": 3},
 		"rep": ["round_table", 80],
+		"next": "survey_gate",
+	},
+	"survey_gate": {
+		"title": "Врата между мирами",
+		"desc": "Исследуйте Врата Акибы и проверьте, что осталось от старой механики.",
+		"counter": "location:gate", "goal": 1,
+		"zone": "gate", "target": "region:gate", "waypoint": [0.0, -2.0],
+		"reward": {"xp": 90, "gold": 50, "circuits": 1},
+		"rep": ["round_table", 15],
+		"next": "survey_overlook",
+	},
+	"survey_overlook": {
+		"title": "Граница горизонта",
+		"desc": "Поднимитесь на Смотровую арку и осмотрите сшитые миры.",
+		"counter": "location:overlook", "goal": 1,
+		"zone": "overlook", "target": "region:overlook", "waypoint": [0.0, -6.0],
+		"reward": {"xp": 75, "gold": 40, "water": 1},
+		"rep": ["vault76", 15],
+		"next": "survey_park",
+	},
+	"survey_park": {
+		"title": "Парк после бури",
+		"desc": "Осмотрите старый парк: гильдии нужны карта и уцелевшие припасы.",
+		"counter": "location:park", "goal": 1,
+		"zone": "park", "target": "region:park", "waypoint": [0.0, 6.0],
+		"reward": {"xp": 100, "gold": 60, "scrap": 8},
+		"rep": ["free_stalkers", 20],
+		"next": "survey_road",
+	},
+	"survey_road": {
+		"title": "Дорога караванов",
+		"desc": "Разведайте Развилку 76 и откройте безопасный торговый маршрут.",
+		"counter": "location:road", "goal": 1,
+		"zone": "road", "target": "region:road", "waypoint": [0.0, 0.0],
+		"reward": {"xp": 120, "gold": 75, "ammo": 20},
+		"rep": ["free_stalkers", 25],
 		"next": "",
 	},
 }
@@ -156,6 +198,11 @@ func register_interaction(target: Node) -> void:
 
 func register_world_event(event_id: String) -> void:
 	_bump("event:" + event_id)
+
+func register_location(location_id: String) -> void:
+	var id := location_id.strip_edges()
+	if ZONE_TITLES.has(id):
+		_bump("location:" + id)
 
 func _accept_npc_quest(npc_id: String, kind: String) -> bool:
 	if npc_id not in ["innkeeper", "blacksmith", "guard", "architect"] \
@@ -402,7 +449,7 @@ func all_ids() -> Array:
 func tracker_text() -> String:
 	var quest := current_quest()
 	if quest.is_empty():
-		return "Все контракты гильдии выполнены!\nЖдите новых событий в руинах."
+		return "Все контракты гильдии выполнены!\nНовые сигналы появятся на карте."
 	return "%s\n%s\n[%d/%d]" % [String(quest["title"]), String(quest["desc"]),
 		int(quest["progress"]), int(quest["goal"])]
 
@@ -455,6 +502,14 @@ func from_dict(data: Dictionary) -> void:
 				"kills": maxi(0, int(state.get("kills", 0))),
 				"builds": maxi(0, int(state.get("builds", 0))),
 			}
+	var has_exploration_progress := false
+	for id in EXPLORATION_QUEST_IDS:
+		if completed.has(id) or active.has(id):
+			has_exploration_progress = true
+			break
+	if completed.has("alpha_hunt") and not has_exploration_progress:
+		active.push_front("survey_gate")
+		progress["survey_gate"] = 0
 	emit_signal("quest_updated")
 
 func reset() -> void:

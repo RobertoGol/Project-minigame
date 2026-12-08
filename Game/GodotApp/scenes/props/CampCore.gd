@@ -14,7 +14,12 @@ const WB := preload("res://core/WorldBuilder.gd")
 func _ready() -> void:
 	add_to_group("interactable")
 	add_to_group("camp_core")
+	WB.mark_build_blocker(self)
+	restore_integrity()
 	_build_visual()
+
+func restore_integrity() -> void:
+	integrity = clampf(GameState.camp_core_integrity, 0.0, 100.0)
 
 func _build_visual() -> void:
 	WB.mesh_node(self, WB.cyl_mesh(1.1, 0.4, 12), Vector3(0, 0.2, 0),
@@ -66,7 +71,18 @@ func on_wave_cleared() -> void:
 	GameState.log_msg("Оборона завершена: +120 XP, +60 крышек.")
 
 func damage_core(amount: float) -> void:
+	if not Vector3(amount, 0.0, 0.0).is_finite() or amount <= 0.0 or integrity <= 0.0:
+		return
 	integrity = maxf(0.0, integrity - amount)
+	GameState.camp_core_integrity = integrity
 	if integrity <= 0.0:
 		_defense_active = false
 		GameState.log_msg("Ядро C.A.M.P. уничтожено! Оборона провалена.")
+
+func repair(amount: float = 100.0) -> bool:
+	if not Vector3(amount, 0.0, 0.0).is_finite() or amount <= 0.0 or integrity >= 100.0:
+		return false
+	integrity = minf(100.0, integrity + amount)
+	GameState.camp_core_integrity = integrity
+	repaired.emit()
+	return true

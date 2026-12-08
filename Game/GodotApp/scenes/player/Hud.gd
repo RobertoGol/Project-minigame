@@ -29,6 +29,7 @@ var status_text: Label
 var xp_text: Label
 var quest_label: Label
 var gps_label: Label
+var location_label: Label
 var prompt_label: Label
 var log_label: Label
 var vats_panel: PanelContainer
@@ -327,6 +328,8 @@ func _build_top_right() -> void:
 	panel.add_child(box)
 	gps_label = UiKit.make_label("", 12, Color(0.55, 0.85, 0.95))
 	box.add_child(gps_label)
+	location_label = UiKit.make_label("", 13, Color(0.82, 0.76, 0.54))
+	box.add_child(location_label)
 	box.add_child(UiKit.make_label("ЗАДАНИЕ", 12, UiKit.BORDER_GOLD))
 	quest_label = UiKit.make_wrapped("", 13, Color(0.92, 0.95, 0.92))
 	quest_label.custom_minimum_size.x = 360
@@ -697,6 +700,11 @@ func _update_gps() -> void:
 	var text := "КОМПАС %s (%d°)  •  %d,%d м%s  •  гильдия ур.%d  •  M — карта" % [
 		dirs[idx], int(yaw), int(player.global_position.x), int(player.global_position.z),
 		night, GuildManager.level]
+	if location_label:
+		var area_text := "РАЙОН: " + String(director.location_title()) \
+			if director and director.has_method("location_title") else ""
+		if location_label.text != area_text:
+			location_label.text = area_text
 	var quest := QuestManager.current_quest()
 	var waypoint := QuestManager.current_waypoint()
 	if not waypoint.is_empty():
@@ -965,11 +973,14 @@ func _open_paper_map() -> void:
 	var destination_differs := map_director == null \
 		or String(map_director.get("profile")) != map_quest_zone
 	var ruins_label := "К ЦЕЛИ: РУИНЫ" if map_quest_zone == "ruins" \
-		and destination_differs else "ИДТИ В РУИНЫ"
+		and destination_differs else (
+			"РАЗВЕДАТЬ РУИНЫ" if not GameState.visited_locations.has("ruins") else "ИДТИ В РУИНЫ")
 	var vault_label := "К ЦЕЛИ: УБЕЖИЩЕ 76" if map_quest_zone == "vault_start" \
-		and destination_differs else "УБЕЖИЩЕ 76"
+		and destination_differs else (
+			"РАЗВЕДАТЬ УБЕЖИЩЕ" if not GameState.visited_locations.has("vault_start") else "УБЕЖИЩЕ 76")
 	var camp_label := "К ЦЕЛИ: ЛАГЕРЬ" if map_quest_zone == "camp" \
-		and destination_differs else "В ЛАГЕРЬ"
+		and destination_differs else (
+			"РАЗВЕДАТЬ ЛАГЕРЬ" if not GameState.visited_locations.has("camp") else "В ЛАГЕРЬ")
 	var camp := UiKit.make_button("СЛОЖИТЬ КАРТУ", Vector2(168, 46))
 	camp.pressed.connect(close_paper_map)
 	bar.add_child(camp)
@@ -978,22 +989,34 @@ func _open_paper_map() -> void:
 		close_paper_map()
 		_travel("res://scenes/world/Ruins.tscn"))
 	bar.add_child(ruins)
-	var gate := UiKit.make_button("К ВРАТАМ", Vector2(168, 46))
+	var gate_label := "К ЦЕЛИ: ВРАТА" if map_quest_zone == "gate" \
+		and destination_differs else (
+			"РАЗВЕДАТЬ ВРАТА" if not GameState.visited_locations.has("gate") else "К ВРАТАМ")
+	var gate := UiKit.make_button(gate_label, Vector2(168, 46))
 	gate.pressed.connect(func() -> void:
 		close_paper_map()
 		_travel("res://scenes/world/Gate.tscn"))
 	bar.add_child(gate)
-	var overlook := UiKit.make_button("НА ОБЗОР", Vector2(168, 46))
+	var overlook_label := "К ЦЕЛИ: ОБЗОР" if map_quest_zone == "overlook" \
+		and destination_differs else (
+			"РАЗВЕДАТЬ ОБЗОР" if not GameState.visited_locations.has("overlook") else "НА ОБЗОР")
+	var overlook := UiKit.make_button(overlook_label, Vector2(168, 46))
 	overlook.pressed.connect(func() -> void:
 		close_paper_map()
 		_travel("res://scenes/world/Overlook.tscn"))
 	bar.add_child(overlook)
-	var park := UiKit.make_button("К ПАРКУ", Vector2(168, 46))
+	var park_label := "К ЦЕЛИ: ПАРК" if map_quest_zone == "park" \
+		and destination_differs else (
+			"РАЗВЕДАТЬ ПАРК" if not GameState.visited_locations.has("park") else "К ПАРКУ")
+	var park := UiKit.make_button(park_label, Vector2(168, 46))
 	park.pressed.connect(func() -> void:
 		close_paper_map()
 		_travel("res://scenes/world/Park.tscn"))
 	bar.add_child(park)
-	var road := UiKit.make_button("НА ТРАССУ", Vector2(168, 46))
+	var road_label := "К ЦЕЛИ: ТРАССА" if map_quest_zone == "road" \
+		and destination_differs else (
+			"РАЗВЕДАТЬ ТРАССУ" if not GameState.visited_locations.has("road") else "НА ТРАССУ")
+	var road := UiKit.make_button(road_label, Vector2(168, 46))
 	road.pressed.connect(func() -> void:
 		close_paper_map()
 		_travel("res://scenes/world/Road.tscn"))
@@ -1008,8 +1031,14 @@ func _open_paper_map() -> void:
 		close_paper_map()
 		_travel("res://scenes/world/Camp.tscn"))
 	bar.add_child(back)
-	var hint := UiKit.make_label("лист сложен вдвое — пометки карандашом уже ваши", 12,
-		UiKit.TEXT_DIM)
+	var location_ids := ["camp", "ruins", "gate", "overlook", "park", "road", "vault_start"]
+	var discovered_count := 0
+	for location_id in location_ids:
+		if GameState.visited_locations.has(location_id):
+			discovered_count += 1
+	var map_hint := "ОТКРЫТО РЕГИОНОВ: %d/%d  •  лист сложен вдвое — пометки карандашом уже ваши" % [
+		discovered_count, location_ids.size()]
+	var hint := UiKit.make_label(map_hint, 12, UiKit.TEXT_DIM)
 	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	bar_col.add_child(hint)
 	root.add_child(paper_map)
@@ -1432,7 +1461,7 @@ func open_build() -> void:
 			15, UiKit.TEXT_RED))
 		return
 	body.add_child(UiKit.make_wrapped(
-		"Сетка 2×2 м. Выберите постройку — появится призрак перед героем. "
+		"Шаг сетки — 4 м. Выберите постройку — появится призрак перед героем. "
 		+ "Закройте окно и нажмите «ДЕЙСТВИЕ», чтобы поставить. Турель сама "
 		+ "стреляет, очиститель даёт воду, прожектор светит ночью.", 14, UiKit.TEXT_DIM))
 	var grid := UiKit.make_grid(2, 12, 10)
@@ -1457,7 +1486,7 @@ func open_build() -> void:
 			builder.enter_build_mode(kind_copy)
 			close_modal())
 		box.add_child(btn)
-	body.add_child(UiKit.make_hint("Построек в лагере: %d" % builder.occupied_count()))
+	body.add_child(UiKit.make_hint("Построек C.A.M.P.: %d" % builder.occupied_count()))
 	var remove_row := UiKit.make_hbox(10)
 	body.add_child(remove_row)
 	var stop := UiKit.make_button("ВЫЙТИ ИЗ РЕЖИМА СТРОЙКИ", Vector2(360, 54))
@@ -1465,13 +1494,19 @@ func open_build() -> void:
 		builder.exit_build_mode()
 		close_modal())
 	remove_row.add_child(stop)
-	var repair := UiKit.make_button("ПОЧИНИТЬ C.A.M.P. (5 хлама)", Vector2(360, 54))
+	var core := REG.node(get_tree(), "camp_core")
+	var can_repair := core != null and float(core.get("integrity")) < 100.0
+	var repair_text := "ПОЧИНИТЬ C.A.M.P. (5 хлама)" if can_repair else "ЯДРО C.A.M.P. ИСПРАВНО"
+	var repair := UiKit.make_button(repair_text, Vector2(360, 54))
+	repair.disabled = not can_repair
 	repair.pressed.connect(func() -> void:
-		if GameState.take_item("scrap", 5):
-			var core := REG.node(get_tree(), "camp_core")
-			if core:
-				core.integrity = 100.0
-			GameState.log_msg("C.A.M.P. отремонтирован.")
+		if is_instance_valid(core) and float(core.get("integrity")) < 100.0:
+			if not GameState.take_item("scrap", 5):
+				GameState.log_msg("Для ремонта нужно 5 хлама.")
+			elif core.repair():
+				GameState.log_msg("C.A.M.P. отремонтирован.")
+			else:
+				GameState.add_item("scrap", 5)
 		close_modal())
 	remove_row.add_child(repair)
 

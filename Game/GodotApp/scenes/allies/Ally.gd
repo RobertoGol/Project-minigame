@@ -62,6 +62,7 @@ func setup(id: String, ally_role: String) -> void:
 func _ready() -> void:
 	add_to_group("ally")
 	add_to_group("interactable")
+	WB.mark_build_blocker(self)
 	command_mode = GuildManager._squad_order(ally_id)
 	var stats: Dictionary = ROLE_STATS.get(role, ROLE_STATS["dd"])
 	max_hp = float(stats["hp"])
@@ -122,8 +123,9 @@ func squad_ability_cooldown_ratio() -> float:
 	return clampf(remaining / duration, 0.0, 1.0)
 
 func restore_squad_vitals(state: Dictionary) -> void:
-	down = bool(state.get("down", false))
-	hp = 0.0 if down else max_hp * clampf(float(state.get("hp_ratio", 1.0)), 0.0, 1.0)
+	var hp_ratio := clampf(float(state.get("hp_ratio", 1.0)), 0.0, 1.0)
+	down = bool(state.get("down", false)) or hp_ratio <= 0.0
+	hp = 0.0 if down else max_hp * hp_ratio
 	if _body:
 		_body.rotation.z = PI * 0.45 if down else 0.0
 	if _label:
@@ -279,7 +281,7 @@ func _physics_process(delta: float) -> void:
 	if role == "healer" and _heal_cd <= 0.0:
 		_heal_cd = 3.0
 		_try_heal()
-	elif role == "support" and _target and _heal_cd <= 0.0:
+	elif role == "support" and _target and is_instance_valid(_target) and _heal_cd <= 0.0:
 		_heal_cd = 4.0
 		_slow_target()
 	if role == "tank" and _taunt_cd <= 0.0 and _target \
@@ -298,7 +300,10 @@ func _physics_process(delta: float) -> void:
 	var formation_distance := to_formation.length()
 	if formation_distance > 24.0 and command_mode != "hold":
 		global_position = formation_target
+		velocity.x = 0.0
+		velocity.z = 0.0
 		move_and_slide()
+		_animate_body(delta)
 		return
 
 	if command_mode == "hold":

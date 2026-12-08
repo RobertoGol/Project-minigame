@@ -74,6 +74,8 @@ var equipment: Dictionary = {"weapon_lvl": 1, "armor_lvl": 1, "craft_level": 1}
 
 # База на сетке: {"x": int, "z": int, "kind": String}
 var camp_objects: Array = []
+var camp_core_integrity: float = 100.0
+var visited_locations: Array[String] = []
 
 # ---------------------------------------------------------------- квесты
 
@@ -296,10 +298,18 @@ func reset_progress() -> void:
 		"fusion_core": 0, "artifact": 0}
 	equipment = {"weapon_lvl": 1, "armor_lvl": 1, "craft_level": 1}
 	camp_objects.clear()
+	camp_core_integrity = 100.0
+	visited_locations.clear()
 	reset_quests()
 	# Новая игра начинается с чистого мета-прогресса.
 	var tree := Engine.get_main_loop() as SceneTree
 	if tree:
+		var core := tree.get_first_node_in_group("camp_core")
+		if core and core.has_method("restore_integrity"):
+			core.restore_integrity()
+		var builder := tree.get_first_node_in_group("camp_builder")
+		if builder and builder.has_method("restore"):
+			builder.restore()
 		for name in ["FactionManager", "CodexManager", "QuestManager", "PerkManager",
 				"StatsManager", "GuildManager", "ChronicleManager", "WeaponManager",
 				"ProgressManager", "DifficultyManager"]:
@@ -499,6 +509,23 @@ func register_kill() -> void:
 
 # ---------------------------------------------------------------- базовые API
 
+## Одноразовое открытие локации: исследование региона сохраняется в сейве.
+func discover_location(location_id: String, display_name: String, reward_xp: int = 45,
+		lore_note: String = "") -> bool:
+	var id := location_id.strip_edges()
+	if id.is_empty() or visited_locations.has(id):
+		return false
+	visited_locations.append(id)
+	var reward := maxi(0, reward_xp)
+	var note := " " + lore_note.strip_edges() if not lore_note.strip_edges().is_empty() else ""
+	log_msg("Открыта локация: %s.%s%s" % [display_name,
+		" +%d опыта за исследование." % reward if reward > 0 else "", note])
+	if reward > 0:
+		add_xp(reward)
+	ChronicleManager.log_event("discover_" + id,
+		"Исследована локация: %s.%s" % [display_name, note])
+	return true
+
 func log_msg(text: String) -> void:
 	print("[GAME] ", text)
 	emit_signal("message_logged", text)
@@ -565,6 +592,8 @@ func character_data() -> Dictionary:
 		"inventory": inventory.duplicate(),
 		"equipment": equipment.duplicate(),
 		"camp_objects": camp_objects.duplicate(true),
+		"camp_core_integrity": camp_core_integrity,
+		"visited_locations": visited_locations.duplicate(),
 		"equipped_perks": equipped_perks.duplicate(),
 		"meta": _meta_data(),
 	}
@@ -614,6 +643,22 @@ func apply_character_data(data: Dictionary) -> void:
 	var camp = data.get("camp_objects", [])
 	if typeof(camp) == TYPE_ARRAY:
 		camp_objects = camp.duplicate(true)
+	var saved_integrity = data.get("camp_core_integrity", 100.0)
+	if typeof(saved_integrity) in [TYPE_INT, TYPE_FLOAT]:
+		var integrity_value := float(saved_integrity)
+		camp_core_integrity = clampf(integrity_value, 0.0, 100.0) \
+			if Vector3(integrity_value, 0.0, 0.0).is_finite() else 100.0
+	else:
+		camp_core_integrity = 100.0
+	var saved_locations = data.get("visited_locations", [])
+	visited_locations.clear()
+	if typeof(saved_locations) == TYPE_ARRAY:
+		for value in saved_locations:
+			if typeof(value) != TYPE_STRING:
+				continue
+			var location_id := String(value).strip_edges()
+			if not location_id.is_empty() and not visited_locations.has(location_id):
+				visited_locations.append(location_id)
 
 	var perks = data.get("equipped_perks", [])
 	if typeof(perks) == TYPE_ARRAY:

@@ -212,6 +212,22 @@ func _check_settings() -> void:
 	_check("Пруд, разлив лавы и снежный участок строятся",
 		pond != null and lava != null and snow != null
 		and pond.get_node_or_null("Water") != null and lava.get_node_or_null("Lava") != null)
+	var collision_decor := Node3D.new()
+	sc_root.add_child(collision_decor)
+	for obstacle_kind in ["stone", "log", "stump", "bush", "sack", "bucket", "post"]:
+		scen._place(collision_decor, obstacle_kind, Vector3(18.0, 0.0, 0.0),
+			RandomNumberGenerator.new())
+	var scenery_collision_count := 0
+	var scenery_placement_blocker_count := 0
+	for child in collision_decor.get_children():
+		if child is StaticBody3D and child.get_node_or_null("CollisionShape3D") != null:
+			scenery_collision_count += 1
+		if child.name == "PlacementBlocker":
+			scenery_placement_blocker_count += 1
+	_check("Scenery: крупные обломки физические; кусты, мешки, вёдра и колья блокируют стройку",
+		scenery_collision_count == 3 and scenery_placement_blocker_count == 4,
+		"физических: %d / строительных: %d" % [scenery_collision_count,
+			scenery_placement_blocker_count])
 	sc_root.free()
 	_check("Подлесок: 400+ кустов в 2 MultiMesh-слоях",
 		layers == 2 and instances >= 400, "%d слоёв, %d инстансов" % [layers, instances])
@@ -225,7 +241,12 @@ func _check_settings() -> void:
 	var mountains = lm.build_mountain_rings(lroot, rng2)
 	var gate = lm.build_cliff_gate(lroot, Vector3.ZERO, 1.0)
 	var gate_disc = gate.get_node_or_null("GateDisc")
-	_check("Лендмарк: скала с вратами (диск и эмблема)", gate_disc != null)
+	var gate_frame := gate.get_node_or_null("GateFrameCollision") as StaticBody3D
+	var gate_frame_shape := gate_frame.get_node_or_null("CollisionShape3D") as CollisionShape3D \
+		if gate_frame else null
+	_check("Лендмарк: фасад врат сохраняет исходную форму и совпадающую коллизию",
+		gate_disc != null and gate_frame_shape != null and gate_frame_shape.shape is BoxShape3D
+		and (gate_frame_shape.shape as BoxShape3D).size.is_equal_approx(Vector3(11.0, 7.4, 1.4)))
 	var mountain_layers := 0
 	for child in mountains.get_children():
 		if child is MultiMeshInstance3D and child.multimesh != null:
@@ -237,10 +258,11 @@ func _check_settings() -> void:
 	var arch = lm.build_overlook_arch(lroot, Vector3(0, 0, -5), 0.0, "ТЕСТ")
 	_check("Обзорная арка со щитом", arch.get_node_or_null("Shield") != null)
 	var park_gate = lm.build_park_gate(lroot, Vector3(0, 0, 0), 0.0)
-	_check("Парк: въездные врата с аркой, табличкой и КПП",
+	_check("Парк: въездные врата, КПП и стены имеют физические коллизии",
 		park_gate != null and park_gate.get_child_count() > 40
 		and park_gate.get_node_or_null("ParkPlate") != null
-		and park_gate.get_node_or_null("Booth") != null)
+		and park_gate.get_node_or_null("Booth") != null
+		and park_gate.get_children().filter(func(child): return child is StaticBody3D).size() >= 12)
 	var parking = lm.build_parking_lot(lroot, Vector3(0, 0, 20), 5, 2)
 	_check("Парковка: асфальт, разметка и навес",
 		parking.get_node_or_null("Asphalt") != null
@@ -276,6 +298,13 @@ func _check_settings() -> void:
 	var grove = loc.build_autumn_grove(lroot, rng2, Vector3(20, 0, 0), 8.0, 12)
 	_check("Осенняя роща: стволы и кроны в MultiMesh",
 		grove.get_node_or_null("Trunks") != null and grove.get_node_or_null("Crowns") != null)
+	var vault_start = loc.build_vault76_start(lroot, rng2)
+	var vault_cliff_collision := vault_start.get_node_or_null("VaultCliffCollision") as StaticBody3D
+	var vault_door_collision := vault_start.get_node_or_null("VaultDoorCollision") as StaticBody3D
+	_check("Убежище 76: скала и закрытая дверь имеют физические коллизии",
+		vault_cliff_collision != null and vault_door_collision != null
+		and vault_cliff_collision.get_node_or_null("CollisionShape3D") != null
+		and vault_door_collision.get_node_or_null("CollisionShape3D") != null)
 	lroot.free()
 	# Небо и звёзды: закат/ночь перекрашивают процедурное небо, звёзды есть.
 	var wb = load("res://core/WorldBuilder.gd")
@@ -481,6 +510,11 @@ func _check_logic() -> void:
 	_check("Карта: масштаб мира 48 м", is_equal_approx(float(paper_script.WORLD_HALF), 48.0))
 	_check("Карта: 10+ подписанных ориентиров", paper_script.LANDMARKS.size() >= 10,
 		"%d" % paper_script.LANDMARKS.size())
+	var mapped_locations := {}
+	for landmark in paper_script.LANDMARKS:
+		if landmark.size() > 4:
+			mapped_locations[String(landmark[4])] = true
+	_check("Карта: все семь регионов имеют точки открытия", mapped_locations.size() == 7)
 	# Иллюстрированная карта: биомы, реки, дороги, рельеф и легенда — методы есть.
 	for method_name in ["_draw_biomes", "_draw_rivers", "_draw_roads", "_draw_relief",
 			"_draw_compass", "_draw_legend", "_draw_banner", "_draw_stamp",
@@ -655,34 +689,253 @@ func _check_logic() -> void:
 	_check("QuestManager: цепочка открывает 2-е задание",
 		QuestManager.is_completed("first_blood") and QuestManager.active.has("build_camp"))
 	_check("QuestManager: трекер содержит цель", QuestManager.tracker_text().length() > 3)
+	QuestManager.reset()
+	var survey_gate_goal := int(QuestManager.QUESTS["survey_gate"]["goal"])
+	QuestManager.QUESTS["survey_gate"]["goal"] = 2
+	QuestManager.active = ["survey_gate"]
+	QuestManager.progress = {"survey_gate": 0}
+	QuestManager.register_location("ruins")
+	var unrelated_location_ignored := QuestManager.quest_progress("survey_gate") == 0
+	QuestManager.register_location("gate")
+	_check("QuestManager: экспедиция считает только нужный регион и ведёт дальше",
+		unrelated_location_ignored and QuestManager.quest_progress("survey_gate") == 1
+		and String(QuestManager.QUESTS["survey_gate"]["next"]) == "survey_overlook")
+	QuestManager.QUESTS["survey_gate"]["goal"] = survey_gate_goal
+	QuestManager.from_dict({"active": [], "progress": {}, "completed": ["alpha_hunt"]})
+	_check("QuestManager: старый сейв после босса получает экспедиционную цепочку",
+		QuestManager.active.has("survey_gate"))
+	QuestManager.reset()
 
 	# C.A.M.P.: постройка, занятость клетки, восстановление
+	var director_script = load("res://scenes/world/WorldDirector.gd")
+	var director = director_script.new()
+	var camp_profiles_ok := true
+	for camp_profile in ["camp", "overlook", "park", "road"]:
+		director.profile = camp_profile
+		camp_profiles_ok = camp_profiles_ok and director.supports_camp_building()
+	director.profile = "vault_start"
+	var vault_building_disabled := not director.supports_camp_building()
+	director.profile = "ruins"
+	var combat_building_disabled := not director.supports_camp_building()
+	_check("WorldDirector: C.A.M.P. доступен в мирных регионах, кроме обучения и руин",
+		camp_profiles_ok and vault_building_disabled and combat_building_disabled)
+	director.profile = "camp"
+	_check("WorldDirector: профиль имеет название области",
+		director.location_title() == "Лагерь у Изумрудного озера")
+	director.profile = "vault_start"
+	var safe_weather := director.weather_thresholds()
+	director.profile = "ruins"
+	var ruin_weather := director.weather_thresholds()
+	_check("WorldDirector: убежище защищено от рад-бурь, руины опаснее",
+		is_equal_approx(safe_weather.x, safe_weather.y)
+		and ruin_weather.x < safe_weather.x
+		and ruin_weather.y - ruin_weather.x > safe_weather.y - safe_weather.x)
+	director.profile = "camp"
+	var boundary_actor := CharacterBody3D.new()
+	boundary_actor.position = Vector3(64.0, 1.0, -63.0)
+	boundary_actor.velocity = Vector3(5.0, 0.0, -4.0)
+	director._confine_to_world(boundary_actor)
+	_check("WorldDirector: мир не позволяет упасть с края карты",
+		is_equal_approx(boundary_actor.position.x, 58.0)
+		and is_equal_approx(boundary_actor.position.z, -58.0)
+		and is_zero_approx(boundary_actor.velocity.x)
+		and is_zero_approx(boundary_actor.velocity.z))
+	boundary_actor.position = Vector3(0.0, -20.0, 0.0)
+	boundary_actor.velocity.y = -12.0
+	director._confine_to_world(boundary_actor)
+	_check("WorldDirector: провал сквозь геометрию возвращает актёра на поверхность",
+		is_equal_approx(boundary_actor.position.y, 1.0)
+		and is_zero_approx(boundary_actor.velocity.y))
+	boundary_actor.free()
+	director.free()
 	var builder_script = load("res://scenes/props/CampBuilder.gd")
 	var buildable_script = load("res://scenes/props/Buildable.gd")
+	var world_builder_script = load("res://core/WorldBuilder.gd")
+	world_builder_script.configure_build_blockers(true)
 	_check("Buildable: 4 типа построек", buildable_script.KINDS.size() == 4)
 	_check("CampBuilder: шаг сетки 4 м", float(builder_script.GRID) == 4.0)
+	var buildable_probe_parent := Node3D.new()
+	buildable_probe_parent.position = Vector3(48.0, 0.0, 48.0)
+	root.add_child(buildable_probe_parent)
+	var buildable_footprints_match := true
+	for build_kind in buildable_script.KINDS.keys():
+		var probe = buildable_script.new()
+		probe.setup(String(build_kind), 0, 0)
+		buildable_probe_parent.add_child(probe)
+		await process_frame
+		var probe_shape := probe.get_node_or_null("CollisionShape3D") as CollisionShape3D
+		var expected_size: Vector3 = buildable_script.kind_data(String(build_kind))["footprint"]
+		buildable_footprints_match = buildable_footprints_match and probe_shape != null \
+			and probe_shape.shape is BoxShape3D \
+			and (probe_shape.shape as BoxShape3D).size.is_equal_approx(expected_size) \
+			and is_equal_approx(probe_shape.position.y, expected_size.y * 0.5)
+	buildable_probe_parent.queue_free()
+	await physics_frame
+	_check("Buildable: коллизия и место призрака совпадают у всех типов",
+		buildable_footprints_match)
+	var core_anchor := Node3D.new()
+	core_anchor.add_to_group("camp_core")
+	core_anchor.position = Vector3(-6.5, 0.0, -5.5)
+	root.add_child(core_anchor)
 	var builder = builder_script.new()
 	root.add_child(builder)
+	_check("CampBuilder: дальность считается от ядра, весь footprint остаётся в радиусе",
+		not builder._cell_is_valid(Vector2i(4, 0))
+		and builder._cell_is_valid(Vector2i(0, 0))
+		and not builder._cell_is_valid(Vector2i(3, -4))
+		and builder._cell_is_valid(Vector2i(3, 1)))
+	var pine_test := Node3D.new()
+	root.add_child(pine_test)
+	world_builder_script._add_pine(pine_test, Vector3(30.0, 0.0, 30.0), 1.0)
+	await physics_frame
+	var pine_node := pine_test.get_child(0) as Node3D
+	var pine_trunk: StaticBody3D = null
+	for child in pine_node.get_children():
+		if child is StaticBody3D:
+			pine_trunk = child as StaticBody3D
+			break
+	_check("WorldBuilder: ствол дерева физический, крона отдельно блокирует стройку",
+		pine_trunk != null and (pine_trunk.collision_layer & 1) != 0
+		and (pine_trunk.collision_layer & world_builder_script.BUILD_BLOCKER_LAYER) != 0
+		and pine_node.find_child("PlacementBlocker", true, false) != null)
+	pine_test.queue_free()
+	await physics_frame
+	var blocker := StaticBody3D.new()
+	blocker.position = Vector3(4.0, 0.8, 4.0)
+	var blocker_shape := CollisionShape3D.new()
+	var blocker_box := BoxShape3D.new()
+	blocker_box.size = Vector3(1.0, 2.0, 1.0)
+	blocker_shape.shape = blocker_box
+	blocker.add_child(blocker_shape)
+	blocker.add_to_group("build_blocker")
+	blocker.collision_layer = blocker.collision_layer | (1 << 19)
+	root.add_child(blocker)
+	await physics_frame
+	_check("CampBuilder: препятствие запрещает размещение",
+		not builder._placement_space_clear(Vector2i(1, 1)))
+	blocker.queue_free()
+	await physics_frame
+	var support_surface := StaticBody3D.new()
+	support_surface.position = Vector3(4.0, 0.06, 4.0)
+	var surface_shape := CollisionShape3D.new()
+	var surface_box := BoxShape3D.new()
+	surface_box.size = Vector3(5.0, 0.12, 5.0)
+	surface_shape.shape = surface_box
+	support_surface.add_child(surface_shape)
+	root.add_child(support_surface)
+	await physics_frame
+	_check("CampBuilder: обычная поверхность не считается препятствием",
+		builder._placement_space_clear(Vector2i(1, 1)))
+	support_surface.queue_free()
+	await physics_frame
+	var paving_body = world_builder_script.static_body(root, Vector3(5.0, 0.12, 5.0),
+		Vector3(4.0, 0.06, 4.0), false)
+	await physics_frame
+	_check("WorldBuilder: помеченная мощёная поверхность остаётся проходимой для стройки",
+		builder._placement_space_clear(Vector2i(1, 1))
+		and (paving_body.collision_layer & world_builder_script.BUILD_BLOCKER_LAYER) == 0)
+	paving_body.queue_free()
+	await physics_frame
+	var scenery_script = load("res://core/Scenery.gd")
+	var test_pond = scenery_script.build_pond(root, Vector3(4.0, 0.0, 4.0), 5.5)
+	await physics_frame
+	var pond_body: StaticBody3D = null
+	for child in test_pond.get_children():
+		if child is StaticBody3D:
+			pond_body = child as StaticBody3D
+			break
+	var pond_collision := pond_body.get_node_or_null("CollisionShape3D") as CollisionShape3D \
+		if pond_body else null
+	_check("Scenery: пруд блокирует стройку круглой коллизией по кромке воды",
+		not builder._placement_space_clear(Vector2i(1, 1))
+		and pond_collision != null and pond_collision.shape is CylinderShape3D)
+	test_pond.queue_free()
+	await physics_frame
+	var anomaly_script = load("res://scenes/props/RadiationAnomaly.gd")
+	var build_avoid_zone = anomaly_script.new()
+	build_avoid_zone.position = Vector3(4.0, 0.0, 4.0)
+	build_avoid_zone.radius = 3.0
+	root.add_child(build_avoid_zone)
+	await physics_frame
+	_check("RadiationAnomaly: зона не является стеной, но запрещает стройку",
+		build_avoid_zone is Area3D and not builder._placement_space_clear(Vector2i(1, 1)))
+	build_avoid_zone.queue_free()
+	await physics_frame
 	GameState.camp_objects.clear()
 	GameState.inventory["scrap"] = 200
 	GameState.inventory["circuits"] = 50
 	builder.enter_build_mode("turret")
 	builder._ghost_cell = Vector2i(1, 1)
+	builder._placement_checked_cell = builder._ghost_cell
 	builder._ghost_valid = true
 	var placed_ok := builder.try_place()
 	_check("CampBuilder: турель построена", placed_ok and GameState.camp_objects.size() == 1)
 	_check("CampBuilder: квест строек засчитан", QuestManager.quest_progress("build_camp") >= 1)
+	var scrap_after_build := int(GameState.inventory["scrap"])
+	_check("CampBuilder: нельзя повторно занять ту же клетку",
+		not builder.try_place() and GameState.camp_objects.size() == 1
+		and int(GameState.inventory["scrap"]) == scrap_after_build)
 	builder._ghost_cell = Vector2i(9999, 9999)
 	var scrap_before := int(GameState.inventory["scrap"])
 	builder._ghost_valid = false
 	_check("CampBuilder: невалидную клетку не строит",
 		not builder.try_place() and int(GameState.inventory["scrap"]) == scrap_before)
 	var saved_builds := GameState.camp_objects.duplicate(true)
+	# Проверяем обе системы координат: текущую от ядра и legacy-радиус от (0, 0).
+	GameState.camp_objects.append({"x": -6, "z": 0, "kind": "wall"})
+	GameState.camp_objects.append({"x": 5, "z": 0, "kind": "lamp"})
+	GameState.camp_objects.append({"x": 1, "z": 1, "kind": "wall"})
+	GameState.camp_objects.append({"x": 9999, "z": 9999, "kind": "turret"})
+	GameState.camp_objects.append({"x": 1.5, "z": 0, "kind": "wall"})
+	GameState.camp_objects.append({"x": "bad", "z": 0, "kind": "wall"})
+	GameState.camp_objects.append({"x": 2, "z": 2, "kind": "unknown"})
 	builder.restore()
-	_check("CampBuilder: восстановление из GameState.camp_objects",
-		builder.occupied_count() == saved_builds.size())
+	var expected_restored_count := saved_builds.size() + 2
+	_check("CampBuilder: сохраняет legacy и текущий радиус, удаляет дубли/битые записи",
+		builder.occupied_count() == expected_restored_count
+		and GameState.camp_objects.size() == expected_restored_count)
+	builder.restore()
+	_check("CampBuilder: повторное восстановление идемпотентно",
+		builder.occupied_count() == expected_restored_count
+		and builder.get_children().filter(func(child): return child.has_method("setup")).size()
+			== expected_restored_count)
+	await process_frame
+	var restored_turret = builder._occupied.get(Vector2i(1, 1))
+	var turret_timer: Timer = null
+	if restored_turret:
+		turret_timer = restored_turret.get_node_or_null("Timer") as Timer
+	_check("CampBuilder: турель получает ритм выстрела 1,2 с",
+		turret_timer != null and is_equal_approx(turret_timer.wait_time, 1.2))
+	if restored_turret:
+		restored_turret.take_damage(9999.0)
+	_check("CampBuilder: уничтожение освобождает клетку, сохраняя остальные постройки",
+		builder.occupied_count() == 2 and GameState.camp_objects.size() == 2
+		and not builder._occupied.has(Vector2i(1, 1)))
 	builder.exit_build_mode()
 	builder.queue_free()
+	core_anchor.queue_free()
+	var core_script = load("res://scenes/props/CampCore.gd")
+	GameState.camp_core_integrity = 64.0
+	var restored_core = core_script.new()
+	root.add_child(restored_core)
+	await process_frame
+	_check("CampCore: прочность применяется при создании ядра",
+		is_equal_approx(restored_core.integrity, 64.0))
+	restored_core.queue_free()
+	await process_frame
+	var core_state = core_script.new()
+	core_state.integrity = 100.0
+	GameState.camp_core_integrity = 100.0
+	_check("CampCore: исправное ядро нельзя ремонтировать повторно",
+		not core_state.repair() and is_equal_approx(GameState.camp_core_integrity, 100.0))
+	core_state.damage_core(30.0)
+	_check("CampCore: урон синхронизирует сохранённую прочность",
+		is_equal_approx(core_state.integrity, 70.0)
+		and is_equal_approx(GameState.camp_core_integrity, 70.0))
+	_check("CampCore: ремонт восстанавливает и сохраняет прочность",
+		core_state.repair() and is_equal_approx(core_state.integrity, 100.0)
+		and is_equal_approx(GameState.camp_core_integrity, 100.0))
+	core_state.free()
 
 	# Аномалия
 	var anomaly_script = load("res://scenes/props/RadiationAnomaly.gd")
@@ -717,12 +970,33 @@ func _check_logic() -> void:
 	companion.queue_free()
 
 	# Мета-прогресс в сохранении
+	var visited_before_test := GameState.visited_locations.duplicate()
+	var chronicle_entries_before := ChronicleManager.entries.duplicate(true)
+	var chronicle_seen_before := ChronicleManager.seen.duplicate()
+	var chronicle_chapters_before := ChronicleManager.chapters.duplicate()
+	GameState.visited_locations.clear()
+	var first_discovery := GameState.discover_location("test_location", "Тестовая зона", 0,
+		"В журнале должна появиться заметка.")
+	var repeated_discovery := GameState.discover_location("test_location", "Тестовая зона", 0)
+	var discovery_note_saved := not ChronicleManager.entries.is_empty() \
+		and String(ChronicleManager.entries.back().get("text", "")).contains("заметка")
+	_check("GameState: исследование одноразовое и сохраняет лор в журнал", first_discovery
+		and not repeated_discovery and discovery_note_saved)
+	GameState.visited_locations = visited_before_test
+	ChronicleManager.entries = chronicle_entries_before
+	ChronicleManager.seen = chronicle_seen_before
+	ChronicleManager.chapters = chronicle_chapters_before
 	FactionManager.reset()
 	FactionManager.add_rep("round_table", 140)
 	QuestManager.reset()
 	QuestManager.register_kill(false)
 	var meta_builds := GameState.camp_objects.duplicate(true)
+	GameState.camp_core_integrity = 64.0
+	GameState.visited_locations = ["camp", "ruins"]
+	var saved_locations := GameState.visited_locations.duplicate()
 	SaveManager.save_to_slot(4)
+	GameState.camp_core_integrity = 100.0
+	GameState.visited_locations.clear()
 	FactionManager.reset()
 	QuestManager.reset()
 	GameState.camp_objects.clear()
@@ -730,6 +1004,14 @@ func _check_logic() -> void:
 	_check("Сохранение: фракции восстановлены", int(FactionManager.rep["round_table"]) >= 140)
 	_check("Сохранение: задания восстановлены", QuestManager.active.size() >= 1
 		or QuestManager.completed.size() >= 1)
+	_check("Сохранение: прочность ядра C.A.M.P. восстановлена",
+		is_equal_approx(GameState.camp_core_integrity, 64.0))
+	_check("Сохранение: открытые локации восстановлены",
+		GameState.visited_locations == saved_locations)
+	var xp_before_repeat_discovery := GameState.xp
+	_check("GameState: посещённая локация не выдаёт опыт повторно",
+		not GameState.discover_location("ruins", "Руины Сухого дерева")
+		and GameState.xp == xp_before_repeat_discovery)
 	_check("Сохранение: постройки C.A.M.P. восстановлены",
 		GameState.camp_objects.size() == meta_builds.size(),
 		"%d vs %d" % [GameState.camp_objects.size(), meta_builds.size()])
@@ -826,8 +1108,18 @@ func _check_logic() -> void:
 	WeaponManager.reset()
 	_check("WeaponManager: сброс возвращает кулаки", WeaponManager.current == "fists")
 
-	# Слабости врагов
+	# Слабости и физические формы врагов
 	var enemy_script = load("res://scenes/enemies/Enemy.gd")
+	var collidable_enemy = enemy_script.new()
+	collidable_enemy.enemy_id = "scorched"
+	root.add_child(collidable_enemy)
+	await process_frame
+	var enemy_collision := collidable_enemy.get_node_or_null("CollisionShape3D") as CollisionShape3D
+	_check("Enemy: CharacterBody имеет физическую форму для мира и попаданий",
+		enemy_collision != null and enemy_collision.shape is CapsuleShape3D
+		and (collidable_enemy.collision_layer & 1) != 0)
+	collidable_enemy.queue_free()
+	await physics_frame
 	var enemy_test = enemy_script.new()
 	enemy_test.enemy_id = "golem"
 	_check("Слабости: голем уязвим к магии", enemy_test._weakness_mult("magic") > 1.4,

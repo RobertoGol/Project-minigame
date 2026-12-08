@@ -37,6 +37,7 @@ var gravity: float = 22.0
 
 func _ready() -> void:
 	add_to_group("companion")
+	WB.mark_build_blocker(self)
 	command_mode = GuildManager._squad_order(squad_id)
 	hp = max_hp
 	_build_body()
@@ -66,8 +67,9 @@ func squad_ability_cooldown_ratio() -> float:
 	return clampf(_fire_cd / maxf(0.01, fire_interval), 0.0, 1.0)
 
 func restore_squad_vitals(state: Dictionary) -> void:
-	down = bool(state.get("down", false))
-	hp = 0.0 if down else max_hp * clampf(float(state.get("hp_ratio", 1.0)), 0.0, 1.0)
+	var hp_ratio := clampf(float(state.get("hp_ratio", 1.0)), 0.0, 1.0)
+	down = bool(state.get("down", false)) or hp_ratio <= 0.0
+	hp = 0.0 if down else max_hp * hp_ratio
 	if _body:
 		_body.rotation.z = PI * 0.45 if down else 0.0
 	if _label:
@@ -181,6 +183,9 @@ func _physics_process(delta: float) -> void:
 	elif formation_distance > 22.0:
 		# Мягкий телепорт в свою точку строя: Писец не пропадает за препятствиями.
 		global_position = formation_target
+		velocity.x = 0.0
+		velocity.z = 0.0
+		_face(to_formation.normalized())
 	elif formation_distance > follow_distance:
 		var dir := to_formation.normalized()
 		var spd := clampf(7.0 * (formation_distance - follow_distance) / 2.0, 1.2, 7.5)

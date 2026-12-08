@@ -42,6 +42,7 @@ var _label: Label3D
 func _ready() -> void:
 	add_to_group("interactable")
 	add_to_group("trader")
+	WB.mark_build_blocker(self)
 	_build_visual()
 
 func _build_visual() -> void:

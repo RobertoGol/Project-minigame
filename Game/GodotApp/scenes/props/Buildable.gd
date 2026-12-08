@@ -4,7 +4,7 @@ const REG := preload("res://core/Registry.gd")
 
 ## Постройка C.A.M.P. (Fallout 76): баррикада, турель, очиститель воды, прожектор.
 ##
-## Каждый объект занимает клетку сетки 2×2 м (поле grid_x/grid_z), поэтому
+## Каждый объект привязан к клетке шага 4 м (поле grid_x/grid_z), поэтому
 ## сохранение в JSON — это просто список {x, z, kind}. Логика дешёвая:
 ## турель и очиститель тикают по таймеру (не в _process), прожектор — только свет.
 
@@ -16,6 +16,7 @@ const KINDS := {
 		"desc": "Блокирует мутантов и даёт укрытие.",
 		"cost": {"scrap": 6},
 		"hp": 200.0,
+		"footprint": Vector3(1.9, 1.5, 0.55),
 		"color": Color(0.42, 0.36, 0.28),
 	},
 	"turret": {
@@ -23,6 +24,8 @@ const KINDS := {
 		"desc": "Автоматически стреляет по мутантам в радиусе 14 м.",
 		"cost": {"scrap": 12, "circuits": 2},
 		"hp": 120.0,
+		# Ствол турели вращается по горизонтали: квадрат покрывает всю дугу дула.
+		"footprint": Vector3(1.7, 1.6, 1.7),
 		"color": Color(0.32, 0.38, 0.44),
 	},
 	"purifier": {
@@ -30,6 +33,7 @@ const KINDS := {
 		"desc": "Раз в 20 секунд добавляет 1 очищенную воду.",
 		"cost": {"scrap": 10, "circuits": 1},
 		"hp": 100.0,
+		"footprint": Vector3(1.5, 1.3, 1.5),
 		"color": Color(0.30, 0.44, 0.52),
 	},
 	"lamp": {
@@ -37,6 +41,7 @@ const KINDS := {
 		"desc": "Освещает лагерь ночью и освещает путь.",
 		"cost": {"scrap": 4, "circuits": 1},
 		"hp": 60.0,
+		"footprint": Vector3(0.5, 2.6, 0.5),
 		"color": Color(0.50, 0.44, 0.26),
 	},
 }
@@ -47,7 +52,6 @@ const KINDS := {
 
 var hp: float = 100.0
 var max_hp: float = 100.0
-var _turret_timer: float = 0.0
 var _purifier_timer: float = 0.0
 var _head: Node3D
 
@@ -59,20 +63,22 @@ func setup(build_kind: String, gx: int, gz: int) -> void:
 func _ready() -> void:
 	add_to_group("buildable")
 	add_to_group("interactable")
+	WB.mark_build_blocker(self)
 	var data: Dictionary = KINDS.get(kind, KINDS["wall"])
 	max_hp = float(data["hp"]) * (1.0 + PerkManager.bonus("build_hp"))
 	hp = max_hp
 	_build_visual(data)
 	if kind == "turret" or kind == "purifier":
-		# Тик раз в секунду: дешёво и предсказуемо на слабых телефонах.
+		# Отдельные редкие тики вместо _process — дешево на слабых телефонах.
 		var timer := Timer.new()
-		timer.wait_time = 1.0
+		timer.wait_time = 1.2 if kind == "turret" else 1.0
 		timer.autostart = true
 		timer.timeout.connect(_tick)
 		add_child(timer)
 
 func _build_visual(data: Dictionary) -> void:
 	var color: Color = data["color"]
+	var footprint: Vector3 = data["footprint"]
 	match kind:
 		"wall":
 			WB.mesh_node(self, WB.box_mesh(Vector3(1.9, 1.4, 0.45)), Vector3(0, 0.7, 0),
@@ -81,7 +87,7 @@ func _build_visual(data: Dictionary) -> void:
 				WB.mesh_node(self, WB.box_mesh(Vector3(0.35, 1.5, 0.55)),
 					Vector3(-0.6 + float(i) * 0.6, 0.75, 0),
 				WB.tex_mat("wood_dark", 1.0, Color(0.92, 0.88, 0.84), 0.9))
-			_add_collision(Vector3(1.9, 1.4, 0.5), Vector3(0, 0.7, 0))
+			_add_collision(footprint, Vector3(0, 0.75, 0))
 		"turret":
 			WB.mesh_node(self, WB.cyl_mesh(0.55, 0.3, 10), Vector3(0, 0.15, 0),
 				WB.tex_mat("metal", 1.5, Color(0.72, 0.72, 0.74), 0.5))
@@ -96,7 +102,7 @@ func _build_visual(data: Dictionary) -> void:
 				WB.mat(Color(0.18, 0.18, 0.18), 0.7, 0.3)).rotation.x = PI * 0.5
 			WB.mesh_node(_head, WB.sphere_mesh(0.08, 5, 3), Vector3(0, 0.2, 0),
 				WB.mat(Color(1.0, 0.3, 0.2), 0.0, 1.0, Color(1.0, 0.25, 0.15), 2.4))
-			_add_collision(Vector3(0.9, 1.6, 0.9), Vector3(0, 0.8, 0))
+			_add_collision(footprint, Vector3(0, 0.8, 0))
 		"purifier":
 			WB.mesh_node(self, WB.cyl_mesh(0.7, 1.2, 10), Vector3(0, 0.6, 0),
 				WB.tex_mat("metal", 1.5, color, 0.4))
@@ -105,7 +111,7 @@ func _build_visual(data: Dictionary) -> void:
 					Color(0.3, 0.6, 1.0), 1.6))
 			WB.mesh_node(self, WB.box_mesh(Vector3(0.16, 0.9, 0.16)), Vector3(0.55, 0.45, 0),
 				WB.tex_mat("metal", 1.0, Color(0.7, 0.7, 0.72), 0.5))
-			_add_collision(Vector3(1.4, 1.3, 1.4), Vector3(0, 0.65, 0))
+			_add_collision(footprint, Vector3(0, 0.65, 0))
 		"lamp":
 			WB.mesh_node(self, WB.cyl_mesh(0.12, 2.4, 8), Vector3(0, 1.2, 0),
 				WB.tex_mat("metal", 1.0, Color(0.7, 0.7, 0.72), 0.5))
@@ -117,7 +123,7 @@ func _build_visual(data: Dictionary) -> void:
 			light.omni_range = 13.0
 			light.position = Vector3(0, 2.4, 0)
 			add_child(light)
-			_add_collision(Vector3(0.4, 2.4, 0.4), Vector3(0, 1.2, 0))
+			_add_collision(footprint, Vector3(0, 1.3, 0))
 	# Общий «столбик» клетки, чтобы сетка читалась визуально.
 	var pad := MeshInstance3D.new()
 	var cyl := CylinderMesh.new()
@@ -148,10 +154,7 @@ func _tick() -> void:
 	if not is_inside_tree() or hp <= 0.0:
 		return
 	if kind == "turret":
-		_turret_timer += 1.0
-		if _turret_timer >= 1.2:
-			_turret_timer = 0.0
-			_shoot()
+		_shoot()
 	elif kind == "purifier":
 		_purifier_timer += 1.0 * maxf(1.0, PerkManager.bonus("purifier"))
 		if _purifier_timer >= 20.0:
@@ -188,8 +191,14 @@ func take_damage(amount: float) -> void:
 	hp -= amount
 	if hp <= 0.0:
 		GameState.log_msg("Постройка «%s» уничтожена!" % String(KINDS[kind]["name"]))
-		GameState.camp_objects = GameState.camp_objects.filter(
-			func(o): return not (int(o.get("x", 0)) == grid_x and int(o.get("z", 0)) == grid_z))
+		var builder := get_parent()
+		if builder and builder.has_method("release_buildable"):
+			builder.release_buildable(grid_x, grid_z, self)
+		else:
+			GameState.camp_objects = GameState.camp_objects.filter(func(entry):
+				if typeof(entry) != TYPE_DICTIONARY:
+					return false
+				return int(entry.get("x", 0)) != grid_x or int(entry.get("z", 0)) != grid_z)
 		queue_free()
 
 static func kind_data(build_kind: String) -> Dictionary:

@@ -65,9 +65,34 @@ var companion: Node3D = null
 ## при старте сцены, дальше — только смена флага раз в 0.5 с (дешёвые кэши).
 var _shadow_casters: Array[Node3D] = []
 var _lod_tick: float = 0.0
+var _boundary_warning_timer: float = 0.0
 const SHADOW_LOD_DISTANCE := 34.0
+const WORLD_BOUNDARY := 58.0
+const LOCATION_NAMES := {
+	"camp": "Лагерь у Изумрудного озера",
+	"ruins": "Руины Сухого дерева",
+	"gate": "Врата Акибы",
+	"overlook": "Смотровая арка",
+	"park": "Старый парк",
+	"road": "Развилка 76",
+	"vault_start": "Убежище 76",
+}
+const LOCATION_LORE := {
+	"camp": "Костёр гильдии — редкий островок безопасности в заражённом лесу.",
+	"ruins": "Сухое дерево обуглилось после катастрофы; в подвалах ещё опасно.",
+	"gate": "Древняя механика Врат Акибы отвечает на магию нового мира.",
+	"overlook": "Отсюда видны пустошь и башни Акибы — будто два мира сшиты.",
+	"park": "Ржавые аттракционы пережили бомбардировку; под ними ищут припасы.",
+	"road": "На развилке встречаются караваны вольных торговцев и гильдий.",
+	"vault_start": "Responders укрылись у выхода; аварийный сигнал ещё действует.",
+}
+
+func location_title() -> String:
+	return String(LOCATION_NAMES.get(profile, "Неизвестная местность"))
 
 func _ready() -> void:
+	WB.configure_build_blockers(supports_camp_building())
+	SurvivalManager.set_rad_zone(false)
 	add_to_group("camp_defense")
 	_detect_player()
 	rng.seed = 7601 if is_camp_like() else 7619
@@ -122,11 +147,15 @@ func _ready() -> void:
 	_spawn_allies()
 	_spawn_quest_givers()
 	_spawn_knowledge_stones()
-	if profile == "vault_start" and QuestManager.begin_vault_intro():
-		SaveManager.autosave()
+	var autosave_intro := profile == "vault_start" and QuestManager.begin_vault_intro()
 	if spawn_boss:
 		_spawn_boss()
 	_set_day_time(day_time)
+	GameState.discover_location(profile, location_title(), 45,
+		String(LOCATION_LORE.get(profile, "")))
+	QuestManager.register_location(profile)
+	if autosave_intro:
+		SaveManager.autosave()
 	collect_shadow_casters.call_deferred()
 
 ## Геймплейные классы локаций: gate играет как руины, overlook — как лагерь.
@@ -254,9 +283,13 @@ func _spawn_interactables() -> void:
 				p = Vector3(32.0, 0.0, rng.randf_range(-30.0, -12.0))
 		_spawn_enemy(p, _pick_enemy_type(i))
 
+func supports_camp_building() -> bool:
+	# Сохраняем прежнюю возможность строить в безопасных лагерных локациях;
+	# обучающий выход из Убежища 76 и боевые руины остаются без C.A.M.P.
+	return is_camp_like() and profile != "vault_start"
+
 func _spawn_builder() -> void:
-	# На стартовом участке сначала исследуем мир; строительство откроется в лагере.
-	if not is_camp_like() or profile == "vault_start":
+	if not supports_camp_building():
 		return
 	builder = BuilderScript.new()
 	builder.name = "CampBuilder"
@@ -434,6 +467,40 @@ func _stand_visual(parent: Node3D, _pos: Vector3, color: Color) -> void:
 	disc.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	parent.add_child(disc)
 
+# ---------------------------------------------------------------- границы мира
+
+func _physics_process(delta: float) -> void:
+	_boundary_warning_timer = maxf(0.0, _boundary_warning_timer - delta)
+	var player := get_tree().get_first_node_in_group("player") as CharacterBody3D
+	if player and not bool(player.get("in_vehicle")):
+		_confine_to_world(player)
+	for group_name in ["enemies", "ally", "companion", "vehicle"]:
+		for actor in get_tree().get_nodes_in_group(group_name):
+			if is_instance_valid(actor) and actor is CharacterBody3D:
+				_confine_to_world(actor as CharacterBody3D)
+
+func _confine_to_world(body: CharacterBody3D) -> void:
+	var pos := body.global_position
+	var clipped_x := absf(pos.x) > WORLD_BOUNDARY
+	var clipped_z := absf(pos.z) > WORLD_BOUNDARY
+	var fell_below_world := pos.y < -12.0
+	if not clipped_x and not clipped_z and not fell_below_world:
+		return
+	pos.x = clampf(pos.x, -WORLD_BOUNDARY, WORLD_BOUNDARY)
+	pos.z = clampf(pos.z, -WORLD_BOUNDARY, WORLD_BOUNDARY)
+	if fell_below_world:
+		pos.y = 1.0
+	body.global_position = pos
+	if clipped_x:
+		body.velocity.x = 0.0
+	if clipped_z:
+		body.velocity.z = 0.0
+	if fell_below_world:
+		body.velocity.y = 0.0
+	if _boundary_warning_timer <= 0.0:
+		_boundary_warning_timer = 3.0
+		GameState.log_msg("Вы вернулись на поверхность у края разведанной местности.")
+
 # ---------------------------------------------------------------- время/погода
 
 func _process(delta: float) -> void:
@@ -518,7 +585,16 @@ func _set_day_time(t: float) -> void:
 	if env:
 		env.ambient_light_energy = 0.22 + 0.6 * daylight
 		env.background_energy_multiplier = 0.35 + 0.8 * daylight
-		env.fog_density = 0.006 + (0.012 if _weather == "radstorm" else 0.0)
+		match _weather:
+			"radstorm":
+				env.fog_density = 0.018
+				env.fog_light_color = Color(0.48, 0.62, 0.43)
+			"ash":
+				env.fog_density = 0.014
+				env.fog_light_color = Color(0.65, 0.53, 0.41)
+			_:
+				env.fog_density = 0.006
+				env.fog_light_color = Color(0.56, 0.55, 0.47)
 		# Небо перекрашивается вместе со светом: тёплый закат и синяя ночь
 		# читаются даже без облаков и текстур — только цвета процедурного неба.
 		var sky_mat := (env.sky.sky_material as ProceduralSkyMaterial) if env.sky else null
@@ -550,11 +626,33 @@ func _stars_low_quality() -> bool:
 func is_night() -> bool:
 	return day_time > 0.52 and day_time < 0.94
 
+func weather_thresholds() -> Vector2:
+	var clear_threshold := 0.62
+	var storm_threshold := 0.86
+	match profile:
+		"camp", "overlook":
+			clear_threshold = 0.72
+			storm_threshold = 0.86
+		"ruins":
+			clear_threshold = 0.38
+			storm_threshold = 0.78
+		"gate":
+			clear_threshold = 0.46
+			storm_threshold = 0.82
+		"road":
+			clear_threshold = 0.48
+			storm_threshold = 0.68
+		"vault_start":
+			clear_threshold = 0.82
+			storm_threshold = 0.82 # обучающая зона не получает рад-бурю
+	return Vector2(clear_threshold, storm_threshold)
+
 func _roll_weather() -> void:
+	var thresholds := weather_thresholds()
 	var roll := rng.randf()
-	if roll < 0.62:
+	if roll < thresholds.x:
 		_weather = "clear"
-	elif roll < 0.86:
+	elif roll < thresholds.y:
 		_weather = "radstorm"
 	else:
 		_weather = "ash"
@@ -567,7 +665,10 @@ func _roll_weather() -> void:
 			SurvivalManager.set_rad_zone(true, 0.9)
 		"ash":
 			GameState.log_msg("Пепельная дымка. Видимость снижена.")
-			SurvivalManager.set_rad_zone(true, 0.3)
+			if profile == "vault_start":
+				SurvivalManager.set_rad_zone(false)
+			else:
+				SurvivalManager.set_rad_zone(true, 0.3)
 	emit_signal("weather_changed", _weather)
 
 func weather() -> String:

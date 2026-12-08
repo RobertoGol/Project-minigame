@@ -12,6 +12,7 @@ signal raid_wave(number: int, of_total: int)
 signal raid_finished(success: bool)
 
 const TOTAL_WAVES := 3
+const CORE_DAMAGE_ON_FAILURE := 25.0
 
 var active: bool = false
 var wave: int = 0
@@ -144,7 +145,10 @@ func _finish(success: bool) -> void:
 		AudioDirector.play("levelup")
 	else:
 		GuildManager.add_xp(60)
-		GameState.log_msg("Рейд провален — но гильдия получила опыт за бой.")
+		var core := get_tree().get_first_node_in_group("camp_core")
+		if core and core.has_method("damage_core"):
+			core.damage_core(CORE_DAMAGE_ON_FAILURE)
+		GameState.log_msg("Рейд провален — ядро потеряло 25% прочности, гильдия получила опыт.")
 	MusicDirector.set_mood("road")
 	raid_finished.emit(success)
 	cleanup()

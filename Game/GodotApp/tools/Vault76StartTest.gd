@@ -77,6 +77,23 @@ func _initialize() -> void:
 	var order_restored := scribe != null and String(scribe.get("command_mode")) == "hold"
 	var vitals_restored := scribe != null and is_equal_approx(
 		float(scribe.get("hp")) / float(scribe.get("max_hp")), 0.35)
+	var zero_hp_forces_down := false
+	if scribe != null:
+		var invalid_vitals_state: Dictionary = saved_orders.duplicate(true)
+		var invalid_vitals: Dictionary = invalid_vitals_state["squad_vitals"]
+		invalid_vitals["scribe"] = {"hp_ratio": 0.0, "down": false}
+		GuildManager.from_dict(invalid_vitals_state)
+		zero_hp_forces_down = bool(scribe.get("down")) and float(scribe.get("hp")) == 0.0
+		GuildManager.from_dict(saved_orders)
+	var legacy_vitals_reset := false
+	if scribe != null:
+		var legacy_guild_state := saved_orders.duplicate(true)
+		legacy_guild_state.erase("squad_vitals")
+		GuildManager.from_dict(legacy_guild_state)
+		legacy_vitals_reset = (
+			is_equal_approx(float(scribe.get("hp")), float(scribe.get("max_hp")))
+			and not bool(scribe.get("down")))
+		GuildManager.from_dict(saved_orders)
 	GuildManager._record_squad_vitals("scribe", 1.0, false)
 	if scribe != null:
 		scribe.call("restore_squad_vitals", {"hp_ratio": 1.0, "down": false})
@@ -86,12 +103,32 @@ func _initialize() -> void:
 	_check("Смена приказа не восстанавливает HP без сохранённого состояния",
 		order_preserves_hp)
 	_check("Ранение напарника восстанавливается из сохранения", vitals_restored)
+	_check("Сейв с нулём HP не оставляет спутника живым", zero_hp_forces_down)
+	_check("Старый сейв без HP отряда не сохраняет случайное ранение",
+		legacy_vitals_reset)
 	var allies := get_nodes_in_group("ally")
 	var ally_order_applied := not allies.is_empty() \
 		and GuildManager.set_squad_order("nyanta", "passive") \
 		and String(allies[0].get("command_mode")) == "passive"
+	var saved_ally_orders: Dictionary = GuildManager.to_dict()
 	GuildManager.set_squad_order("nyanta", "follow")
-	_check("Союзник отряда принимает отдельный приказ", ally_order_applied)
+	GuildManager.from_dict(saved_ally_orders)
+	var ally_order_persisted := not allies.is_empty() and (
+		String(allies[0].get("command_mode")) == "passive")
+	GuildManager.set_squad_order("nyanta", "follow")
+	_check("Союзник принимает и сохраняет отдельный приказ",
+		ally_order_applied and ally_order_persisted)
+	var ally_zero_hp_downed := false
+	if not allies.is_empty():
+		var ally: Node = allies[0]
+		var previous_ratio := float(ally.get("hp")) / maxf(1.0, float(ally.get("max_hp")))
+		var was_down := bool(ally.get("down"))
+		ally.call("restore_squad_vitals", {"hp_ratio": 0.0, "down": false})
+		ally_zero_hp_downed = bool(ally.get("down")) and float(ally.get("hp")) == 0.0
+		ally.call("restore_squad_vitals", {"hp_ratio": previous_ratio, "down": was_down})
+		GuildManager._record_squad_vitals(String(ally.get("ally_id")), previous_ratio, was_down)
+	_check("Союзник с нулём HP корректно восстанавливается павшим",
+		ally_zero_hp_downed)
 	var formation_spread := false
 	if scribe != null and not allies.is_empty():
 		var scribe_slot: Vector3 = scribe.call("_formation_position")
@@ -170,6 +207,19 @@ func _initialize() -> void:
 			and float(taunt_probe.get("_taunt_time")) > 0.0
 		taunt_probe.free()
 	_check("Враг поддерживает провокацию защитника отряда", tank_taunt_works)
+	var ally_intercepts_when_scribe_down := false
+	if scribe != null and not allies.is_empty():
+		var scribe_was_down := bool(scribe.get("down"))
+		scribe.set("down", true)
+		var intercept_probe := EnemyScript.new()
+		root.add_child(intercept_probe)
+		intercept_probe.global_position = (allies[0] as Node3D).global_position
+		var picked_interceptor := intercept_probe.call("_find_intercept_target") as Node3D
+		ally_intercepts_when_scribe_down = picked_interceptor == allies[0]
+		intercept_probe.free()
+		scribe.set("down", scribe_was_down)
+	_check("Живой союзник может перехватить агро, если Писец пал",
+		ally_intercepts_when_scribe_down)
 	var enemy_has_world_hp_label := false
 	for enemy in enemies:
 		if not enemy.find_children("*", "Label3D", true, false).is_empty():
@@ -312,7 +362,9 @@ func _initialize() -> void:
 		and String(QuestManager.QUESTS["craft_gear"].get("target", "")) == "workbench"
 		and String(QuestManager.QUESTS["hold_the_line"].get("target", "")) == "camp_core"
 		and String(QuestManager.QUESTS["ghost_signal"].get("target", "")) == "anomaly"
-		and String(QuestManager.QUESTS["alpha_hunt"].get("target", "")) == "boss")
+		and String(QuestManager.QUESTS["alpha_hunt"].get("target", "")) == "boss"
+		and String(QuestManager.QUESTS["survey_gate"].get("counter", "")) == "location:gate"
+		and String(QuestManager.QUESTS["survey_road"].get("zone", "")) == "road")
 	_check("Все контракты кампании имеют настроенные типы навигационных целей",
 		campaign_targets_configured)
 	var saved_quest_state: Dictionary = QuestManager.to_dict()
