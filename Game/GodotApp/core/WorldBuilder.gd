@@ -147,6 +147,7 @@ static func static_body(parent: Node, size: Vector3, position: Vector3,
 	body.position = position
 	body.rotation.y = rotation_y
 	var cs := CollisionShape3D.new()
+	cs.name = "CollisionShape3D"
 	var shape := BoxShape3D.new()
 	shape.size = size
 	cs.shape = shape
@@ -163,6 +164,7 @@ static func static_cylinder_body(parent: Node, radius: float, height: float,
 		mark_build_blocker(body)
 	body.position = position
 	var cs := CollisionShape3D.new()
+	cs.name = "CollisionShape3D"
 	var shape := CylinderShape3D.new()
 	shape.radius = maxf(0.01, radius)
 	shape.height = maxf(0.01, height)

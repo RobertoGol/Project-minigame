@@ -72,6 +72,7 @@ func _ready() -> void:
 	if kind == "turret" or kind == "purifier":
 		# Отдельные редкие тики вместо _process — дешево на слабых телефонах.
 		var timer := Timer.new()
+		timer.name = "Timer"
 		timer.wait_time = 1.2 if kind == "turret" else 1.0
 		timer.autostart = true
 		timer.timeout.connect(_tick)

@@ -118,4 +118,5 @@ func from_dict(data: Dictionary) -> void:
 
 func reset() -> void:
 	spent.clear()
+	GameState.recalculate_stats()
 	progress_changed.emit()

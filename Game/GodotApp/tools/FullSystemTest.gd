@@ -975,6 +975,15 @@ func _check_logic() -> void:
 	GameState.camp_objects.clear()
 	GameState.inventory["scrap"] = 200
 	GameState.inventory["circuits"] = 50
+	var quest_state_before_build_test: Dictionary = QuestManager.to_dict()
+	var quest_completed_for_build: Array = QuestManager.completed.duplicate()
+	quest_completed_for_build.erase("build_camp")
+	QuestManager.from_dict({
+		"active": ["build_camp"],
+		"progress": {"build_camp": 0},
+		"completed": quest_completed_for_build,
+		"npc_quests": QuestManager.npc_quests.duplicate(true),
+	})
 	builder.enter_build_mode("turret")
 	builder._ghost_cell = Vector2i(1, 1)
 	builder._placement_checked_cell = builder._ghost_cell
@@ -982,6 +991,7 @@ func _check_logic() -> void:
 	var placed_ok: bool = builder.try_place()
 	_check("CampBuilder: турель построена", placed_ok and GameState.camp_objects.size() == 1)
 	_check("CampBuilder: квест строек засчитан", QuestManager.quest_progress("build_camp") >= 1)
+	QuestManager.from_dict(quest_state_before_build_test)
 	var scrap_after_build := int(GameState.inventory["scrap"])
 	_check("CampBuilder: нельзя повторно занять ту же клетку",
 		not builder.try_place() and GameState.camp_objects.size() == 1
@@ -1270,6 +1280,7 @@ func _check_logic() -> void:
 	GameState.level = 1
 	_check("Развитие: на 1 уровне очков нет", ProgressManager.points_left() == 0)
 	GameState.level = 4
+	GameState.recalculate_stats()
 	_check("Развитие: 3 очка за 3 уровня", ProgressManager.points_left() == 3)
 	var hp_before_prog: float = GameState.max_hp
 	_check("Развитие: очко вкладывается", ProgressManager.upgrade("vitality"))
@@ -1491,13 +1502,13 @@ func _check_logic() -> void:
 	var fx_root := Node3D.new()
 	get_tree().root.add_child(fx_root)
 	var fx_before := get_tree().get_nodes_in_group("fx_burst").size()
-	fx_script.hit_impact(self, fx_root, Vector3.ZERO, "metal", "bullet", "projectile")
+	fx_script.hit_impact(get_tree(), fx_root, Vector3.ZERO, "metal", "bullet", "projectile")
 	var fx_after_hit := get_tree().get_nodes_in_group("fx_burst").size()
 	var spawn_expected := bool(fx_script._allowed()) and fx_before < int(fx_script.EFFECTS_CAP)
 	_check("Fx: материальный hit effect создаётся или намеренно ограничен",
 		fx_after_hit == fx_before + (1 if spawn_expected else 0),
 		"before=%d after=%d allowed=%s" % [fx_before, fx_after_hit, str(spawn_expected)])
-	fx_script.death_puff(self, fx_root, Vector3.ZERO, Color(1, 1, 1), 5)
+	fx_script.death_puff(get_tree(), fx_root, Vector3.ZERO, Color(1, 1, 1), 5)
 	fx_root.queue_free()
 
 	# Мобильный UI
