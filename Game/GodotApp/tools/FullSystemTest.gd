@@ -398,17 +398,12 @@ func _check_scripts() -> void:
 		var script := load(path) as Script
 		var can_instantiate := script != null and script.can_instantiate()
 		var reload_error := -1
-		var probe_created := false
 		if script != null and not can_instantiate:
 			reload_error = int(script.reload())
 			can_instantiate = script.can_instantiate()
-			var probe: Object = script.new()
-			probe_created = probe != null
-			if probe is Node:
-				(probe as Node).free()
 		_check("Скрипт компилируется: " + path.get_file(), can_instantiate,
-			"reload=%d can_instantiate=%s probe_created=%s" % [
-				reload_error, str(can_instantiate), str(probe_created)])
+			"path=%s reload=%d can_instantiate=%s" % [
+				path, reload_error, str(can_instantiate)])
 	for scene_path in REQUIRED_SCENES:
 		if not FileAccess.file_exists(scene_path):
 			_check("Сцена есть: " + scene_path, false)
@@ -641,8 +636,11 @@ func _check_logic() -> void:
 
 	# Событие мира
 	var site_script := load("res://scenes/props/WorldEventSite.gd") as Script
-	var site: Area3D = site_script.new() as Area3D if site_script != null else null
-	_check("Событие мира: скрипт создаёт Area3D", site != null)
+	var site_can_instantiate := site_script != null and site_script.can_instantiate()
+	var site: Area3D = site_script.new() as Area3D if site_can_instantiate else null
+	_check("Событие мира: скрипт создаёт Area3D", site != null,
+		"script_loaded=%s can_instantiate=%s" % [
+			str(site_script != null), str(site_can_instantiate)])
 	if site != null:
 		var event_parent := Node3D.new()
 		add_child(event_parent)
@@ -1316,13 +1314,20 @@ func _check_logic() -> void:
 	_check("Сложность: сброс — «Приключенец»", DifficultyManager.level_id == "adventurer")
 
 	# События мира
-	var event_script = load("res://scenes/props/WorldEventSite.gd")
+	var event_script := load("res://scenes/props/WorldEventSite.gd") as Script
+	var event_script_ready := event_script != null and event_script.can_instantiate()
 	for eid in ["caravan_ambush", "supply_cache", "raid_portal", "pvp_caravan"]:
-		var event_site = event_script.new()
-		event_site.event_id = eid
-		var title: String = event_site._event_title()
-		_check("Событие %s: есть название" % eid, title.length() > 3, title)
-		event_site.free()
+		var title_valid := false
+		var title := ""
+		if event_script_ready:
+			var event_site = event_script.new()
+			if event_site != null:
+				event_site.event_id = eid
+				title = String(event_site._event_title())
+				title_valid = title.length() > 3
+				event_site.free()
+		_check("Событие %s: есть название" % eid, title_valid,
+			"script_ready=%s title=%s" % [str(event_script_ready), title])
 
 	# Специализации профессий: текстовые бонусы стали числовыми
 	var prof_before: String = ProfessionManager.profession
