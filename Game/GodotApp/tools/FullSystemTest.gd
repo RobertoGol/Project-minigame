@@ -97,7 +97,8 @@ func _check(label: String, condition: bool, detail: String = "") -> void:
 		print("[FAIL] ", label, " ", detail)
 
 func _ready() -> void:
-	await get_tree().process_frame
+	# Autoloads are ready before the test scene, so no frame wait is needed here.
+	# Starting checks immediately avoids a silent stall before the first result line.
 	print("=== ПОЛНАЯ ПРОВЕРКА СИСТЕМ (ANDROID 16 / F76 x LOG HORIZON) ===")
 	_check_settings()
 	_check_autoloads()
