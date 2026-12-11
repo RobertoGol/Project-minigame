@@ -514,11 +514,15 @@ func _check_logic() -> void:
 	var ally = ally_script.new()
 	ally.setup("naotsugu", "tank")
 	get_tree().root.add_child(ally)
-	if not ally.is_node_ready():
-		await ally.ready
-	_check("Союзник: танк получает меньше урона", ally.max_hp >= 150.0,
-		"ready=%s role=%s max_hp=%.1f hp=%.1f" % [
-			str(ally.is_node_ready()), String(ally.role), ally.max_hp, ally.hp])
+	for _ready_frame in 3:
+		if ally.is_node_ready():
+			break
+		await get_tree().process_frame
+	_check("Союзник: танк получает меньше урона",
+		ally.is_node_ready() and ally.max_hp >= 150.0,
+		"inside_tree=%s ready=%s role=%s max_hp=%.1f hp=%.1f" % [
+			str(ally.is_inside_tree()), str(ally.is_node_ready()), String(ally.role),
+			ally.max_hp, ally.hp])
 	var ally_hp := float(ally.hp)
 	ally.take_damage(100.0)
 	_check("Союзник: урон снижен бронёй танка",
