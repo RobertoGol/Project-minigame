@@ -24,14 +24,16 @@ func _ready() -> void:
 	_start_checks(test_instance)
 
 func _start_checks(test_instance: Node) -> void:
-	if not is_instance_valid(test_instance):
-		push_error("[FullSystemTestBootstrap] Тестовая сцена исчезла до запуска проверок")
-		get_tree().quit(1)
-		return
-	if not test_instance.has_method("_run_checks"):
-		push_error("[FullSystemTestBootstrap] У тестовой сцены нет метода _run_checks")
+	var valid := is_instance_valid(test_instance)
+	var script: Script = test_instance.get_script() if valid else null
+	var inside_tree := test_instance.is_inside_tree() if valid else false
+	var has_runner := test_instance.has_method("run_checks") if valid else false
+	print("[FullSystemTestBootstrap] Диагностика: valid=%s inside_tree=%s script=%s runner=%s" % [
+		str(valid), str(inside_tree), str(script), str(has_runner)])
+	if not valid or not has_runner:
+		push_error("[FullSystemTestBootstrap] У экземпляра нет доступного метода run_checks")
 		get_tree().quit(1)
 		return
 	print("[FullSystemTestBootstrap] Явно запускаю проверки")
-	test_instance.call("_run_checks")
+	test_instance.call("run_checks")
 	print("[FullSystemTestBootstrap] Проверки завершили выполнение")

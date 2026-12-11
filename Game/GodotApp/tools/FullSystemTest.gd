@@ -108,9 +108,9 @@ func _enter_tree() -> void:
 func _ready() -> void:
 	# Let add_child() finish first; checks may build a lot of temporary test nodes.
 	print("[FullSystemTest] Сцена готова; ставлю проверки в очередь")
-	call_deferred("_run_checks")
+	call_deferred("run_checks")
 
-func _run_checks() -> void:
+func run_checks() -> void:
 	if _checks_started:
 		return
 	_checks_started = true
