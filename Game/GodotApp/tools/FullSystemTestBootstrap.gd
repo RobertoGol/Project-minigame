@@ -4,6 +4,7 @@ extends Node
 ## scene-resource loading, PackedScene instantiation, and test execution.
 
 const TEST_SCENE_PATH := "res://tools/FullSystemTest.tscn"
+const TEST_SCRIPT_PATH := "res://tools/FullSystemTest.gd"
 
 func _ready() -> void:
 	print("[FullSystemTestBootstrap] Готов; загружаю тестовую сцену")
@@ -18,6 +19,14 @@ func _ready() -> void:
 		push_error("[FullSystemTestBootstrap] Не удалось создать экземпляр тестовой сцены")
 		get_tree().quit(1)
 		return
+	if test_instance.get_script() == null:
+		print("[FullSystemTestBootstrap] У экземпляра нет скрипта; загружаю его явно")
+		var test_script := ResourceLoader.load(TEST_SCRIPT_PATH) as Script
+		if test_script == null or not test_script.can_instantiate():
+			push_error("[FullSystemTestBootstrap] Скрипт FullSystemTest недоступен или не компилируется")
+			get_tree().quit(1)
+			return
+		test_instance.set_script(test_script)
 	print("[FullSystemTestBootstrap] Экземпляр создан; добавляю в SceneTree")
 	add_child(test_instance)
 	print("[FullSystemTestBootstrap] Тестовая сцена добавлена; запускаю проверки")
