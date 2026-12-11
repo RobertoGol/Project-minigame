@@ -1400,7 +1400,6 @@ func _check_logic() -> void:
 	fx_turret.kind = "turret"
 	var vehicle_script = load("res://scenes/vehicles/VehicleBase.gd")
 	var fx_vehicle = vehicle_script.new()
-	var enemy_script = load("res://scenes/enemies/Enemy.gd")
 	var fx_golem = enemy_script.new()
 	fx_golem.enemy_id = "golem"
 	_check("Fx: цель распознаёт дерево, металл, камень и транспорт",
