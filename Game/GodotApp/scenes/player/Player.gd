@@ -56,6 +56,7 @@ var weapon_visual_third: Node3D
 var weapon_visual_first: Node3D
 var interact_ray: RayCast3D
 var interact_target: Node3D = null
+var _pending_world_hit_fx: Array[Dictionary] = []
 
 func _ready() -> void:
 	add_to_group("player")
@@ -326,6 +327,7 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func _physics_process(delta: float) -> void:
 	attack_cd = maxf(0.0, attack_cd - delta)
+	_flush_pending_world_hit_fx()
 
 	if in_vehicle:
 		# Камера и игрок следуют за транспортом: тело игрока «внутри» машины.
@@ -588,7 +590,54 @@ func attack() -> void:
 			chains_left -= 1
 		GameState.log_msg("%s: %d урона." % [WeaponManager.current_name(), int(dmg)])
 	else:
+		_emit_world_hit_impact(WeaponManager.damage_type(), impact_source)
 		GameState.log_msg("Промах — цель вне радиуса.")
+
+## Cosmetically show shots/spells hitting scenery even when no damageable enemy
+## was selected. This is visual-only; it never changes world or gameplay state.
+func _emit_world_hit_impact(damage_type: String, source_type: String,
+		ray_length: float = -1.0) -> void:
+	# Player attacks can originate from input/UI callbacks outside the physics
+	# step. Defer the query instead of touching PhysicsDirectSpaceState there.
+	if _pending_world_hit_fx.size() >= 8:
+		return
+	_pending_world_hit_fx.append({
+		"damage_type": damage_type,
+		"source_type": source_type,
+		"ray_length": ray_length,
+	})
+
+func _flush_pending_world_hit_fx() -> void:
+	if _pending_world_hit_fx.is_empty():
+		return
+	var pending: Array[Dictionary] = _pending_world_hit_fx.duplicate()
+	_pending_world_hit_fx.clear()
+	for request in pending:
+		_spawn_world_hit_impact(String(request["damage_type"]),
+			String(request["source_type"]), float(request["ray_length"]))
+
+func _spawn_world_hit_impact(damage_type: String, source_type: String,
+		ray_length: float) -> void:
+	if camera == null or not is_instance_valid(camera):
+		return
+	var parent := get_parent() as Node3D
+	var world := get_world_3d()
+	if parent == null or world == null:
+		return
+	var origin := camera.global_position
+	var direction := -camera.global_transform.basis.z.normalized()
+	var max_distance := ray_length if ray_length > 0.0 else WeaponManager.range()
+	var query := PhysicsRayQueryParameters3D.create(origin,
+		origin + direction * maxf(3.0, max_distance))
+	query.exclude = [get_rid()]
+	query.collision_mask = INTERACTION_COLLISION_MASK
+	var hit := world.direct_space_state.intersect_ray(query)
+	if hit.is_empty():
+		return
+	var collider := hit.get("collider") as Node
+	var impact_pos: Vector3 = hit["position"]
+	FX.hit_impact(get_tree(), parent, impact_pos, FX.surface_for_target(collider),
+		damage_type, source_type, 0.7, direction)
 
 func _use_skill(idx: int) -> void:
 	if idx == 3:
@@ -618,6 +667,7 @@ func _use_skill(idx: int) -> void:
 				target.take_damage(dmg, "torso", 40.0, "magic")
 				GameState.log_msg("«%s»: %d урона." % [label, int(dmg)])
 			else:
+				_emit_world_hit_impact("magic", "magic", skill_range)
 				GameState.log_msg("«%s»: цель вне радиуса." % label)
 		"aoe":
 			var hit := 0

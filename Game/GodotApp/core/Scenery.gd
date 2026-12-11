@@ -150,7 +150,7 @@ static func _place(root: Node3D, kind: String, pos: Vector3, rng: RandomNumberGe
 			var box := WB.mesh_node(root, _crate_mesh(s), pos + Vector3(0, 0.31 * s, 0), m, yaw)
 			box.name = "Crate"
 			WB.static_body(root, Vector3(0.84 * s, 0.68 * s, 0.84 * s),
-				pos + Vector3(0, 0.31 * s, 0), true, yaw)
+				pos + Vector3(0, 0.31 * s, 0), true, yaw, "wood")
 			# Обвязка ящика металлической полосой — две детали вместо одной.
 			WB.mesh_node(box, WB.box_mesh(Vector3(0.84 * s, 0.06 * s, 0.84 * s)),
 				Vector3(0, 0.05, 0), Textures.style("metal_rust"), 0.0, false)
@@ -160,7 +160,7 @@ static func _place(root: Node3D, kind: String, pos: Vector3, rng: RandomNumberGe
 				Textures.variant("metal", seed_value, 1.5, 0.55), yaw)
 			b.name = "Barrel"
 			WB.static_body(root, Vector3(0.76 * s2, 0.9 * s2, 0.76 * s2),
-				pos + Vector3(0, 0.43 * s2, 0), true, yaw)
+				pos + Vector3(0, 0.43 * s2, 0), true, yaw, "metal")
 			WB.mesh_node(b, WB.cyl_mesh(0.37 * s2, 0.05 * s2, 10), Vector3(0, 0.2 * s2, 0),
 				Textures.style("metal_rust"), 0.0, false)
 			WB.mesh_node(b, WB.cyl_mesh(0.37 * s2, 0.05 * s2, 10), Vector3(0, -0.2 * s2, 0),
@@ -172,7 +172,7 @@ static func _place(root: Node3D, kind: String, pos: Vector3, rng: RandomNumberGe
 				WB.mesh_node(root, WB.box_mesh(Vector3(0.86, 1.5, 0.14)),
 					pos + off + Vector3(0, 0.75, 0), fm, yaw)
 			WB.static_body(root, Vector3(2.9, 1.5, 0.4),
-				pos + Vector3(0, 0.75, 0), true, yaw)
+				pos + Vector3(0, 0.75, 0), true, yaw, "wood")
 		"stone":
 			var rock_mesh := WB.sphere_mesh(0.5, 6, 4)
 			var s3 := rng.randf_range(0.45, 1.24)
@@ -192,14 +192,14 @@ static func _place(root: Node3D, kind: String, pos: Vector3, rng: RandomNumberGe
 			_batch(WB.cyl_mesh(0.16, 1.0, 8), Textures.style("wood_charred"),
 				Transform3D(basis, pos + Vector3(0, 0.16, 0)))
 			WB.static_body(root, Vector3(log_scale + 0.12, 0.4, 0.4),
-				pos + Vector3(0, 0.16, 0), true, yaw)
+				pos + Vector3(0, 0.16, 0), true, yaw, "wood")
 		"stump":
 			var st_sc := rng.randf_range(0.9, 1.4)
 			_batch(_stump_mesh(1.0), Textures.style("wood_charred"),
 				Transform3D(Basis(Vector3.UP, yaw).scaled(Vector3(st_sc, st_sc, st_sc)),
 					pos + Vector3(0, 0.2, 0)))
 			WB.static_body(root, Vector3(0.68 * st_sc, 0.48 * st_sc, 0.68 * st_sc),
-				pos + Vector3(0, 0.2, 0), true, yaw)
+				pos + Vector3(0, 0.2, 0), true, yaw, "wood")
 		"bush":
 			var bm := Textures.variant("grass", seed_value, 8.0, 0.95)
 			for i in 3:
@@ -221,7 +221,7 @@ static func _place(root: Node3D, kind: String, pos: Vector3, rng: RandomNumberGe
 					Vector3(side * 0.82, -0.2, 0.55), Textures.style("wood_charred"))
 				wheel.rotation.z = PI * 0.5
 			WB.static_body(root, Vector3(1.6, 1.0, 2.3),
-				pos + Vector3(0, 0.5, 0), true, yaw)
+				pos + Vector3(0, 0.5, 0), true, yaw, "wood")
 		"tent":
 			var tm := Textures.variant("canvas", seed_value, 2.0, 0.95)
 			var tent := WB.mesh_node(root, WB.box_mesh(Vector3(2.2, 0.1, 2.6)),
@@ -233,11 +233,12 @@ static func _place(root: Node3D, kind: String, pos: Vector3, rng: RandomNumberGe
 				flap.rotation.z = side2 * 0.7
 			WB.mesh_node(tent, WB.cyl_mesh(0.05, 1.7, 5), Vector3(0, 0.42, 1.25),
 				Textures.style("camp_pole"), 0.0, false)
-			WB.static_body(root, Vector3(2.2, 1.2, 2.6), pos + Vector3(0, 0.6, 0))
+			WB.static_body(root, Vector3(2.2, 1.2, 2.6), pos + Vector3(0, 0.6, 0),
+				true, 0.0, "wood")
 		"rack":
 			var rm := Textures.style("camp_pole")
 			WB.static_body(root, Vector3(1.6, 2.0, 0.25),
-				pos + Vector3(0, 1.0, 0), true, yaw)
+				pos + Vector3(0, 1.0, 0), true, yaw, "metal")
 			WB.mesh_node(root, WB.cyl_mesh(0.06, 1.9, 6), pos + Vector3(-0.6, 0.95, 0), rm)
 			WB.mesh_node(root, WB.cyl_mesh(0.06, 1.9, 6), pos + Vector3(0.6, 0.95, 0), rm)
 			WB.mesh_node(root, WB.box_mesh(Vector3(1.5, 0.08, 0.08)),
@@ -265,7 +266,7 @@ static func _place(root: Node3D, kind: String, pos: Vector3, rng: RandomNumberGe
 		"sign":
 			var sm := Textures.style("camp_planks_old")
 			WB.static_body(root, Vector3(0.9, 1.6, 0.2),
-				pos + Vector3(0, 0.8, 0), true, yaw)
+				pos + Vector3(0, 0.8, 0), true, yaw, "wood")
 			WB.mesh_node(root, WB.cyl_mesh(0.05, 1.4, 5), pos + Vector3(0, 0.7, 0), sm)
 			WB.mesh_node(root, WB.box_mesh(Vector3(0.7, 0.34, 0.06)),
 				pos + Vector3(0, 1.35, 0), sm, yaw)

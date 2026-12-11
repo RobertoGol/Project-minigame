@@ -49,7 +49,8 @@ static func build_autumn_grove(parent: Node3D, rng: RandomNumberGenerator,
 		WB.placement_box(root, blocker_size, p + Vector3(0, blocker_size.y * 0.5, 0))
 		# У батченного ствола нет собственной коллизии: отдельный узкий
 		# физический бокс, не дублирующий строительный запрет кроны.
-		WB.static_body(root, Vector3(0.28, h, 0.28), p + Vector3(0, h * 0.5, 0), false)
+		WB.static_body(root, Vector3(0.28, h, 0.28), p + Vector3(0, h * 0.5, 0),
+			false, 0.0, "wood")
 	var trunk_node := MultiMeshInstance3D.new()
 	trunk_node.name = "Trunks"
 	trunk_node.multimesh = trunks
@@ -299,7 +300,7 @@ static func build_vault76_start(parent: Node3D, rng: RandomNumberGenerator) -> N
 	WB.mesh_node(root, WB.box_mesh(Vector3(13.0, 9.0, 1.2)), Vector3(0, 4.5, -33.0),
 		Textures.style("ruin_floor"))
 	var door_body := WB.static_body(root, Vector3(13.0, 9.0, 1.2),
-		Vector3(0.0, 4.5, -33.0))
+		Vector3(0.0, 4.5, -33.0), true, 0.0, "metal")
 	door_body.name = "VaultDoorCollision"
 	var vault_ring := WB.mesh_node(root, WB.cyl_mesh(3.7, 0.7, 32), Vector3(0, 4.5, -32.0),
 		WB.mat(Color(0.26, 0.32, 0.35), 0.75, 0.45))

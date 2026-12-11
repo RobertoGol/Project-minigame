@@ -27,6 +27,11 @@ const SURFACE_PROFILES := {
 		"speed": 3.8, "spread": 42.0, "radius": 0.10, "gravity": 10.0,
 		"scale_min": 0.5, "scale_max": 1.05, "mesh_size": Vector2(0.085, 0.08),
 	},
+	"earth": {
+		"color": Color(0.48, 0.36, 0.24), "count": 7, "lifetime": 0.58,
+		"speed": 1.8, "spread": 68.0, "radius": 0.18, "gravity": 3.2,
+		"scale_min": 0.75, "scale_max": 1.4, "mesh_size": Vector2(0.12, 0.10),
+	},
 	"armor": {
 		"color": Color(0.78, 0.88, 1.0), "count": 7, "lifetime": 0.28,
 		"speed": 4.2, "spread": 30.0, "radius": 0.06, "gravity": 5.0,
@@ -58,23 +63,28 @@ static func _live_count(tree: SceneTree) -> int:
 		return 0
 	return tree.get_nodes_in_group("fx_burst").size()
 
-## Infer semantic surface from a target without requiring physics/material inspection.
-## Damageable nodes may expose hit_surface(); metadata is the generic fallback.
+## Resolve semantic surface on a damageable target or a world collider.
+## Nodes can expose hit_surface(); generic geometry propagates hit_surface metadata.
 static func surface_for_target(target: Node) -> String:
 	if target == null:
 		return DEFAULT_SURFACE
-	if target.has_method("hit_surface"):
-		var reported := String(target.call("hit_surface"))
-		if SURFACE_PROFILES.has(reported):
-			return reported
-	var metadata_surface := String(target.get_meta("hit_surface", ""))
-	if SURFACE_PROFILES.has(metadata_surface):
-		return metadata_surface
-	if target.is_in_group("vehicle"):
-		return "vehicle"
-	if target.is_in_group("buildable"):
-		return "metal"
-	return DEFAULT_SURFACE
+	var current: Node = target
+	while current != null:
+		if current.has_method("hit_surface"):
+			var reported := String(current.call("hit_surface"))
+			if SURFACE_PROFILES.has(reported):
+				return reported
+		var metadata_surface := String(current.get_meta("hit_surface", ""))
+		if SURFACE_PROFILES.has(metadata_surface):
+			return metadata_surface
+		if current.is_in_group("vehicle"):
+			return "vehicle"
+		if current.is_in_group("buildable"):
+			return "metal"
+		current = current.get_parent()
+	# Unknown physics scenery is hard material, not flesh. Damageable actors
+	# keep the organic fallback for compatibility with existing call sites.
+	return "stone" if target is CollisionObject3D else DEFAULT_SURFACE
 
 ## Public, deterministic profile resolver: used by combat and regression tests.
 ## Source changes the particle spread/speed; damage type adds an elemental tint

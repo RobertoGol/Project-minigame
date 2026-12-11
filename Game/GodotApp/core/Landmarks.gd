@@ -192,7 +192,8 @@ static func build_plaza(parent: Node3D, pos: Vector3, radius: float = 16.0,
 		var ang := TAU * float(i) / float(lights) + 0.2
 		var base := Vector3(cos(ang) * (radius - 1.9), 0.0, sin(ang) * (radius - 1.9))
 		WB.mesh_node(root, WB.cyl_mesh(0.1, 3.0, 6), base + Vector3(0, 1.5, 0), lamp_mat)
-		WB.static_body(root, Vector3(0.3, 3.0, 0.3), base + Vector3(0, 1.5, 0))
+		WB.static_body(root, Vector3(0.3, 3.0, 0.3), base + Vector3(0, 1.5, 0),
+			true, 0.0, "metal")
 		var head := WB.mesh_node(root, WB.sphere_mesh(0.26, 6, 4), base + Vector3(0, 3.1, 0),
 			WB.unshaded(Color(1.0, 0.88, 0.62)), 0.0, false)
 		head.name = "LampGlass"
@@ -323,12 +324,13 @@ static func build_park_gate(parent: Node3D, pos: Vector3, yaw: float = 0.0) -> N
 	# Билетная стойка и турникет справа.
 	var ticket_pos := Vector3(10.2, 0.58, 1.6)
 	WB.mesh_node(root, WB.cyl_mesh(0.95, 1.15, 10), ticket_pos, white)
-	WB.static_cylinder_body(root, 0.95, 1.15, ticket_pos)
+	WB.static_cylinder_body(root, 0.95, 1.15, ticket_pos, true, "metal")
 	WB.mesh_node(root, WB.cyl_mesh(0.55, 0.1, 10), Vector3(10.2, 1.2, 1.6), red)
 	for i in 3:
 		var turnstile_pos := Vector3(8.9 + float(i) * 0.55, 0.62, -1.8)
 		WB.mesh_node(root, WB.cyl_mesh(0.07, 1.25, 6), turnstile_pos, red)
-		WB.static_body(root, Vector3(0.14, 1.25, 0.14), turnstile_pos)
+		WB.static_body(root, Vector3(0.14, 1.25, 0.14), turnstile_pos,
+			true, 0.0, "metal")
 
 	# Разметка въезда и два шлагбаума (один опущен, второй поднят).
 	for i in 9:
@@ -353,7 +355,7 @@ static func _barrier(parent: Node3D, pos: Vector3, angle: float) -> void:
 	parent.add_child(post)
 	WB.mesh_node(post, WB.cyl_mesh(0.24, 1.2, 8), Vector3(0, 0.6, 0),
 		Textures.style("metal_snow"))
-	WB.static_cylinder_body(post, 0.24, 1.2, Vector3(0, 0.6, 0))
+	WB.static_cylinder_body(post, 0.24, 1.2, Vector3(0, 0.6, 0), true, "metal")
 	var arm := WB.mesh_node(post, WB.box_mesh(Vector3(6.6, 0.16, 0.16)),
 		Vector3(0, 1.06, 0), WB.unshaded(Color(0.95, 0.95, 0.92)))
 	for i in 5:
@@ -362,7 +364,7 @@ static func _barrier(parent: Node3D, pos: Vector3, angle: float) -> void:
 			0.0, false)
 	arm.rotation.z = angle
 	var arm_body := WB.static_body(post, Vector3(6.6, 0.2, 0.2),
-		Vector3(0, 1.06, 0))
+		Vector3(0, 1.06, 0), true, 0.0, "metal")
 	arm_body.rotation.z = angle
 
 ## Открытая объёмная надпись: каждая буква собрана из брусков (P, A, R, K).

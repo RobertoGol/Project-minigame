@@ -138,8 +138,10 @@ static func mesh_node(parent: Node, mesh: Mesh, position: Vector3,
 	return mi
 
 static func static_body(parent: Node, size: Vector3, position: Vector3,
-		blocks_building: bool = true, rotation_y: float = 0.0) -> StaticBody3D:
+		blocks_building: bool = true, rotation_y: float = 0.0,
+		hit_surface: String = "stone") -> StaticBody3D:
 	var body := StaticBody3D.new()
+	body.set_meta("hit_surface", hit_surface)
 	if blocks_building:
 		mark_build_blocker(body)
 	body.position = position
@@ -153,8 +155,10 @@ static func static_body(parent: Node, size: Vector3, position: Vector3,
 	return body
 
 static func static_cylinder_body(parent: Node, radius: float, height: float,
-		position: Vector3, blocks_building: bool = true) -> StaticBody3D:
+		position: Vector3, blocks_building: bool = true,
+		hit_surface: String = "stone") -> StaticBody3D:
 	var body := StaticBody3D.new()
+	body.set_meta("hit_surface", hit_surface)
 	if blocks_building:
 		mark_build_blocker(body)
 	body.position = position
@@ -277,6 +281,7 @@ static func build_ground(parent: Node3D, radius: float = 64.0, camp: bool = true
 
 	var body := StaticBody3D.new()
 	body.name = "GroundBody"
+	body.set_meta("hit_surface", "earth" if camp else "stone")
 	var cs := CollisionShape3D.new()
 	var shape := BoxShape3D.new()
 	shape.size = Vector3(radius * 2.0, 1.0, radius * 2.0)

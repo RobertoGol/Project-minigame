@@ -96,6 +96,9 @@ func _check(label: String, condition: bool, detail: String = "") -> void:
 		push_error("[FAIL] " + label + " " + detail)
 		print("[FAIL] ", label, " ", detail)
 
+func _init() -> void:
+	print("[FullSystemTest] Экземпляр скрипта создан")
+
 func _enter_tree() -> void:
 	print("[FullSystemTest] Сцена вошла в SceneTree")
 
@@ -103,10 +106,15 @@ func _ready() -> void:
 	# Autoloads are ready before the test scene, so no frame wait is needed here.
 	# Starting checks immediately avoids a silent stall before the first result line.
 	print("=== ПОЛНАЯ ПРОВЕРКА СИСТЕМ (ANDROID 16 / F76 x LOG HORIZON) ===")
+	print("[FullSystemTest] Этап 1/5: настройки")
 	_check_settings()
+	print("[FullSystemTest] Этап 2/5: автозагрузки")
 	_check_autoloads()
+	print("[FullSystemTest] Этап 3/5: скрипты и сцены")
 	_check_scripts()
+	print("[FullSystemTest] Этап 4/5: ввод")
 	_check_input()
+	print("[FullSystemTest] Этап 5/5: логика")
 	_check_logic()
 	print("=========================================================")
 	print("ИТОГ: PASS %d | FAIL %d" % [passed, failed])
@@ -1359,10 +1367,14 @@ func _check_logic() -> void:
 	var flesh_profile: Dictionary = fx_script.hit_profile("flesh", "bullet", "projectile")
 	var armor_profile: Dictionary = fx_script.hit_profile("armor", "bullet", "projectile")
 	var shield_profile: Dictionary = fx_script.hit_profile("shield", "energy", "magic")
+	var earth_profile: Dictionary = fx_script.hit_profile("earth", "physical", "projectile")
 	_check("Fx: металл и дерево имеют разные реакции",
 		metal_profile["color"] != wood_profile["color"]
 		and metal_profile["gravity"] != wood_profile["gravity"]
 		and metal_profile["mesh_size"] != wood_profile["mesh_size"])
+	_check("Fx: попадание в землю даёт отдельный пылевой профиль",
+		earth_profile["color"] != stone_profile["color"]
+		and earth_profile["gravity"] != stone_profile["gravity"])
 	_check("Fx: камень, плоть, броня и щит различаются",
 		stone_profile["color"] != flesh_profile["color"]
 		and armor_profile["spread"] != shield_profile["spread"]
@@ -1386,6 +1398,22 @@ func _check_logic() -> void:
 		and fx_script.surface_for_target(fx_turret) == "metal"
 		and fx_script.surface_for_target(fx_vehicle) == "vehicle"
 		and fx_script.surface_for_target(fx_golem) == "stone")
+	var scenery_root := Node3D.new()
+	var scenery_body := StaticBody3D.new()
+	scenery_root.set_meta("hit_surface", "wood")
+	scenery_root.add_child(scenery_body)
+	_check("Fx: физический декор наследует материал от родителя",
+		fx_script.surface_for_target(scenery_body) == "wood")
+	var world_builder = load("res://core/WorldBuilder.gd")
+	var tagged_body: StaticBody3D = world_builder.static_body(scenery_root,
+		Vector3.ONE, Vector3.ZERO, false, 0.0, "metal")
+	_check("WorldBuilder: коллайдер сохраняет тип поверхности для hit FX",
+		fx_script.surface_for_target(tagged_body) == "metal")
+	var unknown_body := StaticBody3D.new()
+	_check("Fx: неизвестный коллайдер по умолчанию — твёрдая поверхность",
+		fx_script.surface_for_target(unknown_body) == "stone")
+	scenery_root.free()
+	unknown_body.free()
 	fx_wall.free()
 	fx_turret.free()
 	fx_vehicle.free()
