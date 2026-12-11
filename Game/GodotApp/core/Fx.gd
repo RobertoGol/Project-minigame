@@ -22,13 +22,9 @@ static func _live_count(tree: SceneTree) -> int:
 ## Вспышка искр в точке удара. color — цвет материала врага/крови.
 static func hit_sparks(tree: SceneTree, parent: Node3D, pos: Vector3,
 		color: Color = Color(1.0, 0.72, 0.30), count: int = 8) -> void:
-	print("[FxTrace] hit_sparks entered")
 	if parent == null or not _allowed() or _live_count(tree) >= EFFECTS_CAP:
-		print("[FxTrace] hit_sparks skipped")
 		return
-	print("[FxTrace] hit_sparks calling burst")
 	_burst(tree, parent, pos, color, count, 0.35, 3.2)
-	print("[FxTrace] hit_sparks returned from burst")
 
 ## Пепел/пыль на месте смерти врага — крупнее и медленнее искр.
 static func death_puff(tree: SceneTree, parent: Node3D, pos: Vector3,
@@ -39,7 +35,6 @@ static func death_puff(tree: SceneTree, parent: Node3D, pos: Vector3,
 
 static func _burst(tree: SceneTree, parent: Node3D, pos: Vector3, color: Color,
 		count: int, lifetime: float, speed: float) -> void:
-	print("[FxTrace] _burst entered")
 	var p := CPUParticles3D.new()
 	p.add_to_group("fx_burst")
 	p.amount = count
@@ -71,13 +66,8 @@ static func _burst(tree: SceneTree, parent: Node3D, pos: Vector3, color: Color,
 	mat.albedo_color = color
 	quad.material = mat
 	p.mesh = quad
-	print("[FxTrace] particle configured")
 	parent.add_child(p)
-	print("[FxTrace] particle added")
 	# Живёт ровно столько, сколько нужно частицам — дальше сам себя убирает.
-	var timer := tree.create_timer(lifetime + 0.2, false)
-	print("[FxTrace] timer created")
-	timer.timeout.connect(func() -> void:
+	tree.create_timer(lifetime + 0.2, false).timeout.connect(func() -> void:
 		if is_instance_valid(p):
 			p.queue_free())
-	print("[FxTrace] timer connected")
