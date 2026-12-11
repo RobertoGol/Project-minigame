@@ -45,4 +45,4 @@ func _start_checks(test_instance: Node) -> void:
 		return
 	print("[FullSystemTestBootstrap] Явно запускаю проверки")
 	test_instance.call("run_checks")
-	print("[FullSystemTestBootstrap] Проверки завершили выполнение")
+	print("[FullSystemTestBootstrap] Проверки запущены; итог выведет runner")

@@ -514,9 +514,11 @@ func _check_logic() -> void:
 	var ally = ally_script.new()
 	ally.setup("naotsugu", "tank")
 	get_tree().root.add_child(ally)
-	await get_tree().process_frame
+	if not ally.is_node_ready():
+		await ally.ready
 	_check("Союзник: танк получает меньше урона", ally.max_hp >= 150.0,
-		"role=%s max_hp=%.1f hp=%.1f" % [String(ally.role), ally.max_hp, ally.hp])
+		"ready=%s role=%s max_hp=%.1f hp=%.1f" % [
+			str(ally.is_node_ready()), String(ally.role), ally.max_hp, ally.hp])
 	var ally_hp := float(ally.hp)
 	ally.take_damage(100.0)
 	_check("Союзник: урон снижен бронёй танка",
@@ -575,13 +577,13 @@ func _check_logic() -> void:
 		if landmark.size() > 4:
 			mapped_locations[String(landmark[4])] = true
 	_check("Карта: все семь регионов имеют точки открытия", mapped_locations.size() == 7)
-	# Иллюстрированная карта: биомы, реки, дороги, рельеф и легенда — методы есть.
+	# Иллюстрированная карта: проверяем методы на экземпляре, а не на ресурсе Script.
+	var paper = paper_script.new()
 	for method_name in ["_draw_biomes", "_draw_rivers", "_draw_roads", "_draw_relief",
 			"_draw_compass", "_draw_legend", "_draw_banner", "_draw_stamp",
 			"_biome", "_blob_points", "_smooth", "_stroke_river", "_draw_icon"]:
 		_check("Карта: слой «%s» есть" % method_name,
-			paper_script.has_method(method_name))
-	var paper = paper_script.new()
+			paper.has_method(method_name))
 	get_tree().root.add_child(paper)
 	await get_tree().process_frame
 	_check("Карта: лист создаётся и рисуется", paper.custom_minimum_size.y >= 400.0)
