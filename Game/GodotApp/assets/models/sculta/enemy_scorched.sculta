@@ -1,0 +1,11 @@
+units("m")
+
+# Shriveled scorched humanoid, assembled as a low-poly silhouette with ember eyes.
+scorched_torso = box(0.50, 0.34, 0.66, at=(0, 0, 1.00)) | bevel(vertical, 0.045) | mat("Charred hide", color=(0.34, 0.25, 0.20), roughness=0.95)
+scorched_head = sphere(0.17, segs=8) | scale(0.92, 0.82, 1.12) | move(0, 0, 1.48) | mat("Ashen face", color=(0.40, 0.29, 0.22), roughness=0.92)
+scorched_jaw = box(0.22, 0.19, 0.13, at=(0, 0.07, 1.37)) | mat("Cracked jaw", color=(0.25, 0.19, 0.16), roughness=0.94)
+scorched_eyes = sphere(0.035, segs=6) | move(-0.07, 0.15, 1.51) | mat("Ember eyes", color=(1.0, 0.30, 0.08), roughness=0.25, emissive=(1.0, 0.10, 0.01), emissive_strength=1.6)
+scorched_eyes2 = sphere(0.035, segs=6) | move(0.07, 0.15, 1.51) | mat("Ember eyes", color=(1.0, 0.30, 0.08), roughness=0.25, emissive=(1.0, 0.10, 0.01), emissive_strength=1.6)
+scorched_arms = box(0.16, 0.18, 0.68, at=[(-0.34, 0, 0.88), (0.34, 0, 0.88)]) | mat("Burned limbs", color=(0.30, 0.22, 0.18), roughness=0.95)
+scorched_legs = box(0.18, 0.22, 0.70, at=[(-0.15, 0, 0.38), (0.15, 0, 0.38)]) | mat("Ash-black trousers", color=(0.19, 0.17, 0.15), roughness=0.96)
+scorched_rags = box(0.58, 0.09, 0.28, at=(0, -0.21, 0.78)) | mat("Tattered cloth", color=(0.23, 0.18, 0.15), roughness=0.98)

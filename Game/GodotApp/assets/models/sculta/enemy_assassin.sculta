@@ -1,0 +1,12 @@
+units("m")
+
+# Hooded rogue with layered dark armor, a waist sash and paired daggers.
+assassin_robe = box(0.42, 0.32, 0.96, at=(0, 0, 1.00)) | bevel(vertical, 0.07) | mat("Shadow cloak", color=(0.20, 0.19, 0.25), roughness=0.92)
+assassin_hood = sphere(0.21, segs=8) | scale(1.0, 0.80, 1.14) | move(0, 0, 1.65) | mat("Hood", color=(0.14, 0.14, 0.19), roughness=0.94)
+assassin_mask = box(0.24, 0.05, 0.17, at=(0, 0.17, 1.57)) | bevel(all, 0.025) | mat("Face mask", color=(0.34, 0.27, 0.31), metallic=0.16, roughness=0.74)
+assassin_eyes = box(0.18, 0.025, 0.035, at=(0, 0.20, 1.67)) | mat("Violet gaze", color=(0.74, 0.24, 0.78), roughness=0.2, emissive=(0.42, 0.08, 0.74), emissive_strength=1.2)
+assassin_arms = box(0.12, 0.16, 0.74, at=[(-0.30, 0, 0.95), (0.30, 0, 0.95)]) | mat("Sleeves", color=(0.16, 0.16, 0.21), roughness=0.94)
+assassin_legs = box(0.15, 0.20, 0.62, at=[(-0.13, 0, 0.34), (0.13, 0, 0.34)]) | mat("Dark leggings", color=(0.15, 0.15, 0.18), roughness=0.96)
+assassin_sash = box(0.45, 0.36, 0.10, at=(0, 0, 0.63)) | mat("Crimson sash", color=(0.48, 0.12, 0.21), roughness=0.86)
+assassin_daggers = box(0.045, 0.07, 0.46, at=[(-0.45, 0.12, 0.86), (0.45, 0.12, 0.86)]) | mat("Twin daggers", color=(0.66, 0.70, 0.72), metallic=0.82, roughness=0.34)
+assassin_guard = box(0.18, 0.08, 0.055, at=[(-0.45, 0.12, 0.64), (0.45, 0.12, 0.64)]) | mat("Dagger hilts", color=(0.25, 0.20, 0.17), metallic=0.38, roughness=0.65)

@@ -17,6 +17,13 @@ const MODEL_PATHS := {
 	"vehicle_heli": "res://assets/models/sculta/vehicle_heli.glb",
 	"quest_npc": "res://assets/models/sculta/quest_npc.glb",
 	"trader_stall": "res://assets/models/sculta/trader_stall.glb",
+	"enemy_scorched": "res://assets/models/sculta/enemy_scorched.glb",
+	"enemy_hound": "res://assets/models/sculta/enemy_hound.glb",
+	"enemy_supermutant": "res://assets/models/sculta/enemy_supermutant.glb",
+	"enemy_behemoth": "res://assets/models/sculta/enemy_behemoth.glb",
+	"enemy_golem": "res://assets/models/sculta/enemy_golem.glb",
+	"enemy_griffin": "res://assets/models/sculta/enemy_griffin.glb",
+	"enemy_assassin": "res://assets/models/sculta/enemy_assassin.glb",
 }
 
 static func make_model(model_id: String) -> Node3D:

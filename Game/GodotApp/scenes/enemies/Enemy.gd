@@ -47,6 +47,7 @@ var _mesh_parts: Array[Node3D] = []
 
 const WB := preload("res://core/WorldBuilder.gd")
 const FX := preload("res://core/Fx.gd")
+const ScultaModels := preload("res://core/ScultaModels.gd")
 
 ## Цвет материала смерти каждого типа для затухающего эффекта при гибели.
 const HIT_COLOR := {
@@ -172,6 +173,16 @@ func _build_body() -> void:
 				WB.mesh_node(_body, WB.box_mesh(Vector3(0.36, 1.3, 0.36)), Vector3(side * 0.42, 0.7, 0), WB.mat(tint.darkened(0.3)))
 				WB.mesh_node(_body, WB.box_mesh(Vector3(0.3, 1.2, 0.3)), Vector3(side * 0.95, 1.7, 0), WB.mat(tint.darkened(0.25)))
 			WB.mesh_node(_body, WB.cyl_mesh(0.12, 1.6, 6), Vector3(1.1, 2.4, 0.2), WB.mat(Color(0.25, 0.25, 0.25), 0.7, 0.4))
+
+	# Keep the existing procedural silhouettes as a safe fallback, but use the
+	# authored species model whenever its GLB is available.
+	var species_model := ScultaModels.make_model("enemy_%s" % enemy_id)
+	if species_model:
+		for fallback_part in _body.get_children().duplicate():
+			_body.remove_child(fallback_part)
+			fallback_part.free()
+		species_model.name = "ScultaEnemy_%s" % enemy_id
+		_body.add_child(species_model)
 
 	# CharacterBody3D без CollisionShape3D проходит сквозь мир и не участвует
 	# в запросах попадания. Размеры ниже охватывают торс, но не оружие/крылья.

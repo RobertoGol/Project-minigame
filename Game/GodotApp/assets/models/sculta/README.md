@@ -16,6 +16,13 @@ This folder contains project-authored Sculta-Pipe source files and their exporte
 | `vehicle_heli` | `vehicle_heli.glb` | Helicopter hull (rotor remains animated in Godot) |
 | `quest_npc` | `quest_npc.glb` | Customizable quest-giver body (sleeves/arms stay animated in Godot) |
 | `trader_stall` | `trader_stall.glb` | Merchant, counter, stock and lantern |
+| `enemy_scorched` | `enemy_scorched.glb` | Scorched humanoid |
+| `enemy_hound` | `enemy_hound.glb` | Four-legged mutant |
+| `enemy_supermutant` | `enemy_supermutant.glb` | Supermutant bruiser |
+| `enemy_behemoth` | `enemy_behemoth.glb` | Giant raid boss |
+| `enemy_golem` | `enemy_golem.glb` | Basalt golem with glowing core |
+| `enemy_griffin` | `enemy_griffin.glb` | Flying griffin |
+| `enemy_assassin` | `enemy_assassin.glb` | Hooded assassin |
 
 Models are authored in meters, with local Z as the up axis; Sculta converts GLB output to glTF's Y-up convention. Export a model from the Godot project directory with:
 
