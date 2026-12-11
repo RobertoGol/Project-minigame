@@ -20,8 +20,8 @@ func _ready() -> void:
 		return
 	print("[FullSystemTestBootstrap] Экземпляр создан; добавляю в SceneTree")
 	add_child(test_instance)
-	print("[FullSystemTestBootstrap] Тестовая сцена добавлена; ставлю запуск проверок в очередь")
-	call_deferred("_start_checks", test_instance)
+	print("[FullSystemTestBootstrap] Тестовая сцена добавлена; запускаю проверки")
+	_start_checks(test_instance)
 
 func _start_checks(test_instance: Node) -> void:
 	if not is_instance_valid(test_instance):
@@ -34,3 +34,4 @@ func _start_checks(test_instance: Node) -> void:
 		return
 	print("[FullSystemTestBootstrap] Явно запускаю проверки")
 	test_instance.call("_run_checks")
+	print("[FullSystemTestBootstrap] Проверки завершили выполнение")
