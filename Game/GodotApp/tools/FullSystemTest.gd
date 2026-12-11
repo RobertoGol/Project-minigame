@@ -943,7 +943,10 @@ func _check_logic() -> void:
 	paving_body.queue_free()
 	await get_tree().physics_frame
 	var scenery_script = load("res://core/Scenery.gd")
-	var test_pond = scenery_script.build_pond(get_tree().root, Vector3(4.0, 0.0, 4.0), 5.5)
+	var scenery_test_root := Node3D.new()
+	get_tree().root.add_child(scenery_test_root)
+	var test_pond = scenery_script.build_pond(scenery_test_root,
+		Vector3(4.0, 0.0, 4.0), 5.5)
 	await get_tree().physics_frame
 	var pond_body: StaticBody3D = null
 	for pond_child in test_pond.get_children():
@@ -956,6 +959,7 @@ func _check_logic() -> void:
 		not builder._placement_space_clear(Vector2i(1, 1))
 		and pond_collision != null and pond_collision.shape is CylinderShape3D)
 	test_pond.queue_free()
+	scenery_test_root.queue_free()
 	await get_tree().physics_frame
 	var anomaly_script = load("res://scenes/props/RadiationAnomaly.gd")
 	var build_avoid_zone = anomaly_script.new()

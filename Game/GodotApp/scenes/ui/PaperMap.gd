@@ -56,17 +56,20 @@ var _accum: float = 0.0
 func _ready() -> void:
 	custom_minimum_size = Vector2(980, 560)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var layer_script = load("res://scenes/ui/PaperMapDrawLayer.gd")
 	_terrain = Control.new()
+	_terrain.set_script(layer_script)
+	_terrain.set("draw_layer", 0)
 	_terrain.name = "TerrainLayer"
 	_terrain.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_terrain.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	_terrain.draw.connect(_draw_terrain)
 	add_child(_terrain)
 	_overlay = Control.new()
+	_overlay.set_script(layer_script)
+	_overlay.set("draw_layer", 1)
 	_overlay.name = "OverlayLayer"
 	_overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	_overlay.draw.connect(_draw_overlay)
 	add_child(_overlay)
 	resized.connect(func() -> void: _terrain.queue_redraw())
 
@@ -78,6 +81,7 @@ func _process(delta: float) -> void:
 		return
 	pulse += _accum
 	_accum = 0.0
+	_overlay.set("pulse", pulse)
 	_overlay.queue_redraw()
 
 # ---------------------------------------------------------------- проекция
