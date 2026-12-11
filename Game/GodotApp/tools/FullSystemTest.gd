@@ -1507,7 +1507,9 @@ func _check_logic() -> void:
 	var spawn_expected := bool(fx_script._allowed()) and fx_before < int(fx_script.EFFECTS_CAP)
 	_check("Fx: материальный hit effect создаётся или намеренно ограничен",
 		fx_after_hit == fx_before + (1 if spawn_expected else 0),
-		"before=%d after=%d allowed=%s" % [fx_before, fx_after_hit, str(spawn_expected)])
+		"before=%d after=%d allowed=%s children=%d inside_tree=%s" % [
+			fx_before, fx_after_hit, str(spawn_expected), fx_root.get_child_count(),
+			str(fx_root.is_inside_tree())])
 	fx_script.death_puff(get_tree(), fx_root, Vector3.ZERO, Color(1, 1, 1), 5)
 	fx_root.queue_free()
 

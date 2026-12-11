@@ -184,7 +184,6 @@ static func _burst(tree: SceneTree, parent: Node3D, pos: Vector3, color: Color,
 	if tree == null or parent == null or not is_instance_valid(parent):
 		return
 	var p := CPUParticles3D.new()
-	p.add_to_group("fx_burst")
 	p.amount = count
 	p.lifetime = lifetime
 	p.one_shot = true
@@ -218,6 +217,9 @@ static func _burst(tree: SceneTree, parent: Node3D, pos: Vector3, color: Color,
 	quad.material = mat
 	p.mesh = quad
 	parent.add_child(p)
+	# Only tree members are visible to SceneTree.get_nodes_in_group(), which
+	# enforces the mobile effect cap. Tag after attaching to the tree.
+	p.add_to_group("fx_burst")
 	# Живёт ровно столько, сколько нужно частицам — дальше сам себя убирает.
 	tree.create_timer(lifetime + 0.2, false).timeout.connect(func() -> void:
 		if is_instance_valid(p):
