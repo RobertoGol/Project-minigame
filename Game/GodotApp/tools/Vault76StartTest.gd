@@ -305,15 +305,15 @@ func _ready() -> void:
 	_check("У выхода нет внезапной засады", not has_ambush)
 
 	var intro_quest := QuestManager.current_quest()
-	var intro_started := intro_quest.get("id", "") == "vault_meet_guard"
+	var intro_started: bool = intro_quest.get("id", "") == "vault_meet_guard"
 	_check("При первом входе активируется цепочка Responders", intro_started)
 	_check("Зона контракта имеет читаемое имя для навигации",
 		QuestManager.zone_title(String(intro_quest.get("zone", ""))) == "Убежище 76")
-	var can_track_side_contract := QuestManager.track("first_blood") \
+	var can_track_side_contract: bool = QuestManager.track("first_blood") \
 		and QuestManager.current_quest().get("id", "") == "first_blood"
-	var can_restore_intro_track := QuestManager.track("vault_meet_guard") \
+	var can_restore_intro_track: bool = QuestManager.track("vault_meet_guard") \
 		and QuestManager.current_quest().get("id", "") == "vault_meet_guard"
-	var cannot_track_locked_contract := not QuestManager.track("build_camp") \
+	var cannot_track_locked_contract: bool = not QuestManager.track("build_camp") \
 		and QuestManager.current_quest().get("id", "") == "vault_meet_guard"
 	_check("Активные цели переключаются, а закрытый контракт нельзя выбрать",
 		can_track_side_contract and can_restore_intro_track and cannot_track_locked_contract)
@@ -330,25 +330,25 @@ func _ready() -> void:
 	if guard != null and player != null:
 		guard.interact(player)
 	var supply_unlocked := QuestManager.active.has("vault_find_supplies")
-	var side_target_preserved := QuestManager.current_quest().get("id", "") == "first_blood"
+	var side_target_preserved: bool = QuestManager.current_quest().get("id", "") == "first_blood"
 	_check("Новая цель цепочки открывается, не сбивая выбранный контракт",
 		side_target_selected and supply_unlocked and side_target_preserved)
 	var supply_selected := QuestManager.track("vault_find_supplies")
 	var supply_quest := QuestManager.current_quest()
-	var supply_stage := supply_selected and supply_quest.get("id", "") == "vault_find_supplies"
+	var supply_stage: bool = supply_selected and supply_quest.get("id", "") == "vault_find_supplies"
 	_check("Можно переключиться на следующий этап цепочки", supply_stage)
 	_check("GPS-точка припасов следует за контейнером",
 		supply_cache != null and _waypoint_tracks_node(supply_cache))
 	if supply_cache != null and player != null:
 		supply_cache.interact(player)
 	var craft_quest := QuestManager.current_quest()
-	var craft_stage := craft_quest.get("id", "") == "vault_craft_ammo"
+	var craft_stage: bool = craft_quest.get("id", "") == "vault_craft_ammo"
 	_check("Обыск контейнера открывает обучение верстаку", craft_stage)
 	_check("GPS-точка верстака следует за ним",
 		workbench != null and _waypoint_tracks_node(workbench))
 	if workbench != null:
 		workbench.craft("ammo")
-	var intro_complete := (QuestManager.is_completed("vault_craft_ammo")
+	var intro_complete: bool = (QuestManager.is_completed("vault_craft_ammo")
 		and QuestManager.current_quest().get("id", "") == "first_blood")
 	_check("Крафт завершает обучение и возвращает основной контракт", intro_complete)
 	var first_blood := QuestManager.current_quest()

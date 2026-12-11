@@ -496,7 +496,7 @@ static func build_parking_lot(parent: Node3D, pos: Vector3, cols: int = 6,
 		car.position = Vector3(cx, 0, cz)
 		car.rotation.y = rng.randf_range(-0.5, 0.5) + (PI * 0.5 if i % 2 == 0 else 0.0)
 		root.add_child(car)
-		var body_col := [Color(0.55, 0.30, 0.24), Color(0.30, 0.38, 0.42),
+		var body_col: Color = [Color(0.55, 0.30, 0.24), Color(0.30, 0.38, 0.42),
 			Color(0.44, 0.44, 0.38)][i]
 		WB.mesh_node(car, WB.box_mesh(Vector3(1.9, 0.7, 4.2)), Vector3(0, 0.6, 0),
 			Textures.material("metal", 2.0, body_col, 0.6))

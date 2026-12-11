@@ -135,7 +135,7 @@ func _spawn_ambush() -> void:
 	var total := enemy_count if event_id == "caravan_ambush" \
 		else int(round(float(enemy_count) * DifficultyManager.enemy_count_mult()))
 	for i in total:
-		var enemy := EnemyScript.new()
+		var enemy: Node3D = EnemyScript.new()
 		enemy.set("enemy_id", kinds[i % kinds.size()])
 		var ang := TAU * float(i) / float(total)
 		enemy.position = Vector3(cos(ang) * 5.0, 0.3, sin(ang) * 5.0)

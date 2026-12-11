@@ -3,8 +3,6 @@ extends "res://scenes/enemies/Enemy.gd"
 ## Рейдовый босс (Альфа-Бегемот): телеграфирует удар по площади красным
 ## кругом на земле, даёт 1.4 с на выход из зоны.
 
-const WB := preload("res://core/WorldBuilder.gd")
-
 var slam_cooldown: float = 6.0
 var _slam_timer: float = 6.0
 var _telegraph: MeshInstance3D
