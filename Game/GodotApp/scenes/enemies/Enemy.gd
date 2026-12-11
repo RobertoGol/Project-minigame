@@ -259,6 +259,9 @@ func take_damage(amount: float, part: String = "torso", aggro_gain: float = 20.0
 	_refresh_hp_label()
 	if name == "GameplayKillProbe":
 		print("[GameplayTest] hp label refreshed")
+	var emit_hit_sparks := time_since_last_hit > 0.14
+	if emit_hit_sparks:
+		time_since_last_hit = 0.0
 	aggro += aggro_gain
 	stagger = minf(stagger + 0.12, 0.35)
 	if hp <= 0.0:
@@ -266,10 +269,8 @@ func take_damage(amount: float, part: String = "torso", aggro_gain: float = 20.0
 			print("[GameplayTest] lethal branch: hp=%.1f in_tree=%s queued=%s" % [
 				hp, str(is_inside_tree()), str(is_queued_for_deletion())])
 		_die()
-		return
-	# Искры — косметика; выполнять после урона/агро и не на летальном попадании.
-	if time_since_last_hit > 0.14:
-		time_since_last_hit = 0.0
+	# Preserve the hit spark on lethal hits too; gameplay/death state is committed first.
+	if emit_hit_sparks:
 		if name == "GameplayKillProbe":
 			print("[GameplayTest] calling FX.hit_sparks")
 		FX.hit_sparks(get_tree(), get_parent(), global_position + Vector3(0, 1.0, 0),
