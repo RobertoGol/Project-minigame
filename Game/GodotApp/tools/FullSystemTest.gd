@@ -1,4 +1,5 @@
 extends Node
+class_name FullSystemTestRunner
 
 ## Единый валидатор перед сборкой .apk/.aab для Android 16.
 ## Проверяет настройки проекта, компиляцию всех скриптов, автозагрузки,
