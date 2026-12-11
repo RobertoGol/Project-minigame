@@ -388,7 +388,8 @@ func _attack(target: Node3D) -> void:
 	if target.has_method("take_damage"):
 		# Лекари гильдии бьют магией, бойцы — сталью.
 		var dtype := "magic" if role == "healer" else "heavy"
-		target.take_damage(dmg, "torso", 20.0, dtype)
+		var source := "magic" if role == "healer" else "melee"
+		target.take_damage(dmg, "torso", 20.0, dtype, source)
 	AudioDirector.play("shot")
 
 func _pick_target() -> Node3D:
@@ -456,7 +457,11 @@ func _slow_target() -> void:
 			FX.hit_sparks(get_tree(), fx_parent,
 				_target.global_position + Vector3.UP * 0.9, Color(0.4, 0.75, 1.0), 6)
 
-func take_damage(amount: float) -> void:
+func hit_surface() -> String:
+	return "armor" if role == "tank" else "flesh"
+
+func take_damage(amount: float, damage_type: String = "physical",
+		source_type: String = "") -> void:
 	if down:
 		return
 	# Танк держит удар: -35% входящего урона.
@@ -465,6 +470,8 @@ func take_damage(amount: float) -> void:
 		_down()
 	else:
 		GuildManager._record_squad_vitals(ally_id, hp / maxf(1.0, max_hp), false)
+	FX.hit_impact(get_tree(), get_parent() as Node3D,
+		global_position + Vector3.UP * 0.9, hit_surface(), damage_type, source_type)
 
 func _down() -> void:
 	down = true

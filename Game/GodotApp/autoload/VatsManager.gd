@@ -94,7 +94,8 @@ func execute_shot(player_pos: Vector3) -> bool:
 	if hit:
 		dmg = (18.0 + float(GameState.special["P"]) * 2.0) * float(mod["dmg_mult"])
 		if selected_target.has_method("take_damage"):
-			selected_target.take_damage(dmg, selected_part, 35.0)
+			selected_target.take_damage(dmg, selected_part, 35.0,
+			WeaponManager.damage_type(), "projectile")
 		GameState.log_msg("V.A.T.S.: попадание в %s (%d%%), урон %d." % [selected_part, chance, int(dmg)])
 	else:
 		GameState.log_msg("V.A.T.S.: промах (%d%%)." % chance)

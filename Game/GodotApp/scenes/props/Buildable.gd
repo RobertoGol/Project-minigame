@@ -9,6 +9,7 @@ const REG := preload("res://core/Registry.gd")
 ## турель и очиститель тикают по таймеру (не в _process), прожектор — только свет.
 
 const WB := preload("res://core/WorldBuilder.gd")
+const FX := preload("res://core/Fx.gd")
 
 const KINDS := {
 	"wall": {
@@ -178,7 +179,7 @@ func _shoot() -> void:
 		_head.rotation.y = atan2(-to.x, -to.z)
 	var dmg := 9.0 + float(GameState.level) * 1.5
 	if best.has_method("take_damage"):
-		best.take_damage(dmg, "torso", 25.0)
+		best.take_damage(dmg, "torso", 25.0, "bullet", "projectile")
 
 func interact(player: Node3D) -> void:
 	var hud := REG.node(get_tree(), "hud")
@@ -187,7 +188,13 @@ func interact(player: Node3D) -> void:
 	elif player:
 		GameState.log_msg("%s: прочность %d/%d." % [String(KINDS[kind]["name"]), int(hp), int(max_hp)])
 
-func take_damage(amount: float) -> void:
+func hit_surface() -> String:
+	return "wood" if kind == "wall" else "metal"
+
+func take_damage(amount: float, damage_type: String = "physical",
+		source_type: String = "") -> void:
+	if amount <= 0.0 or hp <= 0.0:
+		return
 	hp -= amount
 	if hp <= 0.0:
 		GameState.log_msg("Постройка «%s» уничтожена!" % String(KINDS[kind]["name"]))
@@ -200,6 +207,8 @@ func take_damage(amount: float) -> void:
 					return false
 				return int(entry.get("x", 0)) != grid_x or int(entry.get("z", 0)) != grid_z)
 		queue_free()
+	FX.hit_impact(get_tree(), get_parent() as Node3D,
+		global_position + Vector3.UP * 0.7, hit_surface(), damage_type, source_type)
 
 static func kind_data(build_kind: String) -> Dictionary:
 	return KINDS.get(build_kind, KINDS["wall"])

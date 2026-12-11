@@ -20,6 +20,8 @@ signal game_loaded
 signal stealth_changed(is_crouching: bool)
 signal level_up(level: int)
 
+const FX := preload("res://core/Fx.gd")
+
 # ---------------------------------------------------------------- персонаж
 
 var player_name: String = "Странник"
@@ -356,7 +358,7 @@ func heal(amount: float) -> void:
 	hp = minf(effective_max_hp(), hp + amount * (1.0 + _guild_bonus("heal")))
 	emit_signal("stats_updated")
 
-func damage_player(amount: float) -> void:
+func damage_player(amount: float, damage_type: String = "", source_type: String = "") -> void:
 	# Броня: перк + древо развития + кодекс «Убийцы» (+5% сопротивления).
 	var armor := _perk_armor_mult()
 	if CodexManager.has_bonus("armor_bonus"):
@@ -367,6 +369,16 @@ func damage_player(amount: float) -> void:
 	emit_signal("player_hit")
 	if hp <= 0.0:
 		_on_death()
+	# Periodic/environmental damage keeps the old API; combat callers supply a type.
+	# Emit cosmetic particles only after lethal handling has completed.
+	if not damage_type.is_empty():
+		var player := get_tree().get_first_node_in_group("player") as Node3D
+		if player != null:
+			var surface := "armor" if int(equipment.get("armor_lvl", 1)) > 1 else "flesh"
+			var parent := player.get_parent() as Node3D
+			if parent != null:
+				FX.hit_impact(get_tree(), parent, player.global_position + Vector3.UP * 0.95,
+					surface, damage_type, source_type)
 
 func _on_death() -> void:
 	log_msg("Вы потеряли сознание... Возрождение у костра лагеря.")

@@ -1,6 +1,7 @@
 extends CharacterBody3D
 
 const REG := preload("res://core/Registry.gd")
+const FX := preload("res://core/Fx.gd")
 
 ## Игрок: 1-е / 3-е лицо, тач + клавиатура, весёлая мультяшная анимация.
 ##
@@ -515,6 +516,8 @@ func attack() -> void:
 	attack_anim = 1.0
 	flash_timer = 0.08
 	var has_ammo := WeaponManager.ammo_kind() != ""
+	var impact_source := "projectile" if has_ammo else FX.source_for_damage_type(
+		WeaponManager.damage_type())
 	if has_ammo:
 		WeaponManager.spend_shot()
 		AudioDirector.play("shot")
@@ -549,7 +552,7 @@ func attack() -> void:
 		dmg *= WeaponManager.target_damage_mult(target)
 		var hit_targets: Array[Node] = [target]
 		if target.has_method("take_damage"):
-			target.take_damage(dmg, "torso", 18.0, WeaponManager.damage_type())
+			target.take_damage(dmg, "torso", 18.0, WeaponManager.damage_type(), impact_source)
 			WeaponManager.apply_hit_status(target)
 			WeaponManager.on_hit(dmg)
 		# Взрывные/тяжёлые атаки задевают врагов рядом с основной целью.
@@ -560,7 +563,8 @@ func attack() -> void:
 					continue
 				if target.global_position.distance_to(enemy.global_position) <= splash_radius:
 					var splash_damage := dmg * 0.45
-					enemy.take_damage(splash_damage, "torso", 10.0, WeaponManager.damage_type())
+					enemy.take_damage(splash_damage, "torso", 10.0,
+						WeaponManager.damage_type(), impact_source)
 					WeaponManager.apply_hit_status(enemy)
 					hit_targets.append(enemy)
 		# Эффект цепной молнии/цепного попадания (тесла и будущие моды).
@@ -577,7 +581,8 @@ func attack() -> void:
 					chain_target = enemy as Node3D
 			if chain_target == null:
 				break
-			chain_target.take_damage(dmg * 0.35, "torso", 8.0, WeaponManager.damage_type())
+			chain_target.take_damage(dmg * 0.35, "torso", 8.0,
+				WeaponManager.damage_type(), impact_source)
 			WeaponManager.apply_hit_status(chain_target)
 			hit_targets.append(chain_target)
 			chains_left -= 1

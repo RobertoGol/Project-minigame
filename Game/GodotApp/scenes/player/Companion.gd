@@ -250,11 +250,7 @@ func _cast_spell(target: Node3D) -> void:
 	if ProfessionManager.has_spec_bonus("weapon_dmg"):
 		dmg *= 1.1
 	if target.has_method("take_damage"):
-		target.take_damage(dmg, "torso", 12.0, "magic")
-		var fx_parent := get_parent() as Node3D
-		if fx_parent:
-			FX.hit_sparks(get_tree(), fx_parent,
-				target.global_position + Vector3.UP * 0.9, Color(0.54, 0.72, 1.0), 6)
+		target.take_damage(dmg, "torso", 12.0, "magic", "magic")
 	AudioDirector.play("shot")
 
 func heal(amount: float) -> void:
@@ -263,7 +259,11 @@ func heal(amount: float) -> void:
 	hp = minf(max_hp, hp + maxf(0.0, amount))
 	GuildManager._record_squad_vitals(squad_id, hp / maxf(1.0, max_hp), false)
 
-func take_damage(amount: float) -> void:
+func hit_surface() -> String:
+	return "flesh"
+
+func take_damage(amount: float, damage_type: String = "physical",
+		source_type: String = "") -> void:
 	if down:
 		return
 	hp -= amount
@@ -280,6 +280,8 @@ func take_damage(amount: float) -> void:
 		companion_down.emit()
 	else:
 		GuildManager._record_squad_vitals(squad_id, hp / maxf(1.0, max_hp), false)
+	FX.hit_impact(get_tree(), get_parent() as Node3D,
+		global_position + Vector3.UP * 0.9, hit_surface(), damage_type, source_type)
 
 func revive() -> void:
 	if not down:

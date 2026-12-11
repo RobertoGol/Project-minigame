@@ -1344,12 +1344,53 @@ func _check_logic() -> void:
 	# Эффекты
 	var fx_script = load("res://core/Fx.gd")
 	_check("Fx: лимит одновременных эффектов", int(fx_script.EFFECTS_CAP) <= 16)
+	var metal_profile: Dictionary = fx_script.hit_profile("metal", "bullet", "projectile")
+	var wood_profile: Dictionary = fx_script.hit_profile("wood", "bullet", "projectile")
+	var stone_profile: Dictionary = fx_script.hit_profile("stone", "bullet", "projectile")
+	var flesh_profile: Dictionary = fx_script.hit_profile("flesh", "bullet", "projectile")
+	var armor_profile: Dictionary = fx_script.hit_profile("armor", "bullet", "projectile")
+	var shield_profile: Dictionary = fx_script.hit_profile("shield", "energy", "magic")
+	_check("Fx: металл и дерево имеют разные реакции",
+		metal_profile["color"] != wood_profile["color"]
+		and metal_profile["gravity"] != wood_profile["gravity"]
+		and metal_profile["mesh_size"] != wood_profile["mesh_size"])
+	_check("Fx: камень, плоть, броня и щит различаются",
+		stone_profile["color"] != flesh_profile["color"]
+		and armor_profile["spread"] != shield_profile["spread"]
+		and shield_profile["color"] != armor_profile["color"])
+	var projectile_profile: Dictionary = fx_script.hit_profile("metal", "physical", "projectile")
+	var melee_profile: Dictionary = fx_script.hit_profile("metal", "physical", "melee")
+	_check("Fx: источник меняет профиль удара",
+		projectile_profile["spread"] != melee_profile["spread"])
+	var wall_script = load("res://scenes/props/Buildable.gd")
+	var fx_wall = wall_script.new()
+	fx_wall.kind = "wall"
+	var fx_turret = wall_script.new()
+	fx_turret.kind = "turret"
+	var vehicle_script = load("res://scenes/vehicles/VehicleBase.gd")
+	var fx_vehicle = vehicle_script.new()
+	var enemy_script = load("res://scenes/enemies/Enemy.gd")
+	var fx_golem = enemy_script.new()
+	fx_golem.enemy_id = "golem"
+	_check("Fx: цель распознаёт дерево, металл, камень и транспорт",
+		fx_script.surface_for_target(fx_wall) == "wood"
+		and fx_script.surface_for_target(fx_turret) == "metal"
+		and fx_script.surface_for_target(fx_vehicle) == "vehicle"
+		and fx_script.surface_for_target(fx_golem) == "stone")
+	fx_wall.free()
+	fx_turret.free()
+	fx_vehicle.free()
+	fx_golem.free()
 	var fx_root := Node3D.new()
 	get_tree().root.add_child(fx_root)
 	var fx_before := get_tree().get_nodes_in_group("fx_burst").size()
-	fx_script.hit_sparks(self, fx_root, Vector3.ZERO, Color(1, 1, 1), 5)
+	fx_script.hit_impact(self, fx_root, Vector3.ZERO, "metal", "bullet", "projectile")
+	var fx_after_hit := get_tree().get_nodes_in_group("fx_burst").size()
+	var spawn_expected := bool(fx_script._allowed()) and fx_before < int(fx_script.EFFECTS_CAP)
+	_check("Fx: материальный hit effect создаётся или намеренно ограничен",
+		fx_after_hit == fx_before + (1 if spawn_expected else 0),
+		"before=%d after=%d allowed=%s" % [fx_before, fx_after_hit, str(spawn_expected)])
 	fx_script.death_puff(self, fx_root, Vector3.ZERO, Color(1, 1, 1), 5)
-	_check("Fx: частицы создаются", get_tree().get_nodes_in_group("fx_burst").size() >= fx_before)
 	fx_root.queue_free()
 
 	# Мобильный UI
