@@ -22,27 +22,9 @@ static func _live_count(tree: SceneTree) -> int:
 ## Вспышка искр в точке удара. color — цвет материала врага/крови.
 static func hit_sparks(tree: SceneTree, parent: Node3D, pos: Vector3,
 		color: Color = Color(1.0, 0.72, 0.30), count: int = 8) -> void:
-	print("[GameplayTest] Fx.hit_sparks entered")
-	var trace := parent != null and parent.find_child("GameplayKillProbe", true, false) != null
-	if trace:
-		print("[GameplayTest] Fx.hit_sparks entered")
-	if parent == null:
-		if trace:
-			print("[GameplayTest] Fx.hit_sparks: null parent")
+	if parent == null or not _allowed() or _live_count(tree) >= EFFECTS_CAP:
 		return
-	var allowed := _allowed()
-	if trace:
-		print("[GameplayTest] Fx.hit_sparks allowed=%s" % str(allowed))
-	if not allowed:
-		return
-	var live_count := _live_count(tree)
-	if trace:
-		print("[GameplayTest] Fx.hit_sparks live_count=%d" % live_count)
-	if live_count >= EFFECTS_CAP:
-		return
-	_burst(tree, parent, pos, color, count, 0.35, 3.2, trace)
-	if trace:
-		print("[GameplayTest] Fx.hit_sparks burst complete")
+	_burst(tree, parent, pos, color, count, 0.35, 3.2)
 
 ## Пепел/пыль на месте смерти врага — крупнее и медленнее искр.
 static func death_puff(tree: SceneTree, parent: Node3D, pos: Vector3,
@@ -52,9 +34,7 @@ static func death_puff(tree: SceneTree, parent: Node3D, pos: Vector3,
 	_burst(tree, parent, pos + Vector3(0, 0.7, 0), color, count, 0.9, 1.6)
 
 static func _burst(tree: SceneTree, parent: Node3D, pos: Vector3, color: Color,
-		count: int, lifetime: float, speed: float, trace: bool = false) -> void:
-	if trace:
-		print("[GameplayTest] Fx._burst entered")
+		count: int, lifetime: float, speed: float) -> void:
 	var p := CPUParticles3D.new()
 	p.add_to_group("fx_burst")
 	p.amount = count
@@ -86,17 +66,8 @@ static func _burst(tree: SceneTree, parent: Node3D, pos: Vector3, color: Color,
 	mat.albedo_color = color
 	quad.material = mat
 	p.mesh = quad
-	if trace:
-		print("[GameplayTest] Fx._burst configured particle")
 	parent.add_child(p)
-	if trace:
-		print("[GameplayTest] Fx._burst added particle")
 	# Живёт ровно столько, сколько нужно частицам — дальше сам себя убирает.
-	var timer := tree.create_timer(lifetime + 0.2, false)
-	if trace:
-		print("[GameplayTest] Fx._burst timer created")
-	timer.timeout.connect(func() -> void:
+	tree.create_timer(lifetime + 0.2, false).timeout.connect(func() -> void:
 		if is_instance_valid(p):
 			p.queue_free())
-	if trace:
-		print("[GameplayTest] Fx._burst timer connected")
