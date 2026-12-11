@@ -396,8 +396,13 @@ func _check_scripts() -> void:
 			_check("Файл есть: " + path, false)
 			continue
 		var script := load(path) as Script
-		_check("Скрипт компилируется: " + path.get_file(),
-			script != null and script.can_instantiate())
+		var can_instantiate := script != null and script.can_instantiate()
+		var reload_error := -1
+		if script != null and not can_instantiate:
+			reload_error = int(script.reload())
+			can_instantiate = script.can_instantiate()
+		_check("Скрипт компилируется: " + path.get_file(), can_instantiate,
+			"reload=%d can_instantiate=%s" % [reload_error, str(can_instantiate)])
 	for scene_path in REQUIRED_SCENES:
 		if not FileAccess.file_exists(scene_path):
 			_check("Сцена есть: " + scene_path, false)
@@ -814,7 +819,10 @@ func _check_logic() -> void:
 		and ruin_weather.x < safe_weather.x
 		and ruin_weather.y - ruin_weather.x > safe_weather.y - safe_weather.x)
 	director.profile = "camp"
+	var boundary_parent := Node3D.new()
+	add_child(boundary_parent)
 	var boundary_actor := CharacterBody3D.new()
+	boundary_parent.add_child(boundary_actor)
 	boundary_actor.position = Vector3(64.0, 1.0, -63.0)
 	boundary_actor.velocity = Vector3(5.0, 0.0, -4.0)
 	director._confine_to_world(boundary_actor)
@@ -829,7 +837,7 @@ func _check_logic() -> void:
 	_check("WorldDirector: провал сквозь геометрию возвращает актёра на поверхность",
 		is_equal_approx(boundary_actor.position.y, 1.0)
 		and is_zero_approx(boundary_actor.velocity.y))
-	boundary_actor.free()
+	boundary_parent.queue_free()
 	director.free()
 	var builder_script = load("res://scenes/props/CampBuilder.gd")
 	var buildable_script = load("res://scenes/props/Buildable.gd")

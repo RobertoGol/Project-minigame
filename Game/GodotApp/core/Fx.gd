@@ -50,7 +50,7 @@ const SURFACE_PROFILES := {
 }
 
 static func _allowed() -> bool:
-	var loop := Engine.get_main_loop()
+	var loop := Engine.get_main_loop() as SceneTree
 	if loop == null or loop.root == null:
 		return true
 	var perf := loop.root.get_node_or_null("PerfDirector")
