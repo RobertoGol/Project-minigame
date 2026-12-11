@@ -395,8 +395,9 @@ func _check_scripts() -> void:
 		if not FileAccess.file_exists(path):
 			_check("Файл есть: " + path, false)
 			continue
-		var res := load(path)
-		_check("Скрипт компилируется: " + path.get_file(), res != null and res is Script)
+		var script := load(path) as Script
+		_check("Скрипт компилируется: " + path.get_file(),
+			script != null and script.can_instantiate())
 	for scene_path in REQUIRED_SCENES:
 		if not FileAccess.file_exists(scene_path):
 			_check("Сцена есть: " + scene_path, false)
@@ -628,27 +629,31 @@ func _check_logic() -> void:
 	_check("PerfDirector: возврат к авто", PerfDirector.manual_mode == 0)
 
 	# Событие мира
-	var event_parent := Node3D.new()
-	add_child(event_parent)
-	var site = load("res://scenes/props/WorldEventSite.gd").new()
-	site.event_id = "supply_cache"
-	site.reward_caps = 100
-	site.reward_xp = 50
-	event_parent.add_child(site)
-	for _event_ready_frame in 3:
-		if site.is_node_ready():
-			break
-		await get_tree().process_frame
-	_check("Событие мира: экземпляр готов в дереве",
-		site.is_inside_tree() and site.is_node_ready(),
-		"inside_tree=%s ready=%s" % [
-			str(site.is_inside_tree()), str(site.is_node_ready())])
-	var gold_before_event := GameState.gold
-	site.interact(null)
-	_check("Событие мира: награда выдана", site.finished and GameState.gold > gold_before_event)
-	_check("Событие мира: повтор не даёт награду", site.interact(null)
-		or GameState.gold > gold_before_event)
-	event_parent.queue_free()
+	var site_script := load("res://scenes/props/WorldEventSite.gd") as Script
+	var site: Area3D = site_script.new() as Area3D \
+		if site_script != null and site_script.can_instantiate() else null
+	_check("Событие мира: скрипт создаёт Area3D", site != null)
+	if site != null:
+		var event_parent := Node3D.new()
+		add_child(event_parent)
+		site.event_id = "supply_cache"
+		site.reward_caps = 100
+		site.reward_xp = 50
+		event_parent.add_child(site)
+		for _event_ready_frame in 3:
+			if site.is_node_ready():
+				break
+			await get_tree().process_frame
+		_check("Событие мира: экземпляр готов в дереве",
+			site.is_inside_tree() and site.is_node_ready(),
+			"inside_tree=%s ready=%s" % [
+				str(site.is_inside_tree()), str(site.is_node_ready())])
+		var gold_before_event := GameState.gold
+		site.interact(null)
+		_check("Событие мира: награда выдана", site.finished and GameState.gold > gold_before_event)
+		_check("Событие мира: повтор не даёт награду", site.interact(null)
+			or GameState.gold > gold_before_event)
+		event_parent.queue_free()
 
 	# LOD теней включается только на мобильных (экономия GPU)
 	_check("LOD теней: настройка существует",

@@ -31,8 +31,8 @@ func _ready() -> void:
 		cs.shape = shape
 		cs.position = Vector3(0, 1.0, 0)
 		add_child(cs)
-	_body_entered.connect(_on_body_entered)
-	_body_exited.connect(_on_body_exited)
+	body_entered.connect(_on_body_entered)
+	body_exited.connect(_on_body_exited)
 	_build_visual()
 	var timer := Timer.new()
 	timer.wait_time = 1.0
