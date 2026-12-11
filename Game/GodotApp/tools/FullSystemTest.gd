@@ -511,9 +511,11 @@ func _check_logic() -> void:
 	_check("Отряд: у Наоцугу роль танка", GuildManager.member_role("naotsugu") == "tank")
 	_check("Отряд: Минори лекарь", GuildManager.member_role("minori") == "healer")
 	var ally_script = load("res://scenes/allies/Ally.gd")
+	var ally_parent := Node3D.new()
+	get_tree().root.add_child(ally_parent)
 	var ally = ally_script.new()
 	ally.setup("naotsugu", "tank")
-	get_tree().root.add_child(ally)
+	ally_parent.add_child(ally)
 	for _ready_frame in 3:
 		if ally.is_node_ready():
 			break
@@ -531,7 +533,7 @@ func _check_logic() -> void:
 	ally.take_damage(9999.0)
 	_check("Союзник: падает при нуле HP", ally.down)
 	_check("Союзник: поднимается стимпаком", ally.revive_with_stimpak() and not ally.down)
-	ally.queue_free()
+	ally_parent.queue_free()
 
 	# Журнал приключений
 	ChronicleManager.reset()
@@ -607,10 +609,10 @@ func _check_logic() -> void:
 	get_tree().root.add_child(fake)
 	await get_tree().process_frame
 	var reg_script = load("res://core/Registry.gd")
-	var cached = reg_script.node(get_tree().root, "test_group_cache")
+	var cached = reg_script.node(get_tree(), "test_group_cache")
 	_check("Registry: находит узел группы", cached == fake)
 	reg_script.invalidate("test_group_cache")
-	_check("Registry: кэш инвалидируется", reg_script.node(get_tree().root, "test_group_cache") == fake)
+	_check("Registry: кэш инвалидируется", reg_script.node(get_tree(), "test_group_cache") == fake)
 	fake.queue_free()
 
 	# PerfDirector: ручной режим качества
