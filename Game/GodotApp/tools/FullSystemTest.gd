@@ -12,6 +12,8 @@ var passed: int = 0
 var failed: int = 0
 var _checks_started: bool = false
 
+signal logic_checks_finished
+
 const REQUIRED_SCRIPTS := [
 	"res://autoload/GameState.gd",
 	"res://autoload/SurvivalManager.gd",
@@ -125,7 +127,8 @@ func run_checks() -> void:
 	print("[FullSystemTest] Этап 4/5: ввод")
 	_check_input()
 	print("[FullSystemTest] Этап 5/5: логика")
-	await _check_logic()
+	_check_logic()
+	await logic_checks_finished
 	print("=========================================================")
 	print("ИТОГ: PASS %d | FAIL %d" % [passed, failed])
 	if failed == 0:
@@ -512,7 +515,7 @@ func _check_logic() -> void:
 	_check("Отряд: Минори лекарь", GuildManager.member_role("minori") == "healer")
 	var ally_script = load("res://scenes/allies/Ally.gd")
 	var ally_parent := Node3D.new()
-	get_tree().root.add_child(ally_parent)
+	add_child(ally_parent)
 	var ally = ally_script.new()
 	ally.setup("naotsugu", "tank")
 	ally_parent.add_child(ally)
@@ -625,18 +628,27 @@ func _check_logic() -> void:
 	_check("PerfDirector: возврат к авто", PerfDirector.manual_mode == 0)
 
 	# Событие мира
+	var event_parent := Node3D.new()
+	add_child(event_parent)
 	var site = load("res://scenes/props/WorldEventSite.gd").new()
 	site.event_id = "supply_cache"
 	site.reward_caps = 100
 	site.reward_xp = 50
-	get_tree().root.add_child(site)
-	await get_tree().process_frame
+	event_parent.add_child(site)
+	for _event_ready_frame in 3:
+		if site.is_node_ready():
+			break
+		await get_tree().process_frame
+	_check("Событие мира: экземпляр готов в дереве",
+		site.is_inside_tree() and site.is_node_ready(),
+		"inside_tree=%s ready=%s" % [
+			str(site.is_inside_tree()), str(site.is_node_ready())])
 	var gold_before_event := GameState.gold
 	site.interact(null)
 	_check("Событие мира: награда выдана", site.finished and GameState.gold > gold_before_event)
 	_check("Событие мира: повтор не даёт награду", site.interact(null)
 		or GameState.gold > gold_before_event)
-	site.queue_free()
+	event_parent.queue_free()
 
 	# LOD теней включается только на мобильных (экономия GPU)
 	_check("LOD теней: настройка существует",
@@ -1455,3 +1467,5 @@ func _check_logic() -> void:
 	var controls = controls_script.new()
 	_check("MobileControls: стик отдаёт вектор движения", controls.get("move_vec") == Vector2.ZERO)
 	controls.free()
+	print("[FullSystemTest] Логические проверки завершены")
+	logic_checks_finished.emit()
