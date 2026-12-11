@@ -55,6 +55,9 @@ func _ready() -> void:
 	print("[GameplayTest] stage=loading probe script; enemy_group_count=%d" % get_tree().get_nodes_in_group("enemies").size())
 	var enemy_script: Script = load("res://scenes/enemies/Enemy.gd")
 	print("[GameplayTest] probe script loaded=%s" % str(enemy_script != null))
+	if enemy_script != null:
+		print("[GameplayTest] probe can_instantiate=%s base=%s" % [
+			str(enemy_script.can_instantiate()), enemy_script.get_instance_base_type()])
 	var enemy: Node3D = enemy_script.new() as Node3D
 	print("[GameplayTest] probe instance created=%s" % str(enemy != null))
 	enemy.set("enemy_id", "scorched")

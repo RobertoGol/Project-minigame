@@ -49,8 +49,12 @@ info "Импорт ресурсов в изолированной копии..."
 
 run_test() {
 	local scene="$1"
+	local -a verbose_args=()
+	if [[ "${GODOT_VERBOSE:-0}" == "1" ]]; then
+		verbose_args+=(--verbose)
+	fi
 	info "Запуск $scene в изолированном user://"
-	"$GODOT" --headless --path "$TEST_PROJECT" "res://tools/$scene.tscn"
+	"$GODOT" --headless "${verbose_args[@]}" --path "$TEST_PROJECT" "res://tools/$scene.tscn"
 }
 
 case "$TARGET" in
