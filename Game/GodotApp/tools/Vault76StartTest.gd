@@ -171,7 +171,7 @@ func _ready() -> void:
 		cooldown_meter_present)
 	var cooldown_meter_tracks := false
 	if hud != null and scribe != null and cooldown_meter_present:
-		var saved_cooldown := float(scribe.get("_fire_cd"))
+		var saved_meter_cooldown := float(scribe.get("_fire_cd"))
 		scribe.set("_fire_cd", float(scribe.get("fire_interval")) * 0.5)
 		hud.call("_update_squad_hud")
 		var rows: Dictionary = hud.get("squad_rows")
@@ -179,7 +179,7 @@ func _ready() -> void:
 		var cooldown_bar := row.get("cooldown") as ProgressBar
 		cooldown_meter_tracks = cooldown_bar != null and is_equal_approx(
 			cooldown_bar.value, 50.0)
-		scribe.set("_fire_cd", saved_cooldown)
+		scribe.set("_fire_cd", saved_meter_cooldown)
 		hud.call("_update_squad_hud")
 	_check("Шкала кулдауна обновляет остаток перезарядки", cooldown_meter_tracks)
 	var passive_meter_hidden := false

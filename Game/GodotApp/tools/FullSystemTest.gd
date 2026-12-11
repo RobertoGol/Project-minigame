@@ -398,11 +398,17 @@ func _check_scripts() -> void:
 		var script := load(path) as Script
 		var can_instantiate := script != null and script.can_instantiate()
 		var reload_error := -1
+		var probe_created := false
 		if script != null and not can_instantiate:
 			reload_error = int(script.reload())
 			can_instantiate = script.can_instantiate()
+			var probe: Object = script.new()
+			probe_created = probe != null
+			if probe is Node:
+				(probe as Node).free()
 		_check("Скрипт компилируется: " + path.get_file(), can_instantiate,
-			"reload=%d can_instantiate=%s" % [reload_error, str(can_instantiate)])
+			"reload=%d can_instantiate=%s probe_created=%s" % [
+				reload_error, str(can_instantiate), str(probe_created)])
 	for scene_path in REQUIRED_SCENES:
 		if not FileAccess.file_exists(scene_path):
 			_check("Сцена есть: " + scene_path, false)
@@ -635,8 +641,7 @@ func _check_logic() -> void:
 
 	# Событие мира
 	var site_script := load("res://scenes/props/WorldEventSite.gd") as Script
-	var site: Area3D = site_script.new() as Area3D \
-		if site_script != null and site_script.can_instantiate() else null
+	var site: Area3D = site_script.new() as Area3D if site_script != null else null
 	_check("Событие мира: скрипт создаёт Area3D", site != null)
 	if site != null:
 		var event_parent := Node3D.new()
