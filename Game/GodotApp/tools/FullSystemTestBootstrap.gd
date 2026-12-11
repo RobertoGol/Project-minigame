@@ -20,3 +20,4 @@ func _ready() -> void:
 		return
 	print("[FullSystemTestBootstrap] Экземпляр создан; добавляю в SceneTree")
 	add_child(test_instance)
+	print("[FullSystemTestBootstrap] Тестовая сцена добавлена")

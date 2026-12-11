@@ -105,8 +105,11 @@ func _enter_tree() -> void:
 	print("[FullSystemTest] Сцена вошла в SceneTree")
 
 func _ready() -> void:
-	# Autoloads are ready before the test scene, so no frame wait is needed here.
-	# Starting checks immediately avoids a silent stall before the first result line.
+	# Let add_child() finish first; checks may build a lot of temporary test nodes.
+	print("[FullSystemTest] Сцена готова; ставлю проверки в очередь")
+	call_deferred("_run_checks")
+
+func _run_checks() -> void:
 	print("=== ПОЛНАЯ ПРОВЕРКА СИСТЕМ (ANDROID 16 / F76 x LOG HORIZON) ===")
 	print("[FullSystemTest] Этап 1/5: настройки")
 	_check_settings()
