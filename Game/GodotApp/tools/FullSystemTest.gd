@@ -1256,6 +1256,8 @@ func _check_logic() -> void:
 	_check("Enemy: CharacterBody имеет физическую форму для мира и попаданий",
 		enemy_collision != null and enemy_collision.shape is CapsuleShape3D
 		and (collidable_enemy.collision_layer & 1) != 0)
+	_check("Enemy: scorched использует готовую Sculta-модель",
+		collidable_enemy.get_node_or_null("Body/ScultaEnemy_scorched") != null)
 	var enemy_hp_label: Label3D = collidable_enemy.get("_hp_label")
 	var hp_label_hidden_at_full := enemy_hp_label != null and enemy_hp_label.text.is_empty()
 	collidable_enemy.hp = collidable_enemy.max_hp * 0.5

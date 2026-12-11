@@ -1,6 +1,6 @@
 # Sculta-generated game models
 
-This folder contains project-authored Sculta-Pipe source files and their exported GLB assets. It does **not** contain the Sculta engine or its source/binaries; the engine remains in the separate `H:\Project\sculta` checkout or is run through `npx`.
+This folder contains only finished GLB game assets. Sculta authoring sources and tools are kept outside the game repository; only exported models needed at runtime belong here.
 
 | Model ID | GLB | Used for |
 | --- | --- | --- |
@@ -24,10 +24,4 @@ This folder contains project-authored Sculta-Pipe source files and their exporte
 | `enemy_griffin` | `enemy_griffin.glb` | Flying griffin |
 | `enemy_assassin` | `enemy_assassin.glb` | Hooded assassin |
 
-Models are authored in meters, with local Z as the up axis; Sculta converts GLB output to glTF's Y-up convention. Export a model from the Godot project directory with:
-
-```powershell
-npx -y sculta-3d eval --strict --scene --out assets/models/sculta/loot_crate.glb assets/models/sculta/loot_crate.sculta
-```
-
-Use the matching file stem for other models. `--strict` checks mesh invariants. Add `--critique` to inspect assembly-level lint warnings; expected overlaps between separate bolts, planks, housings, and fittings are intentional. Preview PNGs are generated on demand and are not kept in the game assets folder.
+Models are authored in meters, with local Z as the up axis; Sculta converts GLB output to glTF's Y-up convention. Authoring files and export tooling are maintained separately from this repository. Export the required model outside the game checkout, then copy only the resulting `.glb` into this folder. `--strict` checks mesh invariants; add `--critique` to inspect assembly-level lint warnings. Preview images and authoring sources do not belong in the game asset folder.

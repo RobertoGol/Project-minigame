@@ -1,1 +1,4 @@
 Fallout76_startup.docx
+
+# Sculta authoring sources are maintained outside the game repository.
+/Game/GodotApp/assets/models/sculta/*.sculta
