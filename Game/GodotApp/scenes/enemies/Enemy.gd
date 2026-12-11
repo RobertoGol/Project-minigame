@@ -259,7 +259,15 @@ func take_damage(amount: float, part: String = "torso", aggro_gain: float = 20.0
 	_refresh_hp_label()
 	if name == "GameplayKillProbe":
 		print("[GameplayTest] hp label refreshed")
-	# Искры в точке попадания: дают «ощущение удара» без тяжёлых ассетов.
+	aggro += aggro_gain
+	stagger = minf(stagger + 0.12, 0.35)
+	if hp <= 0.0:
+		if name == "GameplayKillProbe":
+			print("[GameplayTest] lethal branch: hp=%.1f in_tree=%s queued=%s" % [
+				hp, str(is_inside_tree()), str(is_queued_for_deletion())])
+		_die()
+		return
+	# Искры — косметика; выполнять после урона/агро и не на летальном попадании.
 	if time_since_last_hit > 0.14:
 		time_since_last_hit = 0.0
 		if name == "GameplayKillProbe":
@@ -271,13 +279,6 @@ func take_damage(amount: float, part: String = "torso", aggro_gain: float = 20.0
 			print("[GameplayTest] FX.hit_sparks returned")
 	if name == "GameplayKillProbe":
 		print("[GameplayTest] hit FX complete")
-	aggro += aggro_gain
-	stagger = minf(stagger + 0.12, 0.35)
-	if hp <= 0.0:
-		if name == "GameplayKillProbe":
-			print("[GameplayTest] lethal branch: hp=%.1f in_tree=%s queued=%s" % [
-				hp, str(is_inside_tree()), str(is_queued_for_deletion())])
-		_die()
 
 func _die() -> void:
 	if name == "GameplayKillProbe":
@@ -301,8 +302,6 @@ func _die() -> void:
 	if CodexManager.has_bonus("boss_loot") and is_boss:
 		GameState.add_item("fusion_core", 1)
 	GameState.add_item("scrap", scrap)
-	FX.death_puff(get_tree(), get_parent(), global_position,
-		HIT_COLOR.get(enemy_id, Color(0.55, 0.5, 0.42)), 14 if is_boss else 9)
 	GameState.log_msg("Мутант повержен: +%d хлама." % scrap)
 	AudioDirector.play("loot")
 	_spawn_loot()
@@ -310,6 +309,9 @@ func _die() -> void:
 	queue_free()
 	if name == "GameplayKillProbe":
 		print("[GameplayTest] death handler complete: queued=%s" % str(is_queued_for_deletion()))
+	# Run cosmetic death FX only after rewards/signals/deletion are committed.
+	FX.death_puff(get_tree(), get_parent(), global_position,
+		HIT_COLOR.get(enemy_id, Color(0.55, 0.5, 0.42)), 14 if is_boss else 9)
 
 func _spawn_loot() -> void:
 	var scene: PackedScene = load("res://scenes/props/LootItem.tscn")
