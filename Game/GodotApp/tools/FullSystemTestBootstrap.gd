@@ -20,4 +20,17 @@ func _ready() -> void:
 		return
 	print("[FullSystemTestBootstrap] Экземпляр создан; добавляю в SceneTree")
 	add_child(test_instance)
-	print("[FullSystemTestBootstrap] Тестовая сцена добавлена")
+	print("[FullSystemTestBootstrap] Тестовая сцена добавлена; ставлю запуск проверок в очередь")
+	call_deferred("_start_checks", test_instance)
+
+func _start_checks(test_instance: Node) -> void:
+	if not is_instance_valid(test_instance):
+		push_error("[FullSystemTestBootstrap] Тестовая сцена исчезла до запуска проверок")
+		get_tree().quit(1)
+		return
+	if not test_instance.has_method("_run_checks"):
+		push_error("[FullSystemTestBootstrap] У тестовой сцены нет метода _run_checks")
+		get_tree().quit(1)
+		return
+	print("[FullSystemTestBootstrap] Явно запускаю проверки")
+	test_instance.call("_run_checks")

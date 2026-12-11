@@ -9,6 +9,7 @@ extends Node
 
 var passed: int = 0
 var failed: int = 0
+var _checks_started: bool = false
 
 const REQUIRED_SCRIPTS := [
 	"res://autoload/GameState.gd",
@@ -110,6 +111,9 @@ func _ready() -> void:
 	call_deferred("_run_checks")
 
 func _run_checks() -> void:
+	if _checks_started:
+		return
+	_checks_started = true
 	print("=== ПОЛНАЯ ПРОВЕРКА СИСТЕМ (ANDROID 16 / F76 x LOG HORIZON) ===")
 	print("[FullSystemTest] Этап 1/5: настройки")
 	_check_settings()
