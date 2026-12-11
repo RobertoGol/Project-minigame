@@ -1,32 +1,27 @@
 extends Node
 
-## Load FullSystemTest in visible stages so a stall can be separated into
-## scene-resource loading, PackedScene instantiation, and test execution.
+## Load and instantiate the test script directly so its methods remain
+## available even if a PackedScene instance drops the attached script.
 
-const TEST_SCENE_PATH := "res://tools/FullSystemTest.tscn"
 const TEST_SCRIPT_PATH := "res://tools/FullSystemTest.gd"
 
 func _ready() -> void:
-	print("[FullSystemTestBootstrap] Готов; загружаю тестовую сцену")
-	var packed := ResourceLoader.load(TEST_SCENE_PATH) as PackedScene
-	if packed == null:
-		push_error("[FullSystemTestBootstrap] Не удалось загрузить " + TEST_SCENE_PATH)
+	print("[FullSystemTestBootstrap] Готов; загружаю скрипт теста")
+	var test_script := ResourceLoader.load(TEST_SCRIPT_PATH) as Script
+	if test_script == null:
+		push_error("[FullSystemTestBootstrap] Не удалось загрузить " + TEST_SCRIPT_PATH)
 		get_tree().quit(1)
 		return
-	print("[FullSystemTestBootstrap] Сцена загружена; создаю экземпляр")
-	var test_instance := packed.instantiate()
+	if not test_script.can_instantiate():
+		push_error("[FullSystemTestBootstrap] Скрипт теста загружен, но не может создать экземпляр")
+		get_tree().quit(1)
+		return
+	print("[FullSystemTestBootstrap] Скрипт загружен; создаю Node напрямую")
+	var test_instance := test_script.new() as Node
 	if test_instance == null:
-		push_error("[FullSystemTestBootstrap] Не удалось создать экземпляр тестовой сцены")
+		push_error("[FullSystemTestBootstrap] Скрипт не создал Node")
 		get_tree().quit(1)
 		return
-	if test_instance.get_script() == null:
-		print("[FullSystemTestBootstrap] У экземпляра нет скрипта; загружаю его явно")
-		var test_script := ResourceLoader.load(TEST_SCRIPT_PATH) as Script
-		if test_script == null or not test_script.can_instantiate():
-			push_error("[FullSystemTestBootstrap] Скрипт FullSystemTest недоступен или не компилируется")
-			get_tree().quit(1)
-			return
-		test_instance.set_script(test_script)
 	print("[FullSystemTestBootstrap] Экземпляр создан; добавляю в SceneTree")
 	add_child(test_instance)
 	print("[FullSystemTestBootstrap] Тестовая сцена добавлена; запускаю проверки")
