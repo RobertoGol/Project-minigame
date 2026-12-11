@@ -272,9 +272,16 @@ func _check_settings() -> void:
 	var gate_frame := gate.get_node_or_null("GateFrameCollision") as StaticBody3D
 	var gate_frame_shape := gate_frame.get_node_or_null("CollisionShape3D") as CollisionShape3D \
 		if gate_frame else null
+	var gate_frame_size := Vector3.ZERO
+	if gate_frame_shape != null and gate_frame_shape.shape is BoxShape3D:
+		gate_frame_size = (gate_frame_shape.shape as BoxShape3D).size
+	var gate_collision_ok: bool = gate_disc != null and gate_frame_shape != null \
+		and gate_frame_shape.shape is BoxShape3D \
+		and gate_frame_size.is_equal_approx(Vector3(11.0, 7.4, 1.4))
 	_check("Лендмарк: фасад врат сохраняет исходную форму и совпадающую коллизию",
-		gate_disc != null and gate_frame_shape != null and gate_frame_shape.shape is BoxShape3D
-		and (gate_frame_shape.shape as BoxShape3D).size.is_equal_approx(Vector3(11.0, 7.4, 1.4)))
+		gate_collision_ok, "disc=%s frame=%s shape=%s size=%s" % [
+			str(gate_disc != null), str(gate_frame != null),
+			str(gate_frame_shape != null), str(gate_frame_size)])
 	var mountain_layers := 0
 	for mountain_child in mountains.get_children():
 		if mountain_child is MultiMeshInstance3D and mountain_child.multimesh != null:
@@ -329,10 +336,15 @@ func _check_settings() -> void:
 	var vault_start = loc.build_vault76_start(lroot, rng2)
 	var vault_cliff_collision := vault_start.get_node_or_null("VaultCliffCollision") as StaticBody3D
 	var vault_door_collision := vault_start.get_node_or_null("VaultDoorCollision") as StaticBody3D
+	var vault_cliff_shape := vault_cliff_collision.get_node_or_null("CollisionShape3D") \
+		as CollisionShape3D if vault_cliff_collision != null else null
+	var vault_door_shape := vault_door_collision.get_node_or_null("CollisionShape3D") \
+		as CollisionShape3D if vault_door_collision != null else null
+	var vault_collision_ok: bool = vault_cliff_shape != null and vault_door_shape != null
 	_check("Убежище 76: скала и закрытая дверь имеют физические коллизии",
-		vault_cliff_collision != null and vault_door_collision != null
-		and vault_cliff_collision.get_node_or_null("CollisionShape3D") != null
-		and vault_door_collision.get_node_or_null("CollisionShape3D") != null)
+		vault_collision_ok, "cliff_body=%s door_body=%s cliff_shape=%s door_shape=%s" % [
+			str(vault_cliff_collision != null), str(vault_door_collision != null),
+			str(vault_cliff_shape != null), str(vault_door_shape != null)])
 	lroot.free()
 	# Небо и звёзды: закат/ночь перекрашивают процедурное небо, звёзды есть.
 	var wb = load("res://core/WorldBuilder.gd")
