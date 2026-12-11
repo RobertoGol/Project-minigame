@@ -125,7 +125,7 @@ func run_checks() -> void:
 	print("[FullSystemTest] Этап 4/5: ввод")
 	_check_input()
 	print("[FullSystemTest] Этап 5/5: логика")
-	_check_logic()
+	await _check_logic()
 	print("=========================================================")
 	print("ИТОГ: PASS %d | FAIL %d" % [passed, failed])
 	if failed == 0:
@@ -515,7 +515,8 @@ func _check_logic() -> void:
 	ally.setup("naotsugu", "tank")
 	get_tree().root.add_child(ally)
 	await get_tree().process_frame
-	_check("Союзник: танк получает меньше урона", ally.max_hp >= 150.0)
+	_check("Союзник: танк получает меньше урона", ally.max_hp >= 150.0,
+		"role=%s max_hp=%.1f hp=%.1f" % [String(ally.role), ally.max_hp, ally.hp])
 	var ally_hp := float(ally.hp)
 	ally.take_damage(100.0)
 	_check("Союзник: урон снижен бронёй танка",
