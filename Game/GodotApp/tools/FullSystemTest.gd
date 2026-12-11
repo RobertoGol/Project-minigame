@@ -68,6 +68,7 @@ const REQUIRED_SCRIPTS := [
 	"res://scenes/ui/MenuBackground.gd",
 	"res://scenes/ui/CharacterCreate.gd",
 	"res://scenes/ui/PaperMap.gd",
+	"res://tools/FullSystemTestBootstrap.gd",
 ]
 
 const HudScript := preload("res://scenes/player/Hud.gd")
@@ -85,6 +86,7 @@ const REQUIRED_SCENES := [
 	"res://scenes/player/Player.tscn",
 	"res://scenes/player/Hud.tscn",
 	"res://scenes/props/LootItem.tscn",
+	"res://tools/FullSystemTestBootstrap.tscn",
 ]
 
 func _check(label: String, condition: bool, detail: String = "") -> void:
