@@ -7,13 +7,18 @@ const TEST_SCRIPT_PATH := "res://tools/FullSystemTest.gd"
 
 func _ready() -> void:
 	print("[FullSystemTestBootstrap] Готов; загружаю скрипт теста")
-	var test_script := ResourceLoader.load(TEST_SCRIPT_PATH) as Script
+	var test_script := ResourceLoader.load(TEST_SCRIPT_PATH) as GDScript
+	print("[FullSystemTestBootstrap] Результат load: script_null=%s" % str(test_script == null))
 	if test_script == null:
 		push_error("[FullSystemTestBootstrap] Не удалось загрузить " + TEST_SCRIPT_PATH)
 		get_tree().quit(1)
 		return
-	if not test_script.can_instantiate():
-		push_error("[FullSystemTestBootstrap] Скрипт теста загружен, но не может создать экземпляр")
+	var reload_error := test_script.reload()
+	var can_instantiate := test_script.can_instantiate()
+	print("[FullSystemTestBootstrap] reload=%d can_instantiate=%s" % [
+		int(reload_error), str(can_instantiate)])
+	if reload_error != OK or not can_instantiate:
+		push_error("[FullSystemTestBootstrap] Скрипт теста не компилируется или не может создать экземпляр")
 		get_tree().quit(1)
 		return
 	print("[FullSystemTestBootstrap] Скрипт загружен; создаю Node напрямую")
