@@ -360,6 +360,11 @@ func _check_autoloads() -> void:
 			"SaveManager", "PerfDirector", "AudioDirector"]:
 		_check("Автозагрузка %s подключена" % auto_name,
 			get_tree().root.get_node_or_null(auto_name) != null)
+	_check("AudioDirector: тональные профили отложены до первого воспроизведения",
+		AudioDirector.TONE_SPECS.size() == 11 and AudioDirector._streams.is_empty())
+	AudioDirector.play("ui")
+	_check("AudioDirector: WAV создаётся при первом воспроизведении",
+		AudioDirector._streams.has("ui"))
 
 func _check_scripts() -> void:
 	for path in REQUIRED_SCRIPTS:
