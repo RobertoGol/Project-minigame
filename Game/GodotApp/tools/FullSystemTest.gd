@@ -36,6 +36,7 @@ const REQUIRED_SCRIPTS := [
 	"res://autoload/DifficultyManager.gd",
 	"res://core/UiKit.gd",
 	"res://core/WorldBuilder.gd",
+	"res://core/ScultaModels.gd",
 	"res://core/Textures.gd",
 	"res://core/Scenery.gd",
 	"res://core/Landmarks.gd",
@@ -438,6 +439,22 @@ func _check_logic() -> void:
 		and HudScript.compass_index_for_world_direction(Vector2(1.0, 0.0)) == 2
 		and HudScript.compass_index_for_world_direction(Vector2(0.0, 1.0)) == 4
 		and HudScript.compass_index_for_world_direction(Vector2(-1.0, 0.0)) == 6)
+	var sculta_models_script = load("res://core/ScultaModels.gd")
+	var sculta_assets_ok := true
+	var missing_sculta_models: Array[String] = []
+	for model_id in sculta_models_script.MODEL_PATHS.keys():
+		var model := sculta_models_script.make_model(String(model_id)) as Node3D
+		if model == null:
+			sculta_assets_ok = false
+			missing_sculta_models.append(String(model_id))
+			continue
+		var imported_meshes := model.find_children("*", "MeshInstance3D", true, false)
+		if imported_meshes.is_empty():
+			sculta_assets_ok = false
+			missing_sculta_models.append(String(model_id))
+		model.free()
+	_check("Sculta: все GLB модели импортируются с геометрией", sculta_assets_ok,
+		"unavailable=%s" % str(missing_sculta_models))
 	# Выживание
 	var hunger := GameState.hunger
 	SurvivalManager._tick()

@@ -10,6 +10,7 @@ signal repaired
 var _defense_active: bool = false
 
 const WB := preload("res://core/WorldBuilder.gd")
+const ScultaModels := preload("res://core/ScultaModels.gd")
 
 func _ready() -> void:
 	add_to_group("interactable")
@@ -22,13 +23,17 @@ func restore_integrity() -> void:
 	integrity = clampf(GameState.camp_core_integrity, 0.0, 100.0)
 
 func _build_visual() -> void:
-	WB.mesh_node(self, WB.cyl_mesh(1.1, 0.4, 12), Vector3(0, 0.2, 0),
-		WB.tex_mat("metal", 2.0, Color(0.52, 0.56, 0.52), 0.55))
-	WB.mesh_node(self, WB.box_mesh(Vector3(0.7, 1.2, 0.7)), Vector3(0, 1.0, 0),
-		WB.tex_mat("metal", 1.0, Color(0.5, 0.58, 0.54), 0.45))
-	var crystal := WB.mesh_node(self, WB.sphere_mesh(0.34, 8, 5), Vector3(0, 1.75, 0),
-		WB.mat(Color(0.35, 0.95, 0.75), 0.0, 0.2, Color(0.2, 0.9, 0.6), 2.6), 0.0, false)
-	crystal.name = "Crystal"
+	var model := ScultaModels.make_model("camp_core")
+	if model:
+		add_child(model)
+	else:
+		WB.mesh_node(self, WB.cyl_mesh(1.1, 0.4, 12), Vector3(0, 0.2, 0),
+			WB.tex_mat("metal", 2.0, Color(0.52, 0.56, 0.52), 0.55))
+		WB.mesh_node(self, WB.box_mesh(Vector3(0.7, 1.2, 0.7)), Vector3(0, 1.0, 0),
+			WB.tex_mat("metal", 1.0, Color(0.5, 0.58, 0.54), 0.45))
+		var crystal := WB.mesh_node(self, WB.sphere_mesh(0.34, 8, 5), Vector3(0, 1.75, 0),
+			WB.mat(Color(0.35, 0.95, 0.75), 0.0, 0.2, Color(0.2, 0.9, 0.6), 2.6), 0.0, false)
+		crystal.name = "Crystal"
 	# Пульсирующее «поле» вокруг ядра: подсказывает, куда бежать при обороне.
 	var ring := MeshInstance3D.new()
 	var cyl := CylinderMesh.new()

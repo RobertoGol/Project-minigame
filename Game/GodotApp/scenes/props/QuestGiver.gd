@@ -6,6 +6,7 @@ extends StaticBody3D
 ## для нескольких NPC разных профессий.
 
 const WB := preload("res://core/WorldBuilder.gd")
+const ScultaModels := preload("res://core/ScultaModels.gd")
 
 const NPCS := {
 	"innkeeper": {
@@ -91,12 +92,25 @@ func _build_visual() -> void:
 		robe = Color(0.30, 0.34, 0.42)
 	elif npc_id == "architect":
 		robe = Color(0.34, 0.38, 0.30)
-	WB.mesh_node(_visual_root, WB.box_mesh(Vector3(0.42, 0.95, 0.3)), Vector3(0, 0.95, 0),
-		WB.mat(robe))
-	WB.mesh_node(_visual_root, WB.box_mesh(Vector3(0.28, 0.28, 0.28)), Vector3(0, 1.58, 0),
-		WB.mat(Color(0.86, 0.68, 0.53)))
-	WB.mesh_node(_visual_root, WB.box_mesh(Vector3(0.34, 0.16, 0.34)), Vector3(0, 1.76, 0),
-		WB.mat(robe.darkened(0.35)))
+	var model := ScultaModels.make_model("quest_npc")
+	if model:
+		_visual_root.add_child(model)
+		var torso := model.find_child("npc_torso", true, false) as MeshInstance3D
+		var legs := model.find_child("npc_legs", true, false) as MeshInstance3D
+		var hood := model.find_child("npc_hood", true, false) as MeshInstance3D
+		if torso:
+			torso.material_override = WB.mat(robe)
+		if legs:
+			legs.material_override = WB.mat(robe.darkened(0.38))
+		if hood:
+			hood.material_override = WB.mat(robe.darkened(0.35))
+	else:
+		WB.mesh_node(_visual_root, WB.box_mesh(Vector3(0.42, 0.95, 0.3)), Vector3(0, 0.95, 0),
+			WB.mat(robe))
+		WB.mesh_node(_visual_root, WB.box_mesh(Vector3(0.28, 0.28, 0.28)), Vector3(0, 1.58, 0),
+			WB.mat(Color(0.86, 0.68, 0.53)))
+		WB.mesh_node(_visual_root, WB.box_mesh(Vector3(0.34, 0.16, 0.34)), Vector3(0, 1.76, 0),
+			WB.mat(robe.darkened(0.35)))
 	_arm_left = Node3D.new()
 	_arm_left.position = Vector3(-0.29, 1.36, 0)
 	_visual_root.add_child(_arm_left)

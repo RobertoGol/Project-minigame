@@ -1,0 +1,13 @@
+units("m")
+
+# Field repair and crafting bench: scarred timber, iron bracing, vise and tools.
+bench_top = box(1.78, 0.88, 0.13, at=(0, 0, 0.96)) | bevel(all, 0.025) | mat("Oiled salvage timber", color=(0.34, 0.23, 0.13), roughness=0.9)
+bench_legs = box(0.12, 0.12, 0.91, at=[(-0.73, -0.31, 0.47), (0.73, -0.31, 0.47), (-0.73, 0.31, 0.47), (0.73, 0.31, 0.47)]) | mat("Heavy oak legs", color=(0.27, 0.21, 0.14), roughness=0.92)
+bench_apron = box(1.58, 0.10, 0.22, at=[(0, -0.32, 0.77), (0, 0.32, 0.77)]) | mat("Apron boards", color=(0.30, 0.21, 0.13), roughness=0.92)
+bench_shelf = box(1.45, 0.62, 0.08, at=(0, 0, 0.35)) | mat("Lower tool shelf", color=(0.38, 0.28, 0.18), roughness=0.93)
+bench_rails = box(1.70, 0.035, 0.045, at=[(0, -0.36, 1.04), (0, 0.36, 1.04)]) | mat("Iron edge straps", color=(0.25, 0.27, 0.27), metallic=0.74, roughness=0.55)
+bench_pegboard = box(1.42, 0.075, 0.58, at=(0, 0.42, 1.35)) | bevel(vertical, 0.02) | mat("Tool board", color=(0.39, 0.30, 0.20), roughness=0.9)
+bench_vise_base = box(0.34, 0.30, 0.08, at=(-0.48, -0.12, 1.075)) | mat("Vise steel", color=(0.30, 0.34, 0.35), metallic=0.78, roughness=0.42)
+bench_vise_jaws = box(0.38, 0.11, 0.16, at=[(-0.48, -0.24, 1.17), (-0.48, 0.00, 1.17)]) | bevel(all, 0.015) | mat("Hardened vise jaws", color=(0.43, 0.46, 0.45), metallic=0.82, roughness=0.36)
+bench_tool_handles = box(0.055, 0.055, 0.42, at=[(-0.28, 0.39, 1.48), (0.02, 0.39, 1.48), (0.31, 0.39, 1.48)]) | mat("Tool handles", color=(0.43, 0.28, 0.13), roughness=0.82)
+bench_tool_heads = box(0.22, 0.08, 0.09, at=[(-0.28, 0.39, 1.70), (0.02, 0.39, 1.70), (0.31, 0.39, 1.70)]) | mat("Tool steel", color=(0.55, 0.58, 0.57), metallic=0.82, roughness=0.38)

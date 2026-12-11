@@ -1,0 +1,10 @@
+units("m")
+
+# Compact automated defense turret mounted on a bolted circular plinth.
+turret_plinth = cyl(0.62, 0.16, segs=12, at=(0, 0, 0.08)) | bevel(top_rim, 0.025) | mat("Gunmetal base", color=(0.20, 0.24, 0.27), metallic=0.72, roughness=0.5)
+turret_bearing = cyl(0.31, 0.56, segs=10, at=(0, 0, 0.42)) | mat("Reinforced steel", color=(0.29, 0.34, 0.36), metallic=0.68, roughness=0.48)
+turret_yoke = box(0.72, 0.62, 0.36, at=(0, 0, 0.88)) | bevel(all, 0.045) | mat("Olive armor", color=(0.33, 0.38, 0.31), metallic=0.42, roughness=0.72)
+turret_side_plates = box(0.10, 0.78, 0.42, at=[(-0.40, 0, 0.90), (0.40, 0, 0.90)]) | bevel(all, 0.025) | mat("Armor edge", color=(0.23, 0.28, 0.27), metallic=0.55, roughness=0.58)
+turret_barrel = cyl(0.075, 0.78, segs=10, axis=y, at=(0, 0.55, 0.93)) | mat("Bore steel", color=(0.11, 0.13, 0.14), metallic=0.86, roughness=0.34)
+turret_muzzle = cyl(0.105, 0.13, segs=10, axis=y, at=(0, 0.96, 0.93)) | mat("Muzzle brake", color=(0.34, 0.36, 0.34), metallic=0.78, roughness=0.4)
+turret_optic = box(0.20, 0.12, 0.09, at=(0, 0.12, 1.13)) | mat("Targeting optic", color=(0.76, 0.18, 0.08), metallic=0.18, roughness=0.26, emissive=(0.9, 0.12, 0.04), emissive_strength=1.8)

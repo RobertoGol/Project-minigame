@@ -17,6 +17,7 @@ var _player: Node3D = null
 var _wheels: Array[Node3D] = []
 
 const WB := preload("res://core/WorldBuilder.gd")
+const ScultaModels := preload("res://core/ScultaModels.gd")
 
 func hit_surface() -> String:
 	return "vehicle"
@@ -28,10 +29,15 @@ func _ready() -> void:
 	_build_visual()
 
 func _build_visual() -> void:
-	var body_col := Color(0.35, 0.42, 0.34)
-	WB.mesh_node(self, WB.box_mesh(Vector3(2.0, 0.7, 4.0)), Vector3(0, 0.55, 0), WB.tex_mat("metal", 3.0, body_col, 0.5))
-	WB.mesh_node(self, WB.box_mesh(Vector3(1.7, 0.5, 1.6)), Vector3(0, 1.1, -0.3),
-		WB.tex_mat("metal", 1.5, Color(0.42, 0.5, 0.56), 0.45))
+	var model := ScultaModels.make_model("vehicle_caravan")
+	if model:
+		add_child(model)
+	else:
+		var body_col := Color(0.35, 0.42, 0.34)
+		WB.mesh_node(self, WB.box_mesh(Vector3(2.0, 0.7, 4.0)), Vector3(0, 0.55, 0),
+			WB.tex_mat("metal", 3.0, body_col, 0.5))
+		WB.mesh_node(self, WB.box_mesh(Vector3(1.7, 0.5, 1.6)), Vector3(0, 1.1, -0.3),
+			WB.tex_mat("metal", 1.5, Color(0.42, 0.5, 0.56), 0.45))
 	for sx in [-1.0, 1.0]:
 		for sz in [-1.0, 1.0]:
 			var wheel := Node3D.new()
@@ -41,10 +47,10 @@ func _build_visual() -> void:
 				WB.mat(Color(0.08, 0.08, 0.08), 0.2, 0.7))
 			wm.rotation.z = PI * 0.5
 			_wheels.append(wheel)
-	WB.mesh_node(self, WB.box_mesh(Vector3(0.4, 0.3, 0.1)), Vector3(-0.6, 0.8, -2.0),
-		WB.mat(Color(1.0, 0.9, 0.5), 0.0, 0.5, Color(1.0, 0.85, 0.3), 2.0))
-	WB.mesh_node(self, WB.box_mesh(Vector3(0.4, 0.3, 0.1)), Vector3(0.6, 0.8, -2.0),
-		WB.mat(Color(1.0, 0.9, 0.5), 0.0, 0.5, Color(1.0, 0.85, 0.3), 2.0))
+		WB.mesh_node(self, WB.box_mesh(Vector3(0.4, 0.3, 0.1)), Vector3(-0.6, 0.8, -2.0),
+			WB.mat(Color(1.0, 0.9, 0.5), 0.0, 0.5, Color(1.0, 0.85, 0.3), 2.0))
+		WB.mesh_node(self, WB.box_mesh(Vector3(0.4, 0.3, 0.1)), Vector3(0.6, 0.8, -2.0),
+			WB.mat(Color(1.0, 0.9, 0.5), 0.0, 0.5, Color(1.0, 0.85, 0.3), 2.0))
 
 	var cs := CollisionShape3D.new()
 	var shape := BoxShape3D.new()

@@ -1,0 +1,7 @@
+units("m")
+
+# Modular field barricade: stacked planks, timber uprights and steel fasteners.
+wall_panel = box(1.68, 0.16, 1.18, at=(0, 0, 0.78)) | bevel(vertical, 0.018) | mat("Weathered pine", color=(0.34, 0.26, 0.17), roughness=0.93)
+wall_uprights = box(0.18, 0.48, 1.42, at=[(-0.78, 0, 0.72), (0.78, 0, 0.72)]) | mat("Dark structural timber", color=(0.24, 0.19, 0.13), roughness=0.9)
+wall_crossbeam = box(1.78, 0.22, 0.13, at=[(0, 0, 0.16), (0, 0, 1.28)]) | mat("Reinforced timber", color=(0.29, 0.22, 0.14), roughness=0.9)
+wall_plates = box(0.20, 0.025, 0.22, at=[(-0.78, -0.245, 0.32), (0.78, -0.245, 0.32), (-0.78, -0.245, 1.16), (0.78, -0.245, 1.16)]) | mat("Rusted steel plates", color=(0.28, 0.25, 0.21), metallic=0.62, roughness=0.78)

@@ -9,6 +9,7 @@ const REG := preload("res://core/Registry.gd")
 ## Статусы конечны, поэтому все цены считаются на месте, без таймеров.
 
 const WB := preload("res://core/WorldBuilder.gd")
+const ScultaModels := preload("res://core/ScultaModels.gd")
 
 ## id -> {price: цена покупки, name: имя}
 const STOCK := {
@@ -46,30 +47,32 @@ func _ready() -> void:
 	_build_visual()
 
 func _build_visual() -> void:
-	# Прилавок + торговец в плаще, чтобы объект читался издалека.
-	WB.mesh_node(self, WB.box_mesh(Vector3(2.0, 0.9, 0.7)), Vector3(0, 0.45, 0),
-		WB.tex_mat("planks", 2.0, Color(0.92, 0.86, 0.78), 0.9))
-	WB.mesh_node(self, WB.box_mesh(Vector3(0.5, 0.9, 0.42)), Vector3(0, 1.35, 0),
-		WB.mat(Color(0.36, 0.30, 0.42)))
-	WB.mesh_node(self, WB.box_mesh(Vector3(0.3, 0.3, 0.3)), Vector3(0, 1.95, 0),
-		WB.mat(Color(0.80, 0.64, 0.50)))
-	WB.mesh_node(self, WB.box_mesh(Vector3(0.42, 0.12, 0.44)), Vector3(0, 2.15, 0),
-		WB.mat(Color(0.24, 0.20, 0.26)))
-	# Фонарь над прилавком.
-	WB.mesh_node(self, WB.cyl_mesh(0.08, 2.6, 6), Vector3(-0.85, 1.3, -0.3),
-		WB.tex_mat("metal", 1.0, Color(0.7, 0.7, 0.72), 0.5))
-	WB.mesh_node(self, WB.sphere_mesh(0.16, 6, 4), Vector3(-0.85, 2.65, -0.3),
-		WB.mat(Color(1.0, 0.85, 0.5), 0.0, 1.0, Color(1.0, 0.8, 0.45), 2.6))
+	var model := ScultaModels.make_model("trader_stall")
+	if model:
+		add_child(model)
+	else:
+		# Compact procedural fallback if GLB import is unavailable.
+		WB.mesh_node(self, WB.box_mesh(Vector3(2.0, 0.9, 0.7)), Vector3(0, 0.45, 0),
+			WB.tex_mat("planks", 2.0, Color(0.92, 0.86, 0.78), 0.9))
+		WB.mesh_node(self, WB.box_mesh(Vector3(0.5, 0.9, 0.42)), Vector3(0, 1.35, 0),
+			WB.mat(Color(0.36, 0.30, 0.42)))
+		WB.mesh_node(self, WB.box_mesh(Vector3(0.3, 0.3, 0.3)), Vector3(0, 1.95, 0),
+			WB.mat(Color(0.80, 0.64, 0.50)))
+		WB.mesh_node(self, WB.box_mesh(Vector3(0.42, 0.12, 0.44)), Vector3(0, 2.15, 0),
+			WB.mat(Color(0.24, 0.20, 0.26)))
+		WB.mesh_node(self, WB.cyl_mesh(0.08, 2.6, 6), Vector3(-0.85, 1.3, -0.3),
+			WB.tex_mat("metal", 1.0, Color(0.7, 0.7, 0.72), 0.5))
+		WB.mesh_node(self, WB.sphere_mesh(0.16, 6, 4), Vector3(-0.85, 2.65, -0.3),
+			WB.mat(Color(1.0, 0.85, 0.5), 0.0, 1.0, Color(1.0, 0.8, 0.45), 2.6))
+		for i in 3:
+			WB.mesh_node(self, WB.box_mesh(Vector3(0.26, 0.22, 0.26)),
+				Vector3(-0.5 + float(i) * 0.5, 1.0, 0.1), WB.mat(Color(0.52, 0.42, 0.24)))
 	var light := OmniLight3D.new()
 	light.light_color = Color(1.0, 0.86, 0.55)
 	light.light_energy = 1.8
 	light.omni_range = 8.0
 	light.position = Vector3(-0.85, 2.6, -0.3)
 	add_child(light)
-	# Коробки на прилавке.
-	for i in 3:
-		WB.mesh_node(self, WB.box_mesh(Vector3(0.26, 0.22, 0.26)),
-			Vector3(-0.5 + float(i) * 0.5, 1.0, 0.1), WB.mat(Color(0.52, 0.42, 0.24)))
 	_label = WB.label3d(self, "ТОРГОВЕЦ", Vector3(0, 2.5, 0), Color(1.0, 0.86, 0.45), 30)
 	_label.pixel_size = 0.01
 	var cs := CollisionShape3D.new()

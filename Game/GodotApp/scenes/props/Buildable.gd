@@ -10,6 +10,7 @@ const REG := preload("res://core/Registry.gd")
 
 const WB := preload("res://core/WorldBuilder.gd")
 const FX := preload("res://core/Fx.gd")
+const ScultaModels := preload("res://core/ScultaModels.gd")
 
 const KINDS := {
 	"wall": {
@@ -83,42 +84,46 @@ func _build_visual(data: Dictionary) -> void:
 	var footprint: Vector3 = data["footprint"]
 	match kind:
 		"wall":
-			WB.mesh_node(self, WB.box_mesh(Vector3(1.9, 1.4, 0.45)), Vector3(0, 0.7, 0),
-				WB.tex_mat("planks", 1.0, Color(0.9, 0.84, 0.76), 0.9))
-			for i in 3:
-				WB.mesh_node(self, WB.box_mesh(Vector3(0.35, 1.5, 0.55)),
-					Vector3(-0.6 + float(i) * 0.6, 0.75, 0),
-				WB.tex_mat("wood_dark", 1.0, Color(0.92, 0.88, 0.84), 0.9))
+			if not _add_sculta_visual("camp_wall"):
+				WB.mesh_node(self, WB.box_mesh(Vector3(1.9, 1.4, 0.45)), Vector3(0, 0.7, 0),
+					WB.tex_mat("planks", 1.0, Color(0.9, 0.84, 0.76), 0.9))
+				for i in 3:
+					WB.mesh_node(self, WB.box_mesh(Vector3(0.35, 1.5, 0.55)),
+						Vector3(-0.6 + float(i) * 0.6, 0.75, 0),
+						WB.tex_mat("wood_dark", 1.0, Color(0.92, 0.88, 0.84), 0.9))
 			_add_collision(footprint, Vector3(0, 0.75, 0))
 		"turret":
-			WB.mesh_node(self, WB.cyl_mesh(0.55, 0.3, 10), Vector3(0, 0.15, 0),
-				WB.tex_mat("metal", 1.5, Color(0.72, 0.72, 0.74), 0.5))
-			WB.mesh_node(self, WB.cyl_mesh(0.18, 1.1, 8), Vector3(0, 0.75, 0),
-				WB.tex_mat("metal", 1.0, color, 0.4))
-			_head = Node3D.new()
-			_head.position = Vector3(0, 1.35, 0)
-			add_child(_head)
-			WB.mesh_node(_head, WB.box_mesh(Vector3(0.5, 0.3, 0.5)), Vector3.ZERO,
-				WB.tex_mat("metal", 1.0, color.lightened(0.1), 0.4))
-			WB.mesh_node(_head, WB.cyl_mesh(0.07, 0.7, 6), Vector3(0, 0.02, -0.45),
-				WB.mat(Color(0.18, 0.18, 0.18), 0.7, 0.3)).rotation.x = PI * 0.5
-			WB.mesh_node(_head, WB.sphere_mesh(0.08, 5, 3), Vector3(0, 0.2, 0),
-				WB.mat(Color(1.0, 0.3, 0.2), 0.0, 1.0, Color(1.0, 0.25, 0.15), 2.4))
+			if not _add_sculta_turret_visual():
+				WB.mesh_node(self, WB.cyl_mesh(0.55, 0.3, 10), Vector3(0, 0.15, 0),
+					WB.tex_mat("metal", 1.5, Color(0.72, 0.72, 0.74), 0.5))
+				WB.mesh_node(self, WB.cyl_mesh(0.18, 1.1, 8), Vector3(0, 0.75, 0),
+					WB.tex_mat("metal", 1.0, color, 0.4))
+				_head = Node3D.new()
+				_head.position = Vector3(0, 1.35, 0)
+				add_child(_head)
+				WB.mesh_node(_head, WB.box_mesh(Vector3(0.5, 0.3, 0.5)), Vector3.ZERO,
+					WB.tex_mat("metal", 1.0, color.lightened(0.1), 0.4))
+				WB.mesh_node(_head, WB.cyl_mesh(0.07, 0.7, 6), Vector3(0, 0.02, -0.45),
+					WB.mat(Color(0.18, 0.18, 0.18), 0.7, 0.3)).rotation.x = PI * 0.5
+				WB.mesh_node(_head, WB.sphere_mesh(0.08, 5, 3), Vector3(0, 0.2, 0),
+					WB.mat(Color(1.0, 0.3, 0.2), 0.0, 1.0, Color(1.0, 0.25, 0.15), 2.4))
 			_add_collision(footprint, Vector3(0, 0.8, 0))
 		"purifier":
-			WB.mesh_node(self, WB.cyl_mesh(0.7, 1.2, 10), Vector3(0, 0.6, 0),
-				WB.tex_mat("metal", 1.5, color, 0.4))
-			WB.mesh_node(self, WB.cyl_mesh(0.55, 0.12, 10), Vector3(0, 1.22, 0),
-				WB.mat(Color(0.55, 0.75, 0.95), 0.3, 0.3,
-					Color(0.3, 0.6, 1.0), 1.6))
-			WB.mesh_node(self, WB.box_mesh(Vector3(0.16, 0.9, 0.16)), Vector3(0.55, 0.45, 0),
-				WB.tex_mat("metal", 1.0, Color(0.7, 0.7, 0.72), 0.5))
+			if not _add_sculta_visual("camp_purifier"):
+				WB.mesh_node(self, WB.cyl_mesh(0.7, 1.2, 10), Vector3(0, 0.6, 0),
+					WB.tex_mat("metal", 1.5, color, 0.4))
+				WB.mesh_node(self, WB.cyl_mesh(0.55, 0.12, 10), Vector3(0, 1.22, 0),
+					WB.mat(Color(0.55, 0.75, 0.95), 0.3, 0.3,
+						Color(0.3, 0.6, 1.0), 1.6))
+				WB.mesh_node(self, WB.box_mesh(Vector3(0.16, 0.9, 0.16)), Vector3(0.55, 0.45, 0),
+					WB.tex_mat("metal", 1.0, Color(0.7, 0.7, 0.72), 0.5))
 			_add_collision(footprint, Vector3(0, 0.65, 0))
 		"lamp":
-			WB.mesh_node(self, WB.cyl_mesh(0.12, 2.4, 8), Vector3(0, 1.2, 0),
-				WB.tex_mat("metal", 1.0, Color(0.7, 0.7, 0.72), 0.5))
-			WB.mesh_node(self, WB.box_mesh(Vector3(0.45, 0.3, 0.45)), Vector3(0, 2.45, 0),
-				WB.mat(Color(1.0, 0.92, 0.65), 0.0, 1.0, Color(1.0, 0.85, 0.5), 2.6))
+			if not _add_sculta_visual("camp_lamp"):
+				WB.mesh_node(self, WB.cyl_mesh(0.12, 2.4, 8), Vector3(0, 1.2, 0),
+					WB.tex_mat("metal", 1.0, Color(0.7, 0.7, 0.72), 0.5))
+				WB.mesh_node(self, WB.box_mesh(Vector3(0.45, 0.3, 0.45)), Vector3(0, 2.45, 0),
+					WB.mat(Color(1.0, 0.92, 0.65), 0.0, 1.0, Color(1.0, 0.85, 0.5), 2.6))
 			var light := OmniLight3D.new()
 			light.light_color = Color(1.0, 0.88, 0.62)
 			light.light_energy = 2.2
@@ -138,6 +143,37 @@ func _build_visual(data: Dictionary) -> void:
 	pad.material_override = WB.mat(color.darkened(0.4), 0.0, 0.95)
 	pad.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(pad)
+
+func _add_sculta_visual(model_id: String) -> bool:
+	var model := ScultaModels.make_model(model_id)
+	if model == null:
+		return false
+	add_child(model)
+	return true
+
+func _add_sculta_turret_visual() -> bool:
+	var model := ScultaModels.make_model("camp_turret")
+	if model == null:
+		return false
+	_head = Node3D.new()
+	_head.name = "TurretHead"
+	_head.position = Vector3(0, 0.92, 0)
+	add_child(_head)
+	for child in model.get_children().duplicate():
+		var part := child as Node3D
+		if part == null:
+			continue
+		var local_transform := part.transform
+		model.remove_child(part)
+		if part.name in ["turret_plinth", "turret_bearing"]:
+			add_child(part)
+			part.transform = local_transform
+		else:
+			_head.add_child(part)
+			local_transform.origin -= _head.position
+			part.transform = local_transform
+	model.free()
+	return true
 
 func _add_collision(size: Vector3, pos: Vector3) -> void:
 	if get_node_or_null("CollisionShape3D") != null:

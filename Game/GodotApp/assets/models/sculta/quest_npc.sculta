@@ -1,0 +1,12 @@
+units("m")
+
+# Modular Akiba quest-giver mannequin. Godot animates the separate arms; the
+# torso/head meshes stay customizable through their semantic node names.
+npc_torso = box(0.46, 0.34, 0.86, at=(0, 0, 1.04)) | bevel(vertical, 0.07) | mat("NPC robe", color=(0.40, 0.34, 0.27), roughness=0.91)
+npc_legs = box(0.34, 0.30, 0.50, at=(0, 0, 0.33)) | bevel(vertical, 0.035) | mat("NPC trousers", color=(0.24, 0.23, 0.20), roughness=0.9)
+npc_head = sphere(0.18, segs=10) | move(0, 0, 1.67) | mat("NPC skin", color=(0.78, 0.60, 0.46), roughness=0.82)
+npc_face = box(0.19, 0.04, 0.15, at=(0, 0.17, 1.66)) | mat("Face detail", color=(0.62, 0.42, 0.32), roughness=0.74)
+npc_hood = box(0.34, 0.32, 0.12, at=(0, -0.015, 1.84)) | bevel(all, 0.05) | mat("NPC hood", color=(0.25, 0.23, 0.22), roughness=0.9)
+npc_belt = box(0.48, 0.36, 0.11, at=(0, 0, 0.72)) | mat("NPC belt", color=(0.20, 0.17, 0.13), roughness=0.86)
+npc_buckle = box(0.10, 0.04, 0.10, at=(0, 0.20, 0.72)) | mat("Belt brass", color=(0.68, 0.51, 0.22), metallic=0.62, roughness=0.46)
+npc_cape = box(0.54, 0.16, 0.56, at=(0, -0.22, 1.06)) | bevel(vertical, 0.04) | mat("NPC cloak", color=(0.31, 0.28, 0.24), roughness=0.93)

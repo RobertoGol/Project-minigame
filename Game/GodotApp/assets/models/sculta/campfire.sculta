@@ -1,0 +1,9 @@
+units("m")
+
+# A safe-zone campfire made from broken stone, crossed logs and glowing coals.
+firepit_stones = sphere(0.22, segs=7, at=[(-0.46, -0.36, 0.14), (0, -0.54, 0.14), (0.46, -0.36, 0.14), (-0.50, 0.18, 0.14), (0.50, 0.18, 0.14), (-0.25, 0.48, 0.14), (0.25, 0.48, 0.14)]) | scale(1.0, 0.72, 0.72) | mat("Firepit basalt", color=(0.29, 0.31, 0.32), roughness=0.94)
+firewood = cyl(0.105, 1.15, segs=8, axis=x, at=[(0, 0, 0.19)]) | mat("Charred firewood", color=(0.24, 0.16, 0.10), roughness=0.96)
+firewood_cross = cyl(0.095, 0.92, segs=8, axis=y, at=[(0, 0, 0.29)]) | rot(0, 0, 0.32) | mat("Split log", color=(0.38, 0.24, 0.12), roughness=0.95)
+embers = sphere(0.24, segs=8, at=[(-0.22, -0.08, 0.23), (0.18, 0.10, 0.25), (0.02, -0.20, 0.25)]) | mat("Hot embers", color=(1.0, 0.31, 0.06), roughness=0.52, emissive=(1.0, 0.16, 0.02), emissive_strength=2.4)
+flame_core = cone(0.30, 0.0, 0.84, segs=7) | move(0, 0, 0.60) | mat("Amber flame", color=(1.0, 0.42, 0.08), roughness=0.32, emissive=(1.0, 0.22, 0.02), emissive_strength=2.8)
+flame_tip = cone(0.17, 0.0, 0.56, segs=7) | move(0.045, 0, 0.74) | mat("Golden flame core", color=(1.0, 0.78, 0.22), roughness=0.28, emissive=(1.0, 0.62, 0.06), emissive_strength=2.0)

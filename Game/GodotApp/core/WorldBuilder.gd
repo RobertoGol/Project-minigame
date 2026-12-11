@@ -2,11 +2,10 @@ extends RefCounted
 
 ## Процедурная low-poly сборка локаций «Акиба: Край Земли» (Log Horizon).
 ##
-## Всё строится из примитивов (BoxMesh / CylinderMesh / SphereMesh) с
-## StandardMaterial3D и кэшем материалов: на Android это дешевле, чем
-## сотни отдельных ShaderMaterial-объектов. Трава и камни — MultiMesh
-## (один draw call на слой). Никаких внешних ассетов: проект не зависит
-## от ресурсов Fallout (лицензия Bethesda) и весит мегабайты.
+## Массовая среда остаётся примитивной (BoxMesh / CylinderMesh / SphereMesh)
+## с кэшем материалов и MultiMesh для мобильной производительности. Для
+## заметных интерактивных объектов используются локально созданные GLB-модели
+## из assets/models/sculta; сторонние игровые ассеты не включаются.
 
 const UiKit := preload("res://core/UiKit.gd")
 const Textures := preload("res://core/Textures.gd")

@@ -4,6 +4,21 @@ extends "res://scenes/vehicles/VehicleBase.gd"
 
 var _rotor: Node3D
 
+func _build_visual() -> void:
+	var model := ScultaModels.make_model("vehicle_heli")
+	if model == null:
+		super._build_visual()
+		return
+	model.position.y = -0.16
+	add_child(model)
+	var collision := CollisionShape3D.new()
+	collision.name = "CollisionShape3D"
+	var shape := BoxShape3D.new()
+	shape.size = Vector3(2.0, 2.0, 6.0)
+	collision.shape = shape
+	collision.position = Vector3(0, 1.0, 0.0)
+	add_child(collision)
+
 func _ready() -> void:
 	vehicle_name = "Вертолёт"
 	max_speed = 18.0

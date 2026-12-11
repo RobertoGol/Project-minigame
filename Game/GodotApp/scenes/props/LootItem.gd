@@ -8,6 +8,7 @@ extends Area3D
 @export var bonus_amount: int = 1
 
 const WB := preload("res://core/WorldBuilder.gd")
+const ScultaModels := preload("res://core/ScultaModels.gd")
 
 func _ready() -> void:
 	add_to_group("interactable")
@@ -19,15 +20,23 @@ func _ready() -> void:
 		shape.size = Vector3(1.0, 1.0, 1.0)
 		cs.shape = shape
 		add_child(cs)
-	# Меш ящика: лут всегда видно с земли, даже если сцена создана из кода.
-	if get_child_count() <= 1:
-		var crate := MeshInstance3D.new()
-		var mesh := BoxMesh.new()
-		mesh.size = Vector3(0.55, 0.45, 0.55)
-		crate.mesh = mesh
-		crate.position = Vector3(0, -0.1, 0)
-		crate.material_override = WB.mat(Color(0.52, 0.42, 0.24))
-		add_child(crate)
+	# Loot can be instanced from a scene or created at runtime; do not infer
+	# visual presence from child_count because placement/collision nodes vary.
+	if get_node_or_null("LootCrateVisual") == null:
+		var crate_visual := ScultaModels.make_model("loot_crate")
+		if crate_visual:
+			crate_visual.name = "LootCrateVisual"
+			crate_visual.position = Vector3(0, -0.3, 0)
+			add_child(crate_visual)
+		else:
+			var crate := MeshInstance3D.new()
+			var mesh := BoxMesh.new()
+			mesh.size = Vector3(0.55, 0.45, 0.55)
+			crate.mesh = mesh
+			crate.name = "LootCrateVisual"
+			crate.position = Vector3(0, -0.1, 0)
+			crate.material_override = WB.mat(Color(0.52, 0.42, 0.24))
+			add_child(crate)
 
 func interact(_player: Node3D) -> void:
 	# Перки «Разборщик»/«Старатель» добавляют ресурсы в каждый ящик.
