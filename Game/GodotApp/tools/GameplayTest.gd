@@ -16,6 +16,8 @@ func _check(label: String, condition: bool, detail: String = "") -> void:
 		print("  [FAIL] ", label, " ", detail)
 
 func _ready() -> void:
+	var watchdog := get_tree().create_timer(30.0)
+	watchdog.timeout.connect(_on_test_timeout)
 	await get_tree().process_frame
 	var packed: PackedScene = load("res://scenes/world/Camp.tscn")
 	var camp := packed.instantiate()
@@ -50,14 +52,20 @@ func _ready() -> void:
 	# --- урон и смерть
 	# Отдельная цель вне радиуса союзников: исключаем случай, когда напарники
 	# успевают выбрать/убить первый элемент группы до прямого вызова теста.
+	print("[GameplayTest] stage=loading probe script; enemy_group_count=%d" % get_tree().get_nodes_in_group("enemies").size())
 	var enemy_script: Script = load("res://scenes/enemies/Enemy.gd")
+	print("[GameplayTest] probe script loaded=%s" % str(enemy_script != null))
 	var enemy: Node3D = enemy_script.new() as Node3D
+	print("[GameplayTest] probe instance created=%s" % str(enemy != null))
 	enemy.set("enemy_id", "scorched")
 	enemy.add_to_group("gameplay_test_trace")
 	enemy.name = "GameplayKillProbe"
 	enemy.position = Vector3(40.0, 0.2, 40.0)
+	print("[GameplayTest] adding probe to camp")
 	camp.add_child(enemy)
+	print("[GameplayTest] probe added; awaiting frame")
 	await get_tree().process_frame
+	print("[GameplayTest] probe frame resumed")
 	print("[GameplayTest] probe=%s name=%s trace=%s hp=%.1f" % [
 		String(enemy.get_script().resource_path), String(enemy.name),
 		str(enemy.is_in_group("gameplay_test_trace")),
@@ -170,6 +178,10 @@ func _ready() -> void:
 
 	print("=== RESULT: ", "PASS" if failures == 0 else "FAIL (%d)" % failures, " ===")
 	get_tree().quit(0 if failures == 0 else 1)
+
+func _on_test_timeout() -> void:
+	print("=== RESULT: FAIL (GameplayTest timed out after 30 seconds) ===")
+	get_tree().quit(2)
 
 func _script_path(node: Node) -> String:
 	var script = node.get_script()
