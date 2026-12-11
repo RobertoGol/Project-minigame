@@ -9,29 +9,37 @@ var _streams: Dictionary = {}
 var _players: Array[AudioStreamPlayer] = []
 var _pool_index: int = 0
 
+# Generated on first use instead of blocking startup while all samples are built.
+const TONE_SPECS := {
+	"step": [0.09, 120.0, "noise"],
+	"shot": [0.16, 900.0, "saw"],
+	"punch": [0.12, 180.0, "noise"],
+	"loot": [0.20, 720.0, "sine_up"],
+	"geiger": [0.03, 2400.0, "click"],
+	"ui": [0.06, 1400.0, "sine"],
+	"levelup": [0.45, 520.0, "sine_up"],
+	"hurt": [0.18, 220.0, "saw_down"],
+	"hover": [0.04, 1800.0, "sine"],
+	"confirm": [0.22, 660.0, "sine_up"],
+	"deny": [0.14, 160.0, "saw_down"],
+}
+
 func _ready() -> void:
 	# Небольшой пул плееров: на Android не создаём новый узел на каждый звук.
+	print("[AudioDirector] Создание пула воспроизведения")
 	for i in 6:
 		var p := AudioStreamPlayer.new()
 		p.bus = "SFX"
 		add_child(p)
 		_players.append(p)
-	_streams["step"] = _make_tone(0.09, 120.0, "noise")
-	_streams["shot"] = _make_tone(0.16, 900.0, "saw")
-	_streams["punch"] = _make_tone(0.12, 180.0, "noise")
-	_streams["loot"] = _make_tone(0.20, 720.0, "sine_up")
-	_streams["geiger"] = _make_tone(0.03, 2400.0, "click")
-	_streams["ui"] = _make_tone(0.06, 1400.0, "sine")
-	_streams["levelup"] = _make_tone(0.45, 520.0, "sine_up")
-	_streams["hurt"] = _make_tone(0.18, 220.0, "saw_down")
-	# Дополнительные звуки интерфейса: наведение/нажатие и «голос» портала.
-	_streams["hover"] = _make_tone(0.04, 1800.0, "sine")
-	_streams["confirm"] = _make_tone(0.22, 660.0, "sine_up")
-	_streams["deny"] = _make_tone(0.14, 160.0, "saw_down")
+	print("[AudioDirector] Пул готов; WAV генерируются по запросу")
 
 func play(name: String) -> void:
-	if not _streams.has(name) or _players.is_empty():
+	if _players.is_empty() or not TONE_SPECS.has(name):
 		return
+	if not _streams.has(name):
+		var spec: Array = TONE_SPECS[name]
+		_streams[name] = _make_tone(float(spec[0]), float(spec[1]), String(spec[2]))
 	var p := _players[_pool_index]
 	_pool_index = (_pool_index + 1) % _players.size()
 	p.stream = _streams[name]

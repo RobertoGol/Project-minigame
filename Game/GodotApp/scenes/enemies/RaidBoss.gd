@@ -58,7 +58,7 @@ func _resolve_slam() -> void:
 		return
 	var dist := global_position.distance_to(_player.global_position)
 	if dist <= 4.6:
-		GameState.damage_player(34.0)
+		GameState.damage_player(34.0, "heavy", "slam")
 		GameState.log_msg("Ударная волна! HP: %d" % int(GameState.hp))
 	else:
 		GameState.log_msg("Вы успели выйти из зоны удара.")

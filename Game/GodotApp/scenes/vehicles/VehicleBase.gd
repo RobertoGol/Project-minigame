@@ -18,6 +18,9 @@ var _wheels: Array[Node3D] = []
 
 const WB := preload("res://core/WorldBuilder.gd")
 
+func hit_surface() -> String:
+	return "vehicle"
+
 func _ready() -> void:
 	add_to_group("interactable")
 	add_to_group("vehicle")

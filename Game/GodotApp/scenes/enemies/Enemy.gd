@@ -48,7 +48,7 @@ var _mesh_parts: Array[Node3D] = []
 const WB := preload("res://core/WorldBuilder.gd")
 const FX := preload("res://core/Fx.gd")
 
-## Цвет «крови» каждого типа — искры попадания берут его, а не белый.
+## Цвет материала смерти каждого типа для затухающего эффекта при гибели.
 const HIT_COLOR := {
 	"scorched": Color(0.9, 0.5, 0.25),
 	"hound": Color(0.75, 0.2, 0.18),
@@ -244,46 +244,32 @@ func _weakness_mult(damage_type: String) -> float:
 				return 1.3
 	return 1.0
 
+func hit_surface() -> String:
+	# Большинство противников органические; голем сделан из каменных блоков.
+	return "stone" if enemy_id == "golem" else "flesh"
+
 func take_damage(amount: float, part: String = "torso", aggro_gain: float = 20.0,
-		damage_type: String = "physical") -> void:
-	if name == "GameplayKillProbe":
-		print("[GameplayTest] take_damage entered: hp=%.1f part=%s" % [hp, part])
+		damage_type: String = "physical", source_type: String = "") -> void:
 	if hp <= 0.0 or is_queued_for_deletion():
 		return
 	var dmg := amount * _weakness_mult(damage_type)
 	if part == "head":
 		dmg *= 1.5
 	hp -= dmg
-	if name == "GameplayKillProbe":
-		print("[GameplayTest] damage applied: hp=%.1f" % hp)
 	_refresh_hp_label()
-	if name == "GameplayKillProbe":
-		print("[GameplayTest] hp label refreshed")
-	var emit_hit_sparks := time_since_last_hit > 0.14
-	if emit_hit_sparks:
+	var emit_hit_fx := time_since_last_hit > 0.14
+	if emit_hit_fx:
 		time_since_last_hit = 0.0
 	aggro += aggro_gain
 	stagger = minf(stagger + 0.12, 0.35)
 	if hp <= 0.0:
-		if name == "GameplayKillProbe":
-			print("[GameplayTest] lethal branch: hp=%.1f in_tree=%s queued=%s" % [
-				hp, str(is_inside_tree()), str(is_queued_for_deletion())])
 		_die()
-	# Preserve the hit spark on lethal hits too; gameplay/death state is committed first.
-	if emit_hit_sparks:
-		if name == "GameplayKillProbe":
-			print("[GameplayTest] calling FX.hit_sparks")
-		FX.hit_sparks(get_tree(), get_parent(), global_position + Vector3(0, 1.0, 0),
-			HIT_COLOR.get(enemy_id, Color(1.0, 0.72, 0.30)),
-			10 if damage_type != "physical" else 6)
-		if name == "GameplayKillProbe":
-			print("[GameplayTest] FX.hit_sparks returned")
-	if name == "GameplayKillProbe":
-		print("[GameplayTest] hit FX complete")
+	# Preserve the impact on lethal hits too; gameplay/death state is committed first.
+	if emit_hit_fx:
+		FX.hit_impact(get_tree(), get_parent(), global_position + Vector3(0, 1.0, 0),
+			hit_surface(), damage_type, source_type, 1.0)
 
 func _die() -> void:
-	if name == "GameplayKillProbe":
-		print("[GameplayTest] entered Enemy._die")
 	GameState.register_kill()
 	CodexManager.register_kill(enemy_id)
 	QuestManager.register_kill(is_boss)
@@ -308,8 +294,6 @@ func _die() -> void:
 	_spawn_loot()
 	emit_signal("died", self)
 	queue_free()
-	if name == "GameplayKillProbe":
-		print("[GameplayTest] death handler complete: queued=%s" % str(is_queued_for_deletion()))
 	# Run cosmetic death FX only after rewards/signals/deletion are committed.
 	FX.death_puff(get_tree(), get_parent(), global_position,
 		HIT_COLOR.get(enemy_id, Color(0.55, 0.5, 0.42)), 14 if is_boss else 9)
@@ -405,7 +389,7 @@ func _physics_process(delta: float) -> void:
 			if _attack_cd <= 0.0:
 				_attack_cd = 1.6 if not is_boss else 2.4
 				if target_node != _player and target_node != null and target_node.has_method("take_damage"):
-					target_node.take_damage(attack_damage)
+					target_node.take_damage(attack_damage, "physical", "melee")
 					GameState.log_msg("Мутант атакует напарника!")
 				else:
 					_strike()
@@ -475,12 +459,12 @@ func _strike() -> void:
 	if _style == "slam":
 		var radius := 3.4
 		if global_position.distance_to(_player.global_position) <= radius:
-			GameState.damage_player(dmg)
+			GameState.damage_player(dmg, "heavy", "slam")
 			GameState.log_msg("Голем обрушивает кулак! HP: %d" % int(GameState.hp))
 		for a in get_tree().get_nodes_in_group("ally"):
 			if is_instance_valid(a) and not bool(a.get("down")) \
 					and global_position.distance_to((a as Node3D).global_position) <= radius:
-				a.take_damage(dmg * 0.6)
+				a.take_damage(dmg * 0.6, "heavy", "slam")
 		FX.death_puff(get_tree(), get_parent(),
 			global_position + Vector3(0, 0.1, 0), Color(0.6, 0.6, 0.62), 8)
 		AudioDirector.play("hurt")
@@ -493,7 +477,8 @@ func _strike() -> void:
 	if _style == "circle" and _is_behind_player():
 		dmg *= 1.3   # удар в спину
 		GameState.log_msg("Убийца бьёт в спину!")
-	GameState.damage_player(dmg * (1.0 - 0.05 * float(GameState.equipment.get("armor_lvl", 1))))
+	GameState.damage_player(dmg * (1.0 - 0.05 * float(GameState.equipment.get("armor_lvl", 1))),
+		"physical", "melee")
 	GameState.log_msg("Мутант атакует! HP: %d" % int(GameState.hp))
 
 ## Игрок смотрит вперёд осью -Z: если враг позади него, удар будет в спину.
