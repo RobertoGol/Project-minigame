@@ -96,6 +96,9 @@ func _check(label: String, condition: bool, detail: String = "") -> void:
 		push_error("[FAIL] " + label + " " + detail)
 		print("[FAIL] ", label, " ", detail)
 
+func _enter_tree() -> void:
+	print("[FullSystemTest] Сцена вошла в SceneTree")
+
 func _ready() -> void:
 	# Autoloads are ready before the test scene, so no frame wait is needed here.
 	# Starting checks immediately avoids a silent stall before the first result line.

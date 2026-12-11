@@ -26,11 +26,13 @@ const TONE_SPECS := {
 
 func _ready() -> void:
 	# Небольшой пул плееров: на Android не создаём новый узел на каждый звук.
+	print("[AudioDirector] Создание пула воспроизведения")
 	for i in 6:
 		var p := AudioStreamPlayer.new()
 		p.bus = "SFX"
 		add_child(p)
 		_players.append(p)
+	print("[AudioDirector] Пул готов; WAV генерируются по запросу")
 
 func play(name: String) -> void:
 	if _players.is_empty() or not TONE_SPECS.has(name):
